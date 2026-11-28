@@ -265,6 +265,7 @@
           "usdtAddress": { "type": "string" },
           "instructions": { "type": "string" },
           "ceedeeTotalSlots": { "type": "number", "description": "Configured public slot capacity for CeeDee Lamb Public Meet & Greet" },
+          "ceedeePriorClaimedSlots": { "type": "number", "description": "Pre-allocated or box-office slots already claimed prior to online queue" },
           "updatedAt": { "type": "number" }
         }
       },

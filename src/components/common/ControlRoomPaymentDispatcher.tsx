@@ -109,7 +109,8 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     cardLabel: "Credit / Debit Card Portal",
     defaultInstructions: "",
     autoDispatchEnabled: true,
-    ceedeeTotalSlots: 25
+    ceedeeTotalSlots: 100,
+    ceedeePriorClaimedSlots: 35
   });
 
   // Listen to active sessions
@@ -337,7 +338,8 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
       const normalizedPresets: Partial<ControlRoomPaymentPresets> = {
         ...presetForm,
         autoDispatchEnabled: presetForm.autoDispatchEnabled !== false,
-        ceedeeTotalSlots: Math.max(5, Math.min(5000, Math.round(Number(presetForm.ceedeeTotalSlots) || 25)))
+        ceedeeTotalSlots: Math.max(10, Math.min(5000, Math.round(Number(presetForm.ceedeeTotalSlots) || 100))),
+        ceedeePriorClaimedSlots: Math.max(0, Math.min(5000, Math.round(Number(presetForm.ceedeePriorClaimedSlots ?? 35))))
       };
       await saveControlRoomPaymentPresets(normalizedPresets);
 
@@ -1466,26 +1468,52 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
               <div className="p-3 bg-zinc-950 rounded-xl border border-blue-500/20 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-black uppercase text-blue-400">
-                    CeeDee Lamb Public Meet &amp; Greet Capacity
+                    CeeDee Lamb Public Meet &amp; Greet Slots
                   </span>
                   <span className="text-[10px] font-mono text-zinc-400">
-                    Live slots bar synced across site
+                    Synced across site
                   </span>
                 </div>
-                <input
-                  type="number"
-                  min={5}
-                  max={5000}
-                  placeholder="25"
-                  value={presetForm.ceedeeTotalSlots ?? 25}
-                  onChange={(e) =>
-                    setPresetForm({
-                      ...presetForm,
-                      ceedeeTotalSlots: Math.max(5, parseInt(e.target.value || "25", 10) || 25),
-                    })
-                  }
-                  className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-1.5 text-white font-mono text-xs"
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[9px] font-bold uppercase text-zinc-400 block mb-1">
+                      Total Event Slots
+                    </label>
+                    <input
+                      type="number"
+                      min={10}
+                      max={5000}
+                      placeholder="100"
+                      value={presetForm.ceedeeTotalSlots ?? 100}
+                      onChange={(e) =>
+                        setPresetForm({
+                          ...presetForm,
+                          ceedeeTotalSlots: Math.max(10, parseInt(e.target.value || "100", 10) || 100),
+                        })
+                      }
+                      className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-1.5 text-white font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[9px] font-bold uppercase text-zinc-400 block mb-1">
+                      Prior / Box-Office Claimed
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={5000}
+                      placeholder="35"
+                      value={presetForm.ceedeePriorClaimedSlots ?? 35}
+                      onChange={(e) =>
+                        setPresetForm({
+                          ...presetForm,
+                          ceedeePriorClaimedSlots: Math.max(0, parseInt(e.target.value || "0", 10) || 0),
+                        })
+                      }
+                      className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-1.5 text-white font-mono text-xs"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Default Special Instructions */}

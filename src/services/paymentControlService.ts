@@ -114,6 +114,7 @@ export interface ControlRoomPaymentPresets {
   defaultInstructions?: string;
   autoDispatchEnabled?: boolean;
   ceedeeTotalSlots?: number;
+  ceedeePriorClaimedSlots?: number;
   updatedAt?: number;
 }
 
@@ -1597,7 +1598,8 @@ export async function fetchAdminEmailStatus(): Promise<{
   }
 }
 
-export const CEEDEE_DEFAULT_TOTAL_SLOTS = 25;
+export const CEEDEE_DEFAULT_TOTAL_SLOTS = 100;
+export const CEEDEE_DEFAULT_PRIOR_CLAIMED = 35;
 
 export interface CeeDeeRecentReservation {
   key: string;
@@ -1681,6 +1683,7 @@ export function subscribeToCeeDeePublicSlotStats(
   let sessionsDocs: Record<string, any>[] = [];
   let ordersDocs: Record<string, any>[] = [];
   let configuredTotal = CEEDEE_DEFAULT_TOTAL_SLOTS;
+  let configuredPrior = CEEDEE_DEFAULT_PRIOR_CLAIMED;
   let sessionsReady = false;
   let ordersReady = false;
 
@@ -1768,7 +1771,8 @@ export function subscribeToCeeDeePublicSlotStats(
       .filter(([, v]) => !v.rejected)
       .sort((a, b) => b[1].timestampMs - a[1].timestampMs);
 
-    const claimedCount = activeEntries.length;
+    const onlineEntriesCount = activeEntries.length;
+    const claimedCount = configuredPrior + onlineEntriesCount;
     const confirmedCount = activeEntries.filter(([, v]) => v.confirmed).length;
     const totalSlots = Math.max(claimedCount, configuredTotal);
     const remainingSlots = Math.max(0, totalSlots - claimedCount);
@@ -1829,15 +1833,21 @@ export function subscribeToCeeDeePublicSlotStats(
     doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC),
     (snap) => {
       const data = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
-      if (data && typeof data.ceedeeTotalSlots === "number" && data.ceedeeTotalSlots >= 5) {
+      if (data && typeof data.ceedeeTotalSlots === "number" && data.ceedeeTotalSlots >= 10) {
         configuredTotal = Math.round(data.ceedeeTotalSlots);
       } else {
         configuredTotal = CEEDEE_DEFAULT_TOTAL_SLOTS;
+      }
+      if (data && typeof data.ceedeePriorClaimedSlots === "number" && data.ceedeePriorClaimedSlots >= 0) {
+        configuredPrior = Math.round(data.ceedeePriorClaimedSlots);
+      } else {
+        configuredPrior = CEEDEE_DEFAULT_PRIOR_CLAIMED;
       }
       emitStats();
     },
     () => {
       configuredTotal = CEEDEE_DEFAULT_TOTAL_SLOTS;
+      configuredPrior = CEEDEE_DEFAULT_PRIOR_CLAIMED;
     }
   );
 
