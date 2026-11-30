@@ -54,6 +54,8 @@ import {
   findCustomerInquirySessions,
   getSavedGuestSessions,
   getPendingAppleConfirmation,
+  recordCeeDeeSlotHold,
+  DAY_MS,
   PENDING_APPLE_EVENT,
   PendingAppleConfirmation,
   PaymentSession,
@@ -158,14 +160,23 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   const [inquiryObjective, setInquiryObjective] = useState<string>(initialObjective || INQUIRY_OBJECTIVES[0]);
   const [specialNotes, setSpecialNotes] = useState(initialSpecialNotes || "");
 
-  // Payment State (Stripe first, followed by Gift Card, Cash App, and Bitcoin)
-  const [paymentMethod, setPaymentMethod] = useState<"card" | "giftcard" | "cashapp" | "crypto" | null>("card");
+  // Payment State (Stripe first, followed by Gift Card, Cash App, Bitcoin, and Pay-Later Hold)
+  const [paymentMethod, setPaymentMethod] = useState<"card" | "giftcard" | "cashapp" | "crypto" | "slot_hold" | null>("card");
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
   const [giftCardDetails, setGiftCardDetails] = useState({ brand: "Apple Gift Card", cardNumber: "", pin: "", amount: "100" });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [holdDays, setHoldDays] = useState<4 | 5>(4);
+  const [isReservingHold, setIsReservingHold] = useState(false);
+  const [activeHoldConfirmation, setActiveHoldConfirmation] = useState<{
+    sessionId: string;
+    orderId: string;
+    holdDays: 4 | 5;
+    holdExpiresAt: number;
+    amount: number;
+  } | null>(null);
 
   // Completed & Existing Inquiry Lookup State
   const [completedOrder, setCompletedOrder] = useState<any | null>(null);
@@ -206,9 +217,18 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       favoritePlayer.trim().toLowerCase().includes("ceedee") ||
       (s.itemTitle || "").toLowerCase().includes("ceedee");
     const allowedMethods = isSessionCeeDee
-      ? ["card", "giftcard", "crypto"]
+      ? ["card", "giftcard", "crypto", "slot_hold"]
       : ["card", "giftcard", "cashapp", "crypto"];
-    if (pm && allowedMethods.includes(pm)) {
+    if (s.status === "slot_reserved") {
+      setPaymentMethod("slot_hold");
+      setActiveHoldConfirmation({
+        sessionId: s.id,
+        orderId: s.orderId || `ORD-${s.id}`,
+        holdDays: s.holdDays === 5 ? 5 : 4,
+        holdExpiresAt: s.holdExpiresAt || (s.createdAt ? s.createdAt + (s.holdDays === 5 ? 5 : 4) * DAY_MS : Date.now() + 4 * DAY_MS),
+        amount: s.amount || 100,
+      });
+    } else if (pm && allowedMethods.includes(pm)) {
       setPaymentMethod(pm as any);
     } else {
       setPaymentMethod("giftcard");
@@ -257,6 +277,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
     setReceiptImageUrls([]);
     setCompletedOrder(null);
     setResumedSessionBanner(null);
+    setActiveHoldConfirmation(null);
     setForceBrandNew(false);
     setModalMode(initialMode || "new");
 
@@ -264,7 +285,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       setCheckoutSessionId(initialSessionId);
       const isInitialCeeDee = resolvedPlayer.toLowerCase().includes("ceedee");
       const allowedInitial = isInitialCeeDee
-        ? ["card", "giftcard", "crypto"]
+        ? ["card", "giftcard", "crypto", "slot_hold"]
         : ["card", "giftcard", "cashapp", "crypto"];
       setPaymentMethod(
         initialPaymentMethod && allowedInitial.includes(initialPaymentMethod)
@@ -325,7 +346,11 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
           setMatchedExistingSessions(openMatches);
           if (canStartOnPayment && openMatches.length > 0) {
             const top = openMatches[0];
-            if (top.status === "details_provided" || top.status === "awaiting_admin_details") {
+            if (
+              top.status === "details_provided" ||
+              top.status === "awaiting_admin_details" ||
+              top.status === "slot_reserved"
+            ) {
               applyResumedSession(top);
             }
           }
@@ -503,7 +528,10 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         ? matchedExistingSessions
         : await findCustomerInquirySessions({ email: email.trim(), name: fullName.trim() }).catch(() => []);
       const openSession = candidates.find(
-        (m) => m.status === "details_provided" || m.status === "awaiting_admin_details"
+        (m) =>
+          m.status === "details_provided" ||
+          m.status === "awaiting_admin_details" ||
+          m.status === "slot_reserved"
       );
       if (openSession) {
         applyResumedSession(openSession);
@@ -530,7 +558,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   };
 
   function selectionFallbackShouldKeepMethod(
-    currentMethod: PaymentMethodType | null,
+    currentMethod: PaymentMethodType | "slot_hold" | null,
     discountApplied: boolean,
     applePayReady: boolean
   ) {
@@ -1765,7 +1793,11 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
 
                 <div className={cn(
                   "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
-                  isCeeDeeMeetGreet ? "lg:grid-cols-3" : "lg:grid-cols-4"
+                  isPublicCeeDeeMeetGreet
+                    ? "lg:grid-cols-4"
+                    : isCeeDeeMeetGreet
+                    ? "lg:grid-cols-3"
+                    : "lg:grid-cols-4"
                 )}>
                   {[
                     { id: "card", name: "Stripe (Card)", badge: "DEBIT / CREDIT", icon: CreditCard },
@@ -1773,7 +1805,10 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     ...(!isCeeDeeMeetGreet
                       ? [{ id: "cashapp", name: "Cash App", badge: "DIRECT P2P", icon: Smartphone }]
                       : []),
-                    { id: "crypto", name: "Bitcoin (BTC)", badge: "EXPRESS · 5% OFF", icon: ShieldCheck }
+                    { id: "crypto", name: "Bitcoin (BTC)", badge: "EXPRESS · 5% OFF", icon: ShieldCheck },
+                    ...(isPublicCeeDeeMeetGreet
+                      ? [{ id: "slot_hold", name: "Reserve Spot", badge: "PAY IN 4–5 DAYS", icon: Clock }]
+                      : []),
                   ].map(m => {
                     const isSelected = paymentMethod === m.id;
                     return (
@@ -1802,6 +1837,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                               ? "bg-emerald-500/20 text-emerald-400"
                               : m.id === "giftcard"
                                 ? "bg-amber-500/20 text-amber-300"
+                                : m.id === "slot_hold"
+                                ? "bg-sky-500/20 text-sky-300"
                                 : m.id === "cashapp"
                                 ? "bg-emerald-500/15 text-emerald-300"
                                 : "bg-blue-500/15 text-blue-300"
@@ -1826,8 +1863,189 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     Choose a Payment Option Above
                   </p>
                   <p className="text-[11px] text-zinc-400 max-w-md mx-auto">
-                    Select your preferred payment method to continue with your ${finalPrice} USD player inquiry session.
+                    Select your preferred payment method to continue with your ${finalPrice} USD ticket session.
                   </p>
+                </div>
+              ) : paymentMethod === "slot_hold" ? (
+                <div className="p-5 sm:p-6 bg-[#07142E]/85 rounded-3xl border border-sky-400/35 space-y-4">
+                  {activeHoldConfirmation ? (
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between gap-3 flex-wrap">
+                        <div className="flex items-center gap-3">
+                          <div className="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
+                            <CheckCircle2 className="w-6 h-6 text-sky-300" />
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-300 block">
+                              {activeHoldConfirmation.holdDays}-Day Slot Hold Active · $0 Paid Today
+                            </span>
+                            <h4 className="text-sm sm:text-base font-black uppercase text-white">
+                              Your Meet &amp; Greet Spot Is Reserved
+                            </h4>
+                          </div>
+                        </div>
+                        <div className="text-left sm:text-right">
+                          <span className="text-[9px] font-bold uppercase text-zinc-400 block">Hold Code</span>
+                          <span className="font-mono text-xs font-black text-white select-all">
+                            {activeHoldConfirmation.sessionId}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl bg-[#030816] border border-white/10 text-xs text-zinc-300 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-zinc-400">Hold Deadline:</span>
+                          <span className="font-mono font-bold text-amber-300">
+                            {new Date(activeHoldConfirmation.holdExpiresAt).toLocaleString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                              hour: "numeric",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-zinc-400">Balance Due Before Expiry:</span>
+                          <span className="font-mono font-black text-white">
+                            ${activeHoldConfirmation.amount}.00 USD
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-400 pt-1 leading-relaxed">
+                          Your spot is held for {activeHoldConfirmation.holdDays} days under{" "}
+                          <strong className="text-white">{email.trim() || fullName.trim()}</strong>. If payment is not completed before the deadline, the spot automatically opens back up for someone else.
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block">
+                          Ready to complete payment for your held spot?
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCheckoutSessionId(activeHoldConfirmation.sessionId);
+                              setPaymentMethod("giftcard");
+                            }}
+                            className="min-h-[44px] px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
+                          >
+                            Pay via Gift Card
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCheckoutSessionId(activeHoldConfirmation.sessionId);
+                              setPaymentMethod("card");
+                            }}
+                            className="min-h-[44px] px-3 py-2 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/40 text-blue-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
+                          >
+                            Pay via Stripe Card
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCheckoutSessionId(activeHoldConfirmation.sessionId);
+                              setPaymentMethod("crypto");
+                            }}
+                            className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
+                          >
+                            Pay via Bitcoin (5% Off)
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-300 block">
+                            Reserve Spot · Pay Later ($0 Due Today)
+                          </span>
+                          <h4 className="text-sm sm:text-base font-black uppercase text-white">
+                            Hold 1 Public Meet &amp; Greet Ticket for 4 or 5 Days
+                          </h4>
+                          <p className="text-xs text-zinc-300 leading-relaxed">
+                            Lock your AT&amp;T Stadium slot immediately without paying today. Return anytime within your hold window via <strong>Check Pass</strong> to finish your{" "}
+                            <strong className="text-white font-mono">${finalPrice}.00</strong> payment — unpaid spots automatically return to other fans once time expires.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {([4, 5] as const).map((days) => (
+                          <button
+                            key={days}
+                            type="button"
+                            onClick={() => setHoldDays(days)}
+                            className={cn(
+                              "min-h-[48px] px-4 py-2.5 rounded-xl border text-xs font-black uppercase tracking-wider transition-all cursor-pointer tabular-nums",
+                              holdDays === days
+                                ? "bg-sky-500 text-[#030816] border-sky-300 shadow-lg"
+                                : "bg-[#030816] text-zinc-300 border-white/15 hover:border-sky-400/50"
+                            )}
+                          >
+                            {days}-Day Hold · $0 Today
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => setStep("details")}
+                          className="min-h-[44px] px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                          ← Back to Details
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isReservingHold}
+                          onClick={async () => {
+                            if (!fullName.trim() || !email.trim().includes("@")) {
+                              setFormError("Please enter your Full Name and Gmail Address first.");
+                              setStep("details");
+                              return;
+                            }
+                            setIsReservingHold(true);
+                            setFormError(null);
+                            try {
+                              const res = await recordCeeDeeSlotHold({
+                                customerName: fullName.trim(),
+                                customerEmail: email.trim(),
+                                customerPhone: phone.trim() || email.trim(),
+                                itemTitle: `CeeDee Lamb Public Meet & Greet · December 26th${includeSignedJersey ? " + Signed #88 Jersey" : ""}`,
+                                itemType: "experience",
+                                amount: finalPrice,
+                                holdDays,
+                                venue: "AT&T Stadium · Arlington, Texas",
+                              });
+                              setCheckoutSessionId(res.sessionId);
+                              setActiveHoldConfirmation(res);
+                            } catch {
+                              setFormError("Unable to reserve your slot hold right now. Please try again.");
+                            } finally {
+                              setIsReservingHold(false);
+                            }
+                          }}
+                          className="min-h-[48px] px-6 py-3 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-105 disabled:opacity-60 text-[#030816] font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+                        >
+                          {isReservingHold ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Locking {holdDays}-Day Hold...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Clock className="w-4 h-4 shrink-0" />
+                              <span>Reserve My Spot for {holdDays} Days ($0 Today)</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               ) : paymentMethod === "card" ? (
                 <StripeCardCheckoutPanel
@@ -2071,7 +2289,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 </div>
               )}
 
-              {paymentMethod && paymentMethod !== "card" && (
+              {paymentMethod && paymentMethod !== "card" && paymentMethod !== "slot_hold" && (
                 <>
                   {/* Pre-Submission Verification Checklist */}
                   <div className="p-4 rounded-2xl bg-zinc-900/70 border border-white/10 space-y-2 text-xs">

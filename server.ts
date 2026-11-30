@@ -169,6 +169,8 @@ async function startServer() {
         referenceTag = "",
         cardCode = "",
         partnerName = "",
+        holdDays = 0,
+        holdExpiresAt = 0,
         force = false,
       } = req.body || {};
 
@@ -196,11 +198,17 @@ async function startServer() {
       }
 
       const isConfirmed = normalizedEvent === "payment_sent_confirmed" || normalizedEvent === "receipt_submitted";
+      const isSlotHold = normalizedEvent === "slot_hold_reserved";
       const isTest = normalizedEvent === "test_alert";
       const formattedAmount = Number(amount || 0).toFixed(2);
+      const holdDaysLabel = Number(holdDays) > 0 ? `${Number(holdDays)}-Day Hold` : "Pay-Later Hold";
+      const holdExpiresStr =
+        Number(holdExpiresAt) > 0 ? new Date(Number(holdExpiresAt)).toUTCString() : "";
 
       const subject = isTest
         ? `[NFL Gridiron] Email Alert Verification Test -> ${cfg.recipient}`
+        : isSlotHold
+        ? `[${holdDaysLabel.toUpperCase()} RESERVED] ${customerName} held 1 slot ($${formattedAmount} due later)`
         : isConfirmed
         ? `[CONFIRMED SENT] ${customerName} confirmed $${formattedAmount} payment (${paymentMethod || "Payment"})`
         : `[PAYMENT DETAILS REQUESTED] ${customerName} ($${formattedAmount} · ${String(paymentMethod || "Payment").toUpperCase()})`;
@@ -215,6 +223,8 @@ async function startServer() {
       const textBody = [
         isTest
           ? "This is a test notification from NFL Gridiron Control Room."
+          : isSlotHold
+          ? `SLOT HOLD RESERVED ($0 PAID TODAY): A customer reserved 1 Meet & Greet slot on a ${holdDaysLabel}. If unpaid before expiration, the slot releases automatically.`
           : isConfirmed
           ? "ACTION REQUIRED: A customer has confirmed sending payment / submitted proof."
           : "IMMEDIATE ALERT: A customer has requested payment details / started checkout.",
@@ -225,8 +235,10 @@ async function startServer() {
         `Customer Phone / Handle: ${customerPhone || "Not provided"}`,
         `Experience / Item: ${itemTitle}`,
         venue ? `Venue: ${venue}` : null,
-        `Amount: $${formattedAmount} USD`,
+        `Amount: $${formattedAmount} USD${isSlotHold ? " (DUE LATER — $0 PAID TODAY)" : ""}`,
         `Payment Method: ${String(paymentMethod || "N/A").toUpperCase()}`,
+        isSlotHold ? `Hold Window: ${holdDaysLabel}` : null,
+        holdExpiresStr ? `Hold Expires (UTC): ${holdExpiresStr}` : null,
         partnerName ? `Partner Store: ${partnerName}` : null,
         sessionId ? `Session ID: ${sessionId}` : null,
         orderId ? `Order ID: ${orderId}` : null,
@@ -239,15 +251,17 @@ async function startServer() {
 
       const htmlBody = `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:#040B1A; color:#E2E8F0; padding:24px; border-radius:16px; border:1px solid #1E3A8A;">
-          <div style="font-size:11px; font-weight:800; letter-spacing:0.16em; text-transform:uppercase; color:${isConfirmed ? "#34D399" : "#FBBF24"}; margin-bottom:8px;">
-            ${isTest ? "CONTROL ROOM EMAIL TEST" : isConfirmed ? "CUSTOMER CONFIRMED PAYMENT SENT" : "IMMEDIATE CUSTOMER PAYMENT DETAILS REQUEST"}
+          <div style="font-size:11px; font-weight:800; letter-spacing:0.16em; text-transform:uppercase; color:${isSlotHold ? "#38BDF8" : isConfirmed ? "#34D399" : "#FBBF24"}; margin-bottom:8px;">
+            ${isTest ? "CONTROL ROOM EMAIL TEST" : isSlotHold ? `${escapeHtml(holdDaysLabel.toUpperCase())} RESERVED · PAY LATER` : isConfirmed ? "CUSTOMER CONFIRMED PAYMENT SENT" : "IMMEDIATE CUSTOMER PAYMENT DETAILS REQUEST"}
           </div>
-          <h2 style="margin:0 0 14px; font-size:20px; color:#FFFFFF;">${escapeHtml(itemTitle)} — $${formattedAmount} USD</h2>
+          <h2 style="margin:0 0 14px; font-size:20px; color:#FFFFFF;">${escapeHtml(itemTitle)} — $${formattedAmount} USD${isSlotHold ? " ($0 Paid Yet)" : ""}</h2>
           <table style="width:100%; border-collapse:collapse; font-size:13px; background:#07142E; border-radius:12px; overflow:hidden;">
             <tr><td style="padding:10px 14px; color:#94A3B8; width:170px;">Customer Name</td><td style="padding:10px 14px; color:#FFFFFF; font-weight:700;">${escapeHtml(customerName || "Guest")}</td></tr>
             <tr><td style="padding:10px 14px; color:#94A3B8;">Customer Gmail / Email</td><td style="padding:10px 14px; color:#7DD3FC; font-family:monospace;">${escapeHtml(customerEmail || "Not provided")}</td></tr>
             <tr><td style="padding:10px 14px; color:#94A3B8;">Phone / Contact</td><td style="padding:10px 14px; color:#FFFFFF;">${escapeHtml(customerPhone || "Not provided")}</td></tr>
             <tr><td style="padding:10px 14px; color:#94A3B8;">Payment Method</td><td style="padding:10px 14px; color:#FFFFFF; text-transform:uppercase;">${escapeHtml(paymentMethod || "N/A")}</td></tr>
+            ${isSlotHold ? `<tr><td style="padding:10px 14px; color:#94A3B8;">Hold Window</td><td style="padding:10px 14px; color:#38BDF8; font-weight:700;">${escapeHtml(holdDaysLabel)} (Auto-releases if unpaid)</td></tr>` : ""}
+            ${holdExpiresStr ? `<tr><td style="padding:10px 14px; color:#94A3B8;">Hold Expires (UTC)</td><td style="padding:10px 14px; color:#FBBF24; font-family:monospace;">${escapeHtml(holdExpiresStr)}</td></tr>` : ""}
             ${partnerName ? `<tr><td style="padding:10px 14px; color:#94A3B8;">Partner Store</td><td style="padding:10px 14px; color:#FFFFFF;">${escapeHtml(partnerName)}</td></tr>` : ""}
             ${venue ? `<tr><td style="padding:10px 14px; color:#94A3B8;">Venue</td><td style="padding:10px 14px; color:#FFFFFF;">${escapeHtml(venue)}</td></tr>` : ""}
             ${sessionId ? `<tr><td style="padding:10px 14px; color:#94A3B8;">Session ID</td><td style="padding:10px 14px; color:#FFFFFF; font-family:monospace;">${escapeHtml(sessionId)}</td></tr>` : ""}
@@ -257,7 +271,7 @@ async function startServer() {
             <tr><td style="padding:10px 14px; color:#94A3B8;">Time (UTC)</td><td style="padding:10px 14px; color:#CBD5E1; font-family:monospace;">${escapeHtml(timestampStr)}</td></tr>
           </table>
           <p style="margin:16px 0 0; font-size:12px; color:#94A3B8;">
-            Open the Admin Control Room &rarr; Live Payment Dispatcher to respond or click <strong>Approve &amp; Issue Pass</strong>.
+            Open the Admin Control Room &rarr; Live Payment Dispatcher to respond, release the hold, or click <strong>Approve &amp; Issue Pass</strong> once paid.
           </p>
         </div>
       `;

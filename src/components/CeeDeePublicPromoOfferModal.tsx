@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Loader2,
   Send,
+  Clock,
 } from "lucide-react";
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
 import {
@@ -26,6 +27,7 @@ import {
 import {
   recordAppleCardPartnerDeparture,
   recordAppleCardSentConfirmation,
+  recordCeeDeeSlotHold,
   getPendingAppleConfirmation,
 } from "../services/paymentControlService";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
@@ -100,6 +102,16 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
   const [paymentSentConfirmed, setPaymentSentConfirmed] = useState<boolean>(false);
   const [confirmedRefId, setConfirmedRefId] = useState<string>("");
   const [appleOrderOrCodeNote, setAppleOrderOrCodeNote] = useState<string>("");
+  const [holdDays, setHoldDays] = useState<4 | 5>(4);
+  const [isReservingHold, setIsReservingHold] = useState<boolean>(false);
+  const [holdConfirmed, setHoldConfirmed] = useState<{
+    sessionId: string;
+    orderId: string;
+    holdDays: 4 | 5;
+    holdExpiresAt: number;
+    amount: number;
+  } | null>(null);
+  const [copiedHoldCode, setCopiedHoldCode] = useState<boolean>(false);
   const [fallbackSessionId] = useState<string>(
     () =>
       `INQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`
@@ -281,6 +293,42 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     } finally {
       setIsConfirmingSent(false);
     }
+  };
+
+  const handleReserveSlotHold = async () => {
+    if (!hasValidForm) {
+      handleValidationFailure();
+      return;
+    }
+    setIsReservingHold(true);
+    setValidationError(null);
+    try {
+      const res = await recordCeeDeeSlotHold({
+        customerName: trimmedName,
+        customerEmail: trimmedEmail,
+        customerPhone: trimmedEmail,
+        itemTitle: `CeeDee Lamb Public Meet & Greet · December 26th${includeJersey ? " + Signed #88 Jersey" : ""}`,
+        itemType: "experience",
+        amount: regularTotal,
+        holdDays,
+        venue: "AT&T Stadium · Arlington, Texas",
+      });
+      setHoldConfirmed(res);
+    } catch {
+      setValidationError("Unable to reserve your spot right now. Please try again.");
+    } finally {
+      setIsReservingHold(false);
+    }
+  };
+
+  const handleCopyHoldCode = (code: string) => {
+    try {
+      void navigator.clipboard.writeText(code);
+    } catch {
+      // ignore clipboard errors
+    }
+    setCopiedHoldCode(true);
+    window.setTimeout(() => setCopiedHoldCode(false), 2200);
   };
 
   return (
@@ -858,6 +906,152 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                 </button>
               </div>
             </div>
+
+            {/* 9. Reserve Slot Now · Pay Later (4-Day or 5-Day Hold, $0 Due Today) */}
+            {holdConfirmed ? (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-2xl bg-[#071A38] border border-sky-400/50 p-4 sm:p-5 space-y-3"
+              >
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="w-5 h-5 text-sky-300" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-300 block">
+                        {holdConfirmed.holdDays}-Day Slot Hold Active · $0 Paid Today
+                      </span>
+                      <h4 className="text-sm sm:text-base font-black uppercase tracking-tight text-white">
+                        Your Spot Is Reserved Until{" "}
+                        {new Date(holdConfirmed.holdExpiresAt).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
+                      </h4>
+                    </div>
+                  </div>
+                  <div className="text-left sm:text-right">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block">
+                      Hold Code
+                    </span>
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-black text-white select-all">
+                        {holdConfirmed.sessionId}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyHoldCode(holdConfirmed.sessionId)}
+                        className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-[#7DD3FC] cursor-pointer"
+                      >
+                        {copiedHoldCode ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-xs text-[#CBD5E1] leading-relaxed">
+                  1 AT&amp;T Stadium Meet &amp; Greet slot is now held under{" "}
+                  <strong className="text-white">{trimmedName}</strong> ({trimmedEmail}). Complete your{" "}
+                  <strong className="text-white font-mono">${holdConfirmed.amount.toFixed(2)} USD</strong>{" "}
+                  payment anytime before{" "}
+                  <strong className="text-amber-300 font-mono">
+                    {new Date(holdConfirmed.holdExpiresAt).toLocaleString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </strong>{" "}
+                  using <strong>Check Pass</strong> in the header. If unpaid when the {holdConfirmed.holdDays}-day window ends, your spot automatically opens back up for another fan.
+                </p>
+
+                <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSelectOffer({
+                        includeJersey,
+                        totalUsd: holdConfirmed.amount,
+                        discountUsd: 0,
+                        paymentPreference: "other_methods",
+                        customerName: trimmedName,
+                        customerEmail: trimmedEmail,
+                      })
+                    }
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#030816] font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Pay Now Instead (${holdConfirmed.amount.toFixed(2)})</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
+                  >
+                    Done · Return Later
+                  </button>
+                </div>
+              </motion.div>
+            ) : !paymentSentConfirmed && (
+              <div className="rounded-2xl bg-[#051024] border border-[#60A5FA]/35 p-4 sm:p-5 space-y-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[#7DD3FC] shrink-0" />
+                      <span className="text-xs font-black uppercase tracking-wider text-white">
+                        Can&apos;t Pay Today? Reserve Your Spot Now · Pay Later
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#94A3B8] leading-snug">
+                      Lock 1 ticket at <strong className="text-white">$0.00 due today</strong>. Complete payment within 4 or 5 days — if unpaid by then, the spot returns automatically to other fans.
+                    </p>
+                  </div>
+
+                  {/* 4-Day vs 5-Day Hold Selector */}
+                  <div className="grid grid-cols-2 gap-2 shrink-0">
+                    {([4, 5] as const).map((days) => (
+                      <button
+                        key={days}
+                        type="button"
+                        onClick={() => setHoldDays(days)}
+                        className={cn(
+                          "min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-black uppercase tracking-wider transition-all cursor-pointer tabular-nums",
+                          holdDays === days
+                            ? "bg-[#003594] border-[#7DD3FC] text-white shadow-md"
+                            : "bg-[#030816] border-[#B0B7BC]/25 text-[#94A3B8] hover:text-white"
+                        )}
+                      >
+                        {days}-Day Hold
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isReservingHold}
+                  onClick={handleReserveSlotHold}
+                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#091C3E] hover:bg-[#0E2756] disabled:opacity-60 border border-[#7DD3FC]/55 text-white font-black text-xs sm:text-sm uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  {isReservingHold ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-[#7DD3FC]" />
+                      <span>Locking Your {holdDays}-Day Slot Hold...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="w-4 h-4 text-[#7DD3FC] shrink-0" />
+                      <span>
+                        RESERVE MY SLOT FOR {holdDays} DAYS — $0 DUE TODAY (${regularTotal.toFixed(2)} LATER)
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         </motion.div>
       </motion.div>

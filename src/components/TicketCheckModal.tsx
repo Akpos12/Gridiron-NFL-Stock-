@@ -893,13 +893,19 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                                 : t.status === "rejected"
                                 ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                                : t.isPaymentSession && t.status === "slot_reserved"
+                                ? "bg-sky-500/15 text-sky-300 border border-sky-400/30"
                                 : t.isPaymentSession && t.status === "awaiting_admin_details"
                                 ? "bg-blue-500/10 text-blue-300 border border-blue-500/20"
                                 : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
                             )}
                           >
                             {t.isPaymentSession ? (
-                              t.status === "payment_submitted" ? (
+                              t.status === "slot_reserved" ? (
+                                <>
+                                  <Clock className="w-2.5 h-2.5" /> {t.holdDays || 4}-DAY SLOT HOLD
+                                </>
+                              ) : t.status === "payment_submitted" ? (
                                 <>
                                   <Clock className="w-2.5 h-2.5" /> RECEIPT SENT
                                 </>
@@ -956,7 +962,74 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                   {/* Status Banner — Dedicated view for Payment Requests awaiting or displaying vendor credentials */}
                   {selectedTicket.isPaymentSession ? (
                     <div className="space-y-4">
-                      {selectedTicket.status === "awaiting_admin_details" && !selectedTicket.adminPaymentDetails ? (
+                      {selectedTicket.status === "slot_reserved" ? (() => {
+                        const expiresAt =
+                          typeof selectedTicket.holdExpiresAt === "number" && selectedTicket.holdExpiresAt > 0
+                            ? selectedTicket.holdExpiresAt
+                            : 0;
+                        const isExpired = expiresAt > 0 && nowMs >= expiresAt;
+                        const remainingMs = Math.max(0, expiresAt - nowMs);
+                        const remainingDays = Math.floor(remainingMs / (24 * 60 * 60 * 1000));
+                        const remainingHours = Math.floor((remainingMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+                        return (
+                          <div className="p-5 rounded-2xl bg-[#071A38] border border-sky-400/40 space-y-4 shadow-xl">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
+                              <div className="flex items-center gap-2.5">
+                                <Clock className="w-5 h-5 text-sky-300 shrink-0" />
+                                <div>
+                                  <h4 className="text-xs font-black uppercase tracking-wider text-white">
+                                    {isExpired
+                                      ? "Slot Hold Expired · Spot Returned to Public Pool"
+                                      : `${selectedTicket.holdDays || 4}-Day Slot Hold Active · Pay Later`}
+                                  </h4>
+                                  <p className="text-[11px] text-sky-300 font-medium">
+                                    {isExpired
+                                      ? "Unpaid hold window ended — start a new checkout if spots remain"
+                                      : `$0.00 paid today · ${remainingDays}d ${remainingHours}h remaining (${expiresAt ? new Date(expiresAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""})`}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="text-[10px] font-mono text-zinc-300">
+                                Hold Ref: <strong className="text-white select-all">{selectedTicket.id}</strong>
+                              </span>
+                            </div>
+
+                            {!isExpired && (
+                              <div className="space-y-2.5">
+                                <p className="text-xs text-zinc-200 leading-relaxed">
+                                  Complete your <strong className="text-white font-mono">${Number(selectedTicket.amount || 100).toLocaleString()}.00 USD</strong> payment below to convert this held slot into an approved pass before expiration.
+                                </p>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={isSwitchingSessionMethod}
+                                    onClick={() => handleSwitchSessionMethodInCheckModal("giftcard")}
+                                    className="min-h-[42px] px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
+                                  >
+                                    Pay via Apple Gift Card
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSwitchingSessionMethod}
+                                    onClick={() => handleSwitchSessionMethodInCheckModal("crypto")}
+                                    className="min-h-[42px] px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
+                                  >
+                                    Pay via Bitcoin (BTC)
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSwitchingSessionMethod}
+                                    onClick={() => handleSwitchSessionMethodInCheckModal("card")}
+                                    className="min-h-[42px] px-3 py-2 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/40 text-blue-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
+                                  >
+                                    Pay via Stripe Card
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })() : selectedTicket.status === "awaiting_admin_details" && !selectedTicket.adminPaymentDetails ? (
                         <div className="p-5 rounded-2xl bg-zinc-900/90 border border-sky-500/35 space-y-4 shadow-xl">
                           {/* Verified Request Queue & Connection Status */}
                           <ConnectionStatusPanel

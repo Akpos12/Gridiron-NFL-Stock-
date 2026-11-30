@@ -39,7 +39,8 @@ import {
   buildAdminDetailsFromPresets,
   sendSessionMailMessage,
   fetchAdminEmailStatus,
-  notifyAdminEmailAlert
+  notifyAdminEmailAlert,
+  releaseSlotHold
 } from "../../services/paymentControlService";
 import { approveControlRoomSession } from "../../utils/orderSync";
 
@@ -53,10 +54,11 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
   const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
   const [isDispatching, setIsDispatching] = useState(false);
   const [approvingSessionId, setApprovingSessionId] = useState<string | null>(null);
+  const [releasingSessionId, setReleasingSessionId] = useState<string | null>(null);
   const [isSavingPresets, setIsSavingPresets] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
-  const [activeFilter, setActiveFilter] = useState<"all" | "confirmed_sent" | "apple_redirect" | "awaiting" | "unresponsive" | "submitted">("all");
+  const [activeFilter, setActiveFilter] = useState<"all" | "confirmed_sent" | "slot_holds" | "apple_redirect" | "awaiting" | "unresponsive" | "submitted">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [emailStatus, setEmailStatus] = useState<{
     emailConfigured: boolean;
@@ -203,6 +205,20 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
       showNotification("Failed to approve session: " + (err?.message || "Unknown error"));
     } finally {
       setApprovingSessionId(null);
+    }
+  };
+
+  const handleReleaseSlotHold = async (s: PaymentSession) => {
+    if (!s?.id || releasingSessionId) return;
+    setReleasingSessionId(s.id);
+    try {
+      await releaseSlotHold(s.id);
+      showNotification(`Released hold for ${s.customerName || "Guest"} — 1 slot returned to public pool.`);
+    } catch (err: any) {
+      console.error("Control Room release hold error:", err);
+      showNotification("Failed to release hold: " + (err?.message || "Unknown error"));
+    } finally {
+      setReleasingSessionId(null);
     }
   };
 
@@ -432,6 +448,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
   const appleRedirectCount = sessions.filter(
     s => s.status === "apple_partner_redirect" || (Boolean(s.leftSiteForApplePurchase) && s.status !== "completed")
   ).length;
+  const slotHoldCount = sessions.filter(s => s.status === "slot_reserved").length;
   const awaitingCount = sessions.filter(s => s.status === "awaiting_admin_details").length;
   const unresponsiveSessions = sessions.filter(
     s => s.status === "details_provided" && !s.referenceTag && !s.receiptUrl
@@ -448,6 +465,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
       s.status === "apple_partner_redirect" || (Boolean(s.leftSiteForApplePurchase) && s.status !== "completed");
     // Tab filter
     if (activeFilter === "confirmed_sent" && !isConfirmedSent) return false;
+    if (activeFilter === "slot_holds" && s.status !== "slot_reserved") return false;
     if (activeFilter === "apple_redirect" && !isAppleRedirect) return false;
     if (activeFilter === "awaiting" && s.status !== "awaiting_admin_details") return false;
     if (activeFilter === "unresponsive") {
@@ -620,6 +638,20 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
 
           <button
             type="button"
+            onClick={() => setActiveFilter("slot_holds")}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+              activeFilter === "slot_holds"
+                ? "bg-sky-500 text-black shadow"
+                : slotHoldCount > 0
+                ? "bg-sky-500/15 text-sky-300 hover:text-white border border-sky-500/40"
+                : "bg-zinc-900 text-zinc-400 hover:text-white border border-white/5"
+            }`}
+          >
+            Slot Holds ({slotHoldCount})
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveFilter("apple_redirect")}
             className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
               activeFilter === "apple_redirect"
@@ -720,9 +752,14 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
           <div className="grid grid-cols-1 gap-3">
             {filteredSessions.map((s) => {
               const isCompleted = s.status === "completed";
+              const isCancelled = s.status === "cancelled";
+              const isSlotHold = s.status === "slot_reserved";
+              const isHoldExpired = Boolean(
+                isSlotHold && s.holdExpiresAt && Date.now() >= s.holdExpiresAt
+              );
               const isConfirmedSent = Boolean(s.customerConfirmedSent);
               const isAppleRedirect =
-                !isCompleted && (s.status === "apple_partner_redirect" || Boolean(s.leftSiteForApplePurchase));
+                !isCompleted && !isSlotHold && (s.status === "apple_partner_redirect" || Boolean(s.leftSiteForApplePurchase));
               const isAwaiting = s.status === "awaiting_admin_details";
               const isSubmitted = s.status === "payment_submitted" || isConfirmedSent;
               const isProvided = s.status === "details_provided";
@@ -736,6 +773,12 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       ? "bg-emerald-500/5 border-emerald-500/35"
                       : isSubmitted
                       ? "bg-emerald-500/10 border-emerald-400/45 shadow-lg shadow-emerald-500/10"
+                      : isSlotHold
+                      ? isHoldExpired
+                        ? "bg-zinc-950 border-zinc-700/60"
+                        : "bg-sky-500/5 border-sky-400/35 shadow-lg shadow-sky-500/5"
+                      : isCancelled
+                      ? "bg-zinc-950/70 border-white/5 opacity-75"
                       : isAppleRedirect
                       ? "bg-violet-500/5 border-violet-500/35 shadow-lg shadow-violet-500/5"
                       : isAwaiting
@@ -756,6 +799,12 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                           ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
                           : isSubmitted
                           ? "bg-emerald-500/25 text-emerald-300 border border-emerald-400/50"
+                          : isSlotHold
+                          ? isHoldExpired
+                            ? "bg-zinc-800 text-zinc-300 border border-zinc-600"
+                            : "bg-sky-500/20 text-sky-300 border border-sky-400/40"
+                          : isCancelled
+                          ? "bg-zinc-800 text-zinc-400 border border-zinc-700"
                           : isAppleRedirect
                           ? "bg-violet-500/20 text-violet-300 border border-violet-500/40"
                           : isAwaiting
@@ -768,6 +817,12 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                           ? `APPROVED · PASS ${s.ticketCode || "ISSUED"}`
                           : s.customerConfirmedSent
                           ? "CUSTOMER CONFIRMED SENT · CHECK MAIL"
+                          : isSlotHold
+                          ? isHoldExpired
+                            ? "HOLD EXPIRED — SLOT RELEASED"
+                            : `${s.holdDays || 4}-DAY HOLD · $0 PAID YET`
+                          : isCancelled
+                          ? "RELEASED / CANCELLED"
                           : isAppleRedirect
                           ? `LEFT SITE FOR APPLE CARD (${s.partnerClicked || "APPLE PARTNER"})`
                           : isAwaiting 
@@ -818,6 +873,37 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                         </span>
                       )}
                     </div>
+
+                    {/* 4-5 Day Slot Hold Deadline Callout */}
+                    {isSlotHold && (
+                      <div className={`text-[10px] p-2.5 rounded-xl border flex items-start gap-2 mt-1 ${
+                        isHoldExpired
+                          ? "text-zinc-300 bg-zinc-900 border-zinc-700"
+                          : "text-sky-100 bg-sky-500/15 border-sky-400/40"
+                      }`}>
+                        <Clock className="w-3.5 h-3.5 shrink-0 text-sky-300 mt-0.5" />
+                        <span>
+                          {isHoldExpired ? (
+                            <>
+                              This {s.holdDays || 4}-day hold expired at{" "}
+                              <strong className="font-mono text-white">
+                                {s.holdExpiresAt ? new Date(s.holdExpiresAt).toLocaleString() : "deadline"}
+                              </strong>{" "}
+                              — slot has been returned automatically to the public pool.
+                            </>
+                          ) : (
+                            <>
+                              Reserving 1 public Meet &amp; Greet slot on a{" "}
+                              <strong className="text-white">{s.holdDays || 4}-day hold ($0 paid yet)</strong>. Expires{" "}
+                              <strong className="text-amber-300 font-mono">
+                                {s.holdExpiresAt ? new Date(s.holdExpiresAt).toLocaleString() : ""}
+                              </strong>
+                              . If unpaid, the slot frees automatically (or click <strong className="text-white">Release Slot</strong>).
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    )}
 
                     {/* Apple Partner Redirect / Customer Confirmed Sent Callout */}
                     {(isAppleRedirect || s.customerConfirmedSent) && !isCompleted && (
@@ -971,7 +1057,23 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       )}
                     </button>
 
-                    {!isAppleRedirect && !isCompleted && (
+                    {isSlotHold && !isHoldExpired && (
+                      <button
+                        type="button"
+                        onClick={() => handleReleaseSlotHold(s)}
+                        disabled={releasingSessionId === s.id}
+                        className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        {releasingSessionId === s.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <RefreshCw className="w-3.5 h-3.5" />
+                        )}
+                        <span>{releasingSessionId === s.id ? "Releasing..." : "Release Slot"}</span>
+                      </button>
+                    )}
+
+                    {!isAppleRedirect && !isCompleted && !isSlotHold && !isCancelled && (
                       <button
                         type="button"
                         onClick={() => handleOpenDispatch(s)}

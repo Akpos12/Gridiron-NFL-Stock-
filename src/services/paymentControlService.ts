@@ -60,14 +60,19 @@ export interface PaymentSession {
   itemTitle: string;
   venue?: string;
   amount: number;
-  paymentMethod: PaymentMethodType;
+  paymentMethod: PaymentMethodType | "slot_hold";
   status:
     | "awaiting_admin_details"
     | "details_provided"
     | "payment_submitted"
     | "apple_partner_redirect"
+    | "slot_reserved"
     | "completed"
     | "cancelled";
+  isHoldReservation?: boolean;
+  holdDays?: 4 | 5;
+  holdExpiresAt?: number;
+  releasedAt?: number;
   partnerClicked?: string;
   partnerUrl?: string;
   partnerClickedAt?: number;
@@ -318,7 +323,7 @@ export async function createOrUpdatePaymentSession(session: Partial<PaymentSessi
     } else if (hasResolvedDetails) {
       resolvedStatus = (existingStatus === "payment_submitted") ? "payment_submitted" : "details_provided";
     } else {
-      resolvedStatus = (existingStatus && existingStatus !== "awaiting_admin_details" && existingStatus !== "details_provided")
+      resolvedStatus = (existingStatus && existingStatus !== "awaiting_admin_details" && existingStatus !== "details_provided" && existingStatus !== "slot_reserved")
         ? existingStatus as any
         : "awaiting_admin_details";
     }
@@ -902,6 +907,266 @@ export async function recordAppleCardSentConfirmation(params: {
   return { sessionId: cleanSessionId, orderId };
 }
 
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function isSlotHoldExpired(
+  session: { status?: string; holdExpiresAt?: number; createdAt?: number; holdDays?: number } | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (!session || session.status !== "slot_reserved") return false;
+  const expiresAt =
+    typeof session.holdExpiresAt === "number" && session.holdExpiresAt > 0
+      ? session.holdExpiresAt
+      : typeof session.createdAt === "number" && session.createdAt > 0
+      ? session.createdAt + (Number(session.holdDays) === 5 ? 5 : 4) * DAY_MS
+      : 0;
+  return expiresAt > 0 && nowMs >= expiresAt;
+}
+
+/**
+ * Reserves 1 real CeeDee Lamb Public Meet & Greet slot on a 4-day or 5-day pay-later hold ($0 paid today).
+ * If payment is not completed before holdExpiresAt, subscribeToCeeDeePublicSlotStats automatically
+ * stops counting it toward claimedCount so the spot goes back to other fans.
+ */
+export async function recordCeeDeeSlotHold(params: {
+  sessionId?: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+  itemTitle?: string;
+  itemType?: "ticket" | "experience";
+  amount: number;
+  holdDays: 4 | 5;
+  venue?: string;
+}): Promise<{
+  sessionId: string;
+  orderId: string;
+  holdDays: 4 | 5;
+  holdExpiresAt: number;
+  amount: number;
+}> {
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const holdDays: 4 | 5 = params.holdDays === 5 ? 5 : 4;
+  const holdExpiresAt = now + holdDays * DAY_MS;
+
+  const cleanName = (params.customerName || "Guest").trim();
+  const cleanEmail = (params.customerEmail || "").trim();
+  const cleanPhone = (params.customerPhone || cleanEmail).trim();
+  const cleanVenue = (params.venue || "AT&T Stadium · Arlington, Texas").trim();
+  const cleanTitle = (params.itemTitle || "CeeDee Lamb Public Meet & Greet · December 26th").trim();
+  const numericAmount = Number(params.amount || 100) || 100;
+
+  const rawSession = params.sessionId?.trim() || "";
+  const cleanSessionId =
+    rawSession && rawSession.startsWith("HOLD-")
+      ? rawSession
+      : `HOLD-${now.toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const orderId = `ORD-${cleanSessionId}`;
+  const referenceTag = `${holdDays}-DAY SLOT HOLD · $0 DUE TODAY · EXPIRES ${new Date(holdExpiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }).toUpperCase()}`;
+
+  try {
+    if (cleanName) localStorage.setItem("nfl_guest_sender_name", cleanName);
+    if (cleanEmail) localStorage.setItem("nfl_guest_buyer_email", cleanEmail);
+    if (cleanPhone) localStorage.setItem("nfl_guest_buyer_phone", cleanPhone);
+  } catch {
+    // ignore storage errors
+  }
+
+  upsertSavedGuestSession({
+    id: cleanSessionId,
+    orderId,
+    customerName: cleanName,
+    customerEmail: cleanEmail,
+    paymentMethod: "slot_hold",
+    itemTitle: cleanTitle,
+    amount: numericAmount,
+    status: "slot_reserved",
+    holdDays,
+    holdExpiresAt,
+    updatedAt: now,
+  });
+
+  void notifyAdminEmailAlert({
+    eventType: "slot_hold_reserved",
+    sessionId: cleanSessionId,
+    orderId,
+    customerName: cleanName,
+    customerEmail: cleanEmail,
+    customerPhone: cleanPhone,
+    itemTitle: cleanTitle,
+    amount: numericAmount,
+    paymentMethod: `${holdDays}-Day Reserve Now · Pay Later`,
+    venue: cleanVenue,
+    holdDays,
+    holdExpiresAt,
+    referenceTag,
+  });
+
+  await Promise.allSettled([
+    safeSetDoc(
+      doc(db, "payment_sessions", cleanSessionId),
+      {
+        id: cleanSessionId,
+        orderId,
+        customerName: cleanName,
+        customerEmail: cleanEmail,
+        customerPhone: cleanPhone,
+        itemType: params.itemType || "experience",
+        itemTitle: cleanTitle,
+        venue: cleanVenue,
+        amount: numericAmount,
+        paymentMethod: "slot_hold",
+        status: "slot_reserved",
+        isHoldReservation: true,
+        holdDays,
+        holdExpiresAt,
+        referenceTag,
+        createdAt: now,
+        updatedAt: now,
+      },
+      { merge: true }
+    ),
+    safeSetDoc(
+      doc(db, "store_orders", `order-${orderId}`),
+      {
+        id: `order-${orderId}`,
+        orderId,
+        sessionId: cleanSessionId,
+        paymentSessionId: cleanSessionId,
+        userId: `guest_${cleanSessionId}`,
+        userEmail: cleanEmail,
+        buyerName: cleanName,
+        buyerPhone: cleanPhone,
+        itemType: params.itemType === "ticket" ? "ticket" : "experience",
+        itemName: cleanTitle,
+        venue: cleanVenue,
+        price: numericAmount,
+        totalPrice: numericAmount,
+        paymentMethod: "slot_hold",
+        paymentRef: referenceTag,
+        isHoldReservation: true,
+        holdDays,
+        holdExpiresAt,
+        status: "slot_reserved",
+        orderStatus: `${holdDays}-DAY HOLD RESERVED ($0 DUE TODAY)`,
+        isApproved: false,
+        timestamp: nowIso,
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    ),
+    safeSetDoc(
+      doc(db, "customer_inquiries", orderId),
+      {
+        id: orderId,
+        orderId,
+        sessionId: cleanSessionId,
+        type: "ceedee_slot_hold",
+        customerName: cleanName,
+        customerEmail: cleanEmail,
+        customerPhone: cleanPhone,
+        messagingPlatform: "Gmail",
+        messagingDetails: cleanEmail,
+        favoritePlayer: "CeeDee Lamb",
+        venue: cleanVenue,
+        feePaid: numericAmount,
+        paymentMethod: "slot_hold",
+        paymentRef: referenceTag,
+        isHoldReservation: true,
+        holdDays,
+        holdExpiresAt,
+        status: "slot_reserved",
+        orderStatus: `${holdDays}-DAY HOLD RESERVED ($0 DUE TODAY)`,
+        isApproved: false,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    ),
+  ]);
+
+  return {
+    sessionId: cleanSessionId,
+    orderId,
+    holdDays,
+    holdExpiresAt,
+    amount: numericAmount,
+  };
+}
+
+/**
+ * Releases an unpaid slot hold immediately (admin action or fan cancellation),
+ * freeing the slot back to the public CeeDee Lamb ticket pool.
+ */
+export async function releaseSlotHold(sessionId: string): Promise<void> {
+  if (!sessionId) return;
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const sessionRef = doc(db, "payment_sessions", sessionId);
+
+  let derivedOrderId = sessionId.startsWith("ORD-") ? sessionId : `ORD-${sessionId}`;
+  try {
+    const snap = await getDoc(sessionRef);
+    if (snap.exists()) {
+      const data = snap.data() as PaymentSession;
+      if (data.orderId) derivedOrderId = data.orderId;
+    }
+  } catch {
+    // ignore read miss
+  }
+
+  const jobs: Promise<any>[] = [
+    safeSetDoc(
+      sessionRef,
+      {
+        status: "cancelled",
+        releasedAt: now,
+        updatedAt: now,
+      },
+      { merge: true }
+    ),
+  ];
+
+  const orderDocRef = doc(db, "store_orders", `order-${derivedOrderId}`);
+  const inqDocRef = doc(db, "customer_inquiries", derivedOrderId);
+  try {
+    const [oSnap, iSnap] = await Promise.all([getDoc(orderDocRef), getDoc(inqDocRef)]);
+    if (oSnap.exists()) {
+      jobs.push(
+        safeSetDoc(
+          orderDocRef,
+          {
+            status: "cancelled",
+            orderStatus: "HOLD RELEASED — SLOT RETURNED TO PUBLIC POOL",
+            releasedAt: nowIso,
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        )
+      );
+    }
+    if (iSnap.exists()) {
+      jobs.push(
+        safeSetDoc(
+          inqDocRef,
+          {
+            status: "cancelled",
+            orderStatus: "HOLD RELEASED — SLOT RETURNED TO PUBLIC POOL",
+            releasedAt: nowIso,
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        )
+      );
+    }
+  } catch {
+    // ignore secondary read failure
+  }
+
+  await Promise.allSettled(jobs);
+}
+
 /**
  * Real-time listener for a single customer's payment session
  */
@@ -1276,6 +1541,7 @@ export async function findCustomerInquirySessions(params: {
     allSnap.forEach((d) => {
       const s = d.data() as PaymentSession;
       if (!s || s.status === "cancelled") return;
+      if (isSlotHoldExpired(s)) return;
 
       const sId = (s.id || d.id || "").toLowerCase();
       const sOrderId = (s.orderId || "").toLowerCase();
@@ -1299,9 +1565,10 @@ export async function findCustomerInquirySessions(params: {
           (s.adminPaymentDetails.identifier || s.adminPaymentDetails.accountNumber || s.adminPaymentDetails.bankName)
       );
       if (hasDetails && s.status !== "payment_submitted" && s.status !== "completed") return 1;
-      if (s.status === "awaiting_admin_details") return 2;
-      if (s.status === "payment_submitted") return 3;
-      return 4;
+      if (s.status === "slot_reserved") return 2;
+      if (s.status === "awaiting_admin_details") return 3;
+      if (s.status === "payment_submitted") return 4;
+      return 5;
     };
 
     return Array.from(resultsMap.values()).sort((a, b) => {
@@ -1385,6 +1652,8 @@ export interface SavedGuestSessionBookmark {
   itemTitle?: string;
   amount?: number;
   status?: string;
+  holdDays?: 4 | 5;
+  holdExpiresAt?: number;
   updatedAt?: number;
 }
 
@@ -1509,7 +1778,12 @@ export function clearPendingAppleConfirmation(): void {
 }
 
 export interface AdminEmailNotificationPayload {
-  eventType: "payment_details_requested" | "payment_sent_confirmed" | "receipt_submitted" | "test_alert";
+  eventType:
+    | "payment_details_requested"
+    | "payment_sent_confirmed"
+    | "receipt_submitted"
+    | "slot_hold_reserved"
+    | "test_alert";
   sessionId?: string;
   orderId?: string;
   customerName?: string;
@@ -1522,6 +1796,8 @@ export interface AdminEmailNotificationPayload {
   referenceTag?: string;
   cardCode?: string;
   partnerName?: string;
+  holdDays?: number;
+  holdExpiresAt?: number;
   force?: boolean;
 }
 
@@ -1689,6 +1965,7 @@ export function subscribeToCeeDeePublicSlotStats(
 
   const emitStats = () => {
     if (!sessionsReady || !ordersReady) return;
+    const nowMs = Date.now();
     const mergedByKey = new Map<
       string,
       {
@@ -1697,6 +1974,8 @@ export function subscribeToCeeDeePublicSlotStats(
         timestampMs: number;
         rejected: boolean;
         confirmed: boolean;
+        isHold: boolean;
+        holdDays: number;
       }
     >();
 
@@ -1705,7 +1984,16 @@ export function subscribeToCeeDeePublicSlotStats(
       const key = String(s.id || s.orderId || "").trim();
       if (!key) continue;
       const status = String(s.status || "").toLowerCase();
-      const rejected = status === "cancelled" || status === "rejected";
+      const holdDaysVal = Number(s.holdDays) === 5 ? 5 : 4;
+      const holdExpiresAt =
+        typeof s.holdExpiresAt === "number" && s.holdExpiresAt > 0
+          ? s.holdExpiresAt
+          : status === "slot_reserved" && parseTimestampMs(s.createdAt) > 0
+          ? parseTimestampMs(s.createdAt) + holdDaysVal * DAY_MS
+          : 0;
+      const expiredHold = status === "slot_reserved" && holdExpiresAt > 0 && nowMs >= holdExpiresAt;
+      const rejected = status === "cancelled" || status === "rejected" || expiredHold;
+      const isHold = status === "slot_reserved" && !rejected;
       const confirmed =
         status === "completed" ||
         status === "payment_submitted" ||
@@ -1722,6 +2010,8 @@ export function subscribeToCeeDeePublicSlotStats(
         timestampMs: ts,
         rejected,
         confirmed,
+        isHold,
+        holdDays: holdDaysVal,
       });
     }
 
@@ -1732,10 +2022,20 @@ export function subscribeToCeeDeePublicSlotStats(
       if (!key) continue;
       const status = String(o.status || "").toLowerCase();
       const orderStatus = String(o.orderStatus || "").toLowerCase();
+      const holdDaysVal = Number(o.holdDays) === 5 ? 5 : 4;
+      const holdExpiresAt =
+        typeof o.holdExpiresAt === "number" && o.holdExpiresAt > 0
+          ? o.holdExpiresAt
+          : status === "slot_reserved" && parseTimestampMs(o.timestamp || o.createdAt) > 0
+          ? parseTimestampMs(o.timestamp || o.createdAt) + holdDaysVal * DAY_MS
+          : 0;
+      const expiredHold = status === "slot_reserved" && holdExpiresAt > 0 && nowMs >= holdExpiresAt;
       const rejected =
         status === "rejected" ||
         status === "cancelled" ||
-        orderStatus.includes("rejected");
+        orderStatus.includes("rejected") ||
+        expiredHold;
+      const isHold = status === "slot_reserved" && !rejected;
       const confirmed =
         status === "approved" ||
         status === "completed" ||
@@ -1755,6 +2055,8 @@ export function subscribeToCeeDeePublicSlotStats(
           timestampMs: Math.max(prev.timestampMs, ts),
           rejected: prev.rejected || rejected,
           confirmed: !rejected && (prev.confirmed || confirmed),
+          isHold: !rejected && !prev.confirmed && !confirmed && prev.isHold,
+          holdDays: prev.holdDays || holdDaysVal,
         });
       } else {
         mergedByKey.set(key, {
@@ -1763,6 +2065,8 @@ export function subscribeToCeeDeePublicSlotStats(
           timestampMs: ts,
           rejected,
           confirmed,
+          isHold,
+          holdDays: holdDaysVal,
         });
       }
     }
@@ -1784,7 +2088,11 @@ export function subscribeToCeeDeePublicSlotStats(
         key: `fan-${idx}-${entry.timestampMs}`,
         displayName: anonymizeFanDisplayName(entry.name),
         itemLabel: hasJersey ? "Meet & Greet + Signed #88 Jersey" : "Meet & Greet Ticket",
-        statusLabel: entry.confirmed ? "Confirmed" : "Slot Reserved",
+        statusLabel: entry.confirmed
+          ? "Confirmed"
+          : entry.isHold
+          ? `${entry.holdDays}-Day Hold`
+          : "Slot Reserved",
         isConfirmed: entry.confirmed,
         timestampMs: entry.timestampMs,
       };
@@ -1851,7 +2159,10 @@ export function subscribeToCeeDeePublicSlotStats(
     }
   );
 
+  const expiryRefreshTimer = setInterval(emitStats, 60_000);
+
   return () => {
+    clearInterval(expiryRefreshTimer);
     unsubSessions();
     unsubOrders();
     unsubSettings();

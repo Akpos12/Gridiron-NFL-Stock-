@@ -248,7 +248,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     if (s.customerEmail) setEmail(s.customerEmail);
     if (s.customerPhone) setPhone(s.customerPhone);
     if (s.paymentMethod && ["card", "giftcard", "crypto"].includes(s.paymentMethod)) {
-      setPaymentChannel(s.paymentMethod);
+      setPaymentChannel(s.paymentMethod as PaymentMethodType);
     } else {
       setPaymentChannel("card");
     }
