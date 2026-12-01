@@ -11,7 +11,6 @@ import {
   Radio, 
   CreditCard, 
   ArrowRight, 
-  Gift, 
   QrCode,
   Building2,
   Smartphone,
@@ -23,12 +22,15 @@ import {
   Phone,
   Bell,
   Send,
-  MessageSquare
+  MessageSquare,
+  ExternalLink
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { ConnectionStatusPanel } from "./ConnectionStatusPanel";
 import { 
   PaymentMethodType, 
   AdminPaymentDetails, 
+  ControlRoomPaymentPresets,
   PaymentSession,
   createOrUpdatePaymentSession, 
   subscribeToPaymentSession,
@@ -38,6 +40,9 @@ import {
   subscribeToCustomerDispatchedSession,
   subscribeToControlRoomPaymentPresets,
   buildAdminDetailsFromPresets,
+  buildOnrampCheckoutUrl,
+  buildP2PDeepLink,
+  getConfiguredZeroKycMethods,
   dispatchPaymentDetailsToSession,
   sendSessionMailMessage,
   markGuestMessagesAsRead,
@@ -59,7 +64,7 @@ interface CustomerPaymentWaitingTerminalProps {
   itemTitle: string;
   itemType: "ticket" | "experience" | "merchandise" | "deposit";
   onCustomerDetailsChange?: (details: { name: string; email: string; phone: string }) => void;
-  onSwitchToGiftCard?: () => void;
+  onSwitchToOnramp?: () => void;
   onSwitchToMethod?: (method: PaymentMethodType) => void;
   onReceiptsChange?: (receiptUrl: string, receiptUrls: string[]) => void;
   onPaymentSubmitted?: (referenceTag: string, receiptUrl: string, receiptUrls?: string[]) => void;
@@ -76,7 +81,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
   itemTitle,
   itemType,
   onCustomerDetailsChange,
-  onSwitchToGiftCard,
+  onSwitchToOnramp,
   onSwitchToMethod,
   onReceiptsChange,
   onPaymentSubmitted
@@ -96,12 +101,21 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
   const [showTenMinutePopup, setShowTenMinutePopup] = useState(false);
   const [isSwitchingMethod, setIsSwitchingMethod] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [livePresets, setLivePresets] = useState<ControlRoomPaymentPresets | null>(null);
+  const [selectedCryptoCoin, setSelectedCryptoCoin] = useState<"usdc" | "btc" | "usdt" | "eth">("usdc");
   const [alertStatus, setAlertStatus] = useState<"default" | "granted" | "denied">(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
       return Notification.permission as "default" | "granted" | "denied";
     }
     return "default";
   });
+
+  useEffect(() => {
+    const unsub = subscribeToControlRoomPaymentPresets((data) => {
+      setLivePresets(data);
+    });
+    return () => unsub();
+  }, []);
 
   // Internal state for customer inputs so customer can fill details here or via parent
   const [internalName, setInternalName] = useState<string>(() => {
@@ -381,9 +395,9 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     return () => unsubscribe();
   }, [activeSessionId, sessionId, selectedMethod, amount, effectiveName, effectiveEmail, effectivePhone, itemTitle, itemType, orderReference, isIdentified]);
 
-  // Auto-dispatch saved Control Room presets in real time (e.g., saved Bitcoin address)
+  // Auto-dispatch saved Control Room presets in real time (e.g., saved USDC/BTC wallet or Onramp)
   useEffect(() => {
-    if (!isIdentified || selectedMethod === "giftcard") return;
+    if (!isIdentified) return;
     const targetSessionId = activeSessionId || sessionId;
     if (!targetSessionId) return;
 
@@ -589,12 +603,12 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     }
   };
 
-  const handleTenMinSwitchToGiftCard = () => {
+  const handleTenMinSwitchToOnramp = () => {
     handleDismissTenMinutePopup();
     if (onSwitchToMethod) {
-      onSwitchToMethod("giftcard");
-    } else if (onSwitchToGiftCard) {
-      onSwitchToGiftCard();
+      onSwitchToMethod("onramp");
+    } else if (onSwitchToOnramp) {
+      onSwitchToOnramp();
     }
   };
 
@@ -638,8 +652,63 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       (!session?.paymentMethod || session.paymentMethod === selectedMethod) &&
       (!rawDetails.method || rawDetails.method === selectedMethod)
   );
-  const details: AdminPaymentDetails | undefined | null = detailsMatchSelectedMethod ? rawDetails : null;
+  const presetFallbackDetails =
+    livePresets && livePresets.autoDispatchEnabled !== false
+      ? buildAdminDetailsFromPresets(selectedMethod, livePresets)
+      : null;
+  const details: AdminPaymentDetails | undefined | null = detailsMatchSelectedMethod
+    ? rawDetails
+    : presetFallbackDetails;
+  const isPresetAutoReady = Boolean(!detailsMatchSelectedMethod && presetFallbackDetails);
   const isDetailsAvailable = Boolean(details && (details.identifier || details.accountNumber || details.bankName));
+
+  const cryptoNetworks: Array<{ id: "usdc" | "btc" | "usdt" | "eth"; label: string; network: string; address: string }> =
+    selectedMethod === "crypto"
+      ? [
+          ...(livePresets?.usdcAddress?.trim()
+            ? [{ id: "usdc" as const, label: "USDC (Instant)", network: livePresets.usdcNetwork?.trim() || "Base / Solana / ERC-20", address: livePresets.usdcAddress.trim() }]
+            : []),
+          ...(livePresets?.btcAddress?.trim()
+            ? [{ id: "btc" as const, label: "Bitcoin (BTC)", network: "Bitcoin Mainnet", address: livePresets.btcAddress.trim() }]
+            : []),
+          ...(livePresets?.usdtAddress?.trim()
+            ? [{ id: "usdt" as const, label: "USDT", network: "Tether USDT", address: livePresets.usdtAddress.trim() }]
+            : []),
+          ...(livePresets?.ethAddress?.trim()
+            ? [{ id: "eth" as const, label: "Ethereum (ETH)", network: "Ethereum ERC-20", address: livePresets.ethAddress.trim() }]
+            : []),
+        ]
+      : [];
+
+  const activeCryptoNetwork =
+    cryptoNetworks.find((n) => n.id === selectedCryptoCoin) || cryptoNetworks[0] || null;
+
+  const resolvedCryptoAddress =
+    selectedMethod === "crypto"
+      ? (activeCryptoNetwork?.address || details?.identifier || "").trim()
+      : "";
+
+  const btcpayCheckoutUrl =
+    selectedMethod === "crypto"
+      ? (livePresets?.btcpayUrl?.trim() || (details?.memo?.trim().startsWith("http") ? details.memo.trim() : ""))
+      : "";
+
+  const resolvedOnramp =
+    selectedMethod === "onramp"
+      ? buildOnrampCheckoutUrl(livePresets, amount) ||
+        (details?.identifier?.trim().startsWith("http")
+          ? {
+              url: details.identifier.trim(),
+              providerLabel: details.recipientName || "Apple Pay / Card Onramp",
+              walletAddress: details.memo || "",
+              coinLabel: (details.network === "BTC" ? "BTC" : "USDC") as "USDC" | "BTC",
+            }
+          : null)
+      : null;
+
+  const otherReadyMethods = getConfiguredZeroKycMethods(livePresets).filter(
+    (m) => m !== selectedMethod
+  );
 
   return (
     <div className="space-y-4">
@@ -717,13 +786,13 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               <p className="text-[10px] text-zinc-400">
                 Your details are used strictly to issue your payment reference and match your verification receipt.
               </p>
-              {onSwitchToGiftCard && (
+              {(onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "crypto" && (
                 <button
                   type="button"
-                  onClick={onSwitchToGiftCard}
-                  className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 font-black text-[9px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all self-start sm:self-auto cursor-pointer"
+                  onClick={() => (onSwitchToMethod ? onSwitchToMethod("crypto") : onSwitchToOnramp?.())}
+                  className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-black text-[9px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all self-start sm:self-auto cursor-pointer"
                 >
-                  <Gift className="w-3 h-3" /> Pay With Gift Card (Instant)
+                  <QrCode className="w-3 h-3" /> Instant USDC / Crypto (5% Off)
                 </button>
               )}
             </div>
@@ -905,8 +974,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               )}
             </div>
 
-            {/* Instant Gift Card / Crypto Alternative */}
-            {(onSwitchToGiftCard || onSwitchToMethod || (session?.createdAt && nowMs - new Date(session.createdAt).getTime() >= 3 * 60 * 1000)) && (
+            {/* Instant Zero-KYC Alternatives */}
+            {(onSwitchToOnramp || onSwitchToMethod || (session?.createdAt && nowMs - new Date(session.createdAt).getTime() >= 3 * 60 * 1000)) && (
               <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <span className="text-[11px] text-zinc-400">
                   Need to finish right now without waiting a few minutes?
@@ -922,14 +991,25 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                       View 3-Min Options
                     </button>
                   )}
-                  {(onSwitchToGiftCard || onSwitchToMethod) && (
+                  {otherReadyMethods.length > 0 && onSwitchToMethod && otherReadyMethods.slice(0, 3).map((altMethod) => (
+                    <button
+                      key={altMethod}
+                      type="button"
+                      onClick={() => onSwitchToMethod(altMethod)}
+                      className="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Switch to {altMethod === "crypto" ? "USDC / BTC (Instant)" : altMethod === "onramp" ? "Apple Pay / Card → USDC" : `${altMethod.toUpperCase()} (Instant)`}
+                    </button>
+                  ))}
+                  {otherReadyMethods.length === 0 && (onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "onramp" && (
                     <button
                       type="button"
-                      onClick={() => (onSwitchToMethod ? onSwitchToMethod("giftcard") : onSwitchToGiftCard?.())}
-                      className="px-3.5 py-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 hover:text-amber-200 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+                      onClick={() => (onSwitchToMethod ? onSwitchToMethod("onramp") : onSwitchToOnramp?.())}
+                      className="px-3.5 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 hover:text-sky-200 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
                     >
-                      <Gift className="w-3.5 h-3.5" />
-                      Switch to Gift Card (No Wait)
+                      <Smartphone className="w-3.5 h-3.5" />
+                      Switch to Apple Pay / Card → USDC
                     </button>
                   )}
                 </div>
@@ -957,16 +1037,26 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   {recoveredFromPrevious ? <Sparkles className="w-4 h-4" /> : <Check className="w-4 h-4 stroke-[3]" />}
                 </div>
                 <div>
-                  <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                    {recoveredFromPrevious 
-                      ? "Dispatched Payment Details Restored" 
-                      : "Payment Details Dispatched by Control Room"}
-                  </h4>
-                  <p className="text-[10px] text-zinc-300 font-medium">
-                    {recoveredFromPrevious
-                      ? `Welcome back ${effectiveName || ""}! The official ${selectedMethod.toUpperCase()} destination details previously provided by our operator have immediately popped up.`
-                      : `Verified destination details for ${effectiveName || "your order"}. Send exact payment using the details below, then enter your confirmation reference.`}
-                  </p>
+                    <h4 className="text-xs font-black uppercase tracking-wider text-white">
+                      {recoveredFromPrevious
+                        ? "Dispatched Payment Details Restored"
+                        : selectedMethod === "crypto"
+                        ? "Instant Zero-KYC USDC / Crypto Checkout Ready"
+                        : selectedMethod === "onramp"
+                        ? "Apple Pay / Card -> Instant USDC Checkout Ready"
+                        : isPresetAutoReady
+                        ? `Instant Zero-KYC ${selectedMethod.toUpperCase()} Checkout Ready`
+                        : "Payment Details Dispatched by Control Room"}
+                    </h4>
+                    <p className="text-[10px] text-zinc-300 font-medium">
+                      {recoveredFromPrevious
+                        ? `Welcome back ${effectiveName || ""}! The official ${selectedMethod.toUpperCase()} destination details previously provided by our operator have immediately popped up.`
+                        : selectedMethod === "crypto"
+                        ? `No KYC or sign-up needed. Scan the QR code or copy the wallet address below, send $${amount.toLocaleString()}, and submit your TxID or screenshot.`
+                        : selectedMethod === "onramp"
+                        ? `Pay $${amount.toLocaleString()} with Apple Pay, Debit, or Credit Card straight to our verified USDC wallet — zero sign-in or KYC required here.`
+                        : `Verified destination details for ${effectiveName || "your order"}. Send exact payment using the details below (or use 1-tap open), then confirm below.`}
+                    </p>
                 </div>
               </div>
               <span className={`text-[9px] font-mono px-2 py-0.5 rounded font-black uppercase shrink-0 ${
@@ -974,7 +1064,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   ? "text-blue-400 bg-blue-500/20 border border-blue-500/30" 
                   : "text-emerald-400 bg-emerald-500/20"
               }`}>
-                {recoveredFromPrevious ? "Immediate Response Restored" : "Verified Ready"}
+                {recoveredFromPrevious ? "Immediate Response Restored" : "Instant · Ready"}
               </span>
             </div>
 
@@ -1058,58 +1148,212 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                 </div>
               ) : null}
 
-              {/* Cashtag / Handle / Email / Address / Card Link */}
-              {details.identifier ? (
-                <div className="p-3.5 bg-zinc-900 rounded-xl border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <span className="text-[8px] font-black uppercase text-zinc-500 block">
-                      {selectedMethod === "cashapp" && "Official Cashtag"}
-                      {selectedMethod === "zelle" && "Zelle Recipient"}
-                      {selectedMethod === "venmo" && "Venmo Handle"}
-                      {selectedMethod === "paypal" && "PayPal Email / Recipient"}
-                      {selectedMethod === "crypto" && "Crypto Deposit Address"}
-                      {selectedMethod === "card" && "Secure Card Payment Link / Portal"}
-                      {selectedMethod === "bank" && "Bank Transfer Reference"}
-                      {!["cashapp", "zelle", "venmo", "paypal", "crypto", "card", "bank"].includes(selectedMethod) && "Payment Destination"}
-                    </span>
-                    <span className="text-base font-mono font-black text-emerald-400 break-all">
-                      {details.identifier}
-                    </span>
-                    {details.recipientName && (
-                      <span className="text-[10px] text-zinc-400 font-bold block">
-                        Recipient Name: {details.recipientName}
+              {/* Apple Pay / Card -> USDC Onramp Automated Card */}
+              {selectedMethod === "onramp" && resolvedOnramp ? (
+                <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[9px] font-black uppercase tracking-wider text-sky-300 block">
+                        Zero-KYC Instant Card / Apple Pay Bridge
                       </span>
-                    )}
-                    {details.mode && (
-                      <span className="inline-block text-[9px] font-mono text-blue-300 bg-blue-500/10 px-1.5 py-0.5 rounded uppercase mt-0.5">
-                        Mode: {details.mode}
-                      </span>
-                    )}
+                      <h5 className="text-xs sm:text-sm font-black text-white">
+                        {resolvedOnramp.providerLabel} → {resolvedOnramp.coinLabel}
+                      </h5>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
+                      ${amount.toLocaleString()} USD
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start sm:self-auto">
-                    {details.identifier.trim().startsWith("http") && (
-                      <a
-                        href={details.identifier.trim()}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all shadow-md"
-                      >
-                        <CreditCard className="w-4 h-4" />
-                        Open Portal
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(details.identifier!, "identifier")}
-                      className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-md"
+                  <p className="text-[11px] text-zinc-300 leading-relaxed">
+                    Click below to pay <strong className="text-white font-mono">${amount.toFixed(2)}</strong> via Apple Pay, Debit Card, or Credit Card. Your payment is settled straight into our verified <strong className="text-sky-300">{resolvedOnramp.coinLabel}</strong> wallet automatically. Once completed, return here and attach your receipt screenshot or TxID.
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <a
+                      href={resolvedOnramp.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 min-w-[220px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
                     >
-                      {copiedKey === "identifier" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                      {copiedKey === "identifier" ? "Copied" : "Copy"}
-                    </button>
+                      <Smartphone className="w-4 h-4 shrink-0" />
+                      <span>Pay ${amount.toFixed(2)} via Apple Pay / Card</span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    </a>
+
+                    {resolvedOnramp.walletAddress && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(resolvedOnramp.walletAddress, "onrampWallet")}
+                        className="min-h-[46px] px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-zinc-200 font-black text-[10px] uppercase tracking-wider rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {copiedKey === "onrampWallet" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedKey === "onrampWallet" ? "Wallet Copied" : `Copy ${resolvedOnramp.coinLabel} Wallet`}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
-              ) : null}
+              ) : selectedMethod === "crypto" && (resolvedCryptoAddress || btcpayCheckoutUrl) ? (
+                <div className="space-y-3">
+                  {btcpayCheckoutUrl && (
+                    <div className="p-3.5 bg-emerald-500/10 border border-emerald-400/35 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-emerald-300 block">
+                          Automated Zero-KYC Crypto Invoice Ready
+                        </span>
+                        <p className="text-[11px] text-zinc-200">
+                          Prefer automatic confirmation? Complete your <strong className="text-white font-mono">${amount.toFixed(2)}</strong> invoice via BTCPay Server.
+                        </p>
+                      </div>
+                      <a
+                        href={btcpayCheckoutUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-1.5 shrink-0 shadow-md"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Open BTCPay Checkout</span>
+                      </a>
+                    </div>
+                  )}
+
+                  {cryptoNetworks.length > 1 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {cryptoNetworks.map((net) => (
+                        <button
+                          key={net.id}
+                          type="button"
+                          onClick={() => setSelectedCryptoCoin(net.id)}
+                          className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                            (activeCryptoNetwork?.id || cryptoNetworks[0].id) === net.id
+                              ? "bg-amber-400 text-black border-amber-300 shadow"
+                              : "bg-zinc-900 text-zinc-300 border-white/10 hover:border-white/25"
+                          }`}
+                        >
+                          {net.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {resolvedCryptoAddress && !resolvedCryptoAddress.startsWith("http") && (
+                    <div className="p-4 bg-zinc-900 rounded-xl border border-white/10 flex flex-col sm:flex-row items-center sm:items-start gap-4">
+                      <div className="p-2.5 rounded-xl bg-white shrink-0 shadow-md">
+                        <QRCodeSVG
+                          value={
+                            (activeCryptoNetwork?.id || "usdc") === "btc"
+                              ? `bitcoin:${resolvedCryptoAddress}`
+                              : resolvedCryptoAddress
+                          }
+                          size={116}
+                          level="M"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
+                        <div>
+                          <span className="text-[9px] font-black uppercase text-amber-300 block">
+                            {activeCryptoNetwork ? `${activeCryptoNetwork.label} · ${activeCryptoNetwork.network}` : (details?.mode || "Crypto Deposit Address")}
+                          </span>
+                          <span className="text-sm sm:text-base font-mono font-black text-emerald-400 break-all block mt-0.5 select-all">
+                            {resolvedCryptoAddress}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-400">
+                          Scan with any wallet app (Coinbase, Cash App, Trust Wallet, Phantom, MetaMask) or copy address to send{" "}
+                          <strong className="text-white font-mono">${amount.toLocaleString()} USD</strong>.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(resolvedCryptoAddress, "identifier")}
+                          className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-md"
+                        >
+                          {copiedKey === "identifier" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                          {copiedKey === "identifier" ? "Address Copied" : "Copy Wallet Address"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : details.identifier ? (() => {
+                const p2pLink = buildP2PDeepLink(
+                  selectedMethod,
+                  details.identifier,
+                  amount,
+                  orderReference || activeSessionId || sessionId,
+                  livePresets?.paypalMeHandle || details.memo
+                );
+                return (
+                  <div className="p-3.5 bg-zinc-900 rounded-xl border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <span className="text-[8px] font-black uppercase text-zinc-500 block">
+                        {selectedMethod === "cashapp" && "Official Cashtag"}
+                        {selectedMethod === "zelle" && "Zelle Recipient"}
+                        {selectedMethod === "venmo" && "Venmo Handle"}
+                        {selectedMethod === "paypal" && "PayPal Email / Recipient"}
+                        {selectedMethod === "crypto" && "Crypto Deposit Address"}
+                        {selectedMethod === "card" && "Secure Card Payment Link / Portal"}
+                        {selectedMethod === "bank" && "Bank Transfer Reference"}
+                        {!["cashapp", "zelle", "venmo", "paypal", "crypto", "card", "bank"].includes(selectedMethod) && "Payment Destination"}
+                      </span>
+                      <span className="text-base font-mono font-black text-emerald-400 break-all">
+                        {details.identifier}
+                      </span>
+                      {details.recipientName && (
+                        <span className="text-[10px] text-zinc-400 font-bold block">
+                          Recipient Name: {details.recipientName}
+                        </span>
+                      )}
+                      {details.mode && (
+                        <span className="inline-block text-[9px] font-mono text-blue-300 bg-blue-500/10 px-1.5 py-0.5 rounded uppercase mt-0.5">
+                          Mode: {details.mode}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                      {p2pLink?.appUrl && (
+                        <a
+                          href={p2pLink.appUrl}
+                          className="px-3.5 py-2 bg-cyan-500 hover:bg-cyan-400 text-black font-black text-xs uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all shadow-md"
+                        >
+                          <Smartphone className="w-4 h-4" />
+                          <span>{p2pLink.label}</span>
+                        </a>
+                      )}
+                      {p2pLink && (
+                        <a
+                          href={p2pLink.webUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all shadow-md"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>{p2pLink.appUrl ? "Web Profile" : p2pLink.label}</span>
+                        </a>
+                      )}
+                      {!p2pLink && details.identifier.trim().startsWith("http") && (
+                        <a
+                          href={details.identifier.trim()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all shadow-md"
+                        >
+                          <CreditCard className="w-4 h-4" />
+                          Open Portal
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(details.identifier!, "identifier")}
+                        className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-md"
+                      >
+                        {copiedKey === "identifier" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                        {copiedKey === "identifier" ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })() : null}
 
               {/* Special Instructions or Memo from Control Room */}
               {details.instructions && (
@@ -1259,7 +1503,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
         }
         isSwitching={isSwitchingMethod}
         onSwitchToBitcoin={handleTenMinSwitchToBitcoin}
-        onSwitchToGiftCard={onSwitchToMethod || onSwitchToGiftCard ? handleTenMinSwitchToGiftCard : undefined}
+        onSwitchToOnramp={onSwitchToMethod || onSwitchToOnramp ? handleTenMinSwitchToOnramp : undefined}
       />
     </div>
   );

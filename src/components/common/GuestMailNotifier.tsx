@@ -139,7 +139,7 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
             sessionId: session.id,
             kind: "admin_message",
             title: "Quick update on your NFL experience booking",
-            preview: `$0 charged yet — ${methodUpper} verification is taking a little over 30s. View instant Bitcoin / Apple Gift Card options or continue waiting.`,
+            preview: `$0 charged yet — ${methodUpper} verification is taking a little over 30s. View instant USDC / Bitcoin or Apple Pay Onramp options or continue waiting.`,
             method: session.paymentMethod,
             createdAt: new Date(session.createdAt).getTime() + 30 * 1000
           });

@@ -78,7 +78,7 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
   // Pricing math:
   // Base: $3500
   // With 258025: $1000
-  // 5% payment method discount on Gift Card / Cash App / Bitcoin:
+  // 5% payment method discount on Direct Zero-KYC Pay (USDC / Bitcoin / Apple Pay Onramp / Cash App / Zelle / Venmo):
   const basePrice = 3500;
   const slashedPrice = isPromoApplied ? 1000 : basePrice;
   const paymentDiscount = Number((slashedPrice * 0.05).toFixed(2));
@@ -368,7 +368,7 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
                       Authorized Net Total
                     </span>
                     <span className="text-[9px] text-emerald-400 font-bold uppercase">
-                      Save 5% with Gift Card, Cash App, or Bitcoin
+                      Save 5% with USDC / Bitcoin, Apple Pay Onramp, or P2P
                     </span>
                   </div>
                   <div className="text-right">
@@ -391,10 +391,10 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-200 pt-1">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-white/10">Stripe (Card)</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-amber-500/30 text-amber-300">Gift Card</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-emerald-500/30 text-emerald-300">USDC / Bitcoin</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-amber-500/30 text-amber-300">Apple Pay Onramp</span>
                   <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-emerald-500/30 text-emerald-300">Cash App</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-white/10">Bitcoin</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-white/10">Zelle · Venmo · PayPal</span>
                 </div>
               </div>
             </div>
@@ -416,7 +416,7 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
                 <span>•</span>
                 <span>Requires Address & Receipt</span>
                 <span>•</span>
-                <span>Stripe · Gift Card · Cash App · Bitcoin</span>
+                <span>USDC / BTC · Apple Pay Onramp · Cash App · Zelle</span>
               </div>
             </div>
           </div>

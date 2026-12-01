@@ -5,7 +5,7 @@ import {
   ShieldCheck,
   Clock,
   Bitcoin,
-  Gift,
+  Smartphone,
   X,
   CheckCircle2,
   Loader2
@@ -23,7 +23,7 @@ interface TenMinuteFollowUpModalProps {
   elapsedMinutes?: number;
   isSwitching?: boolean;
   onSwitchToBitcoin?: () => void;
-  onSwitchToGiftCard?: () => void;
+  onSwitchToOnramp?: () => void;
 }
 
 export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
@@ -38,7 +38,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
   elapsedMinutes = 3,
   isSwitching = false,
   onSwitchToBitcoin,
-  onSwitchToGiftCard
+  onSwitchToOnramp
 }) => {
   const displayName =
     customerName && !["customer", "vip guest", "ticket guest", "guest"].includes(customerName.trim().toLowerCase())
@@ -128,7 +128,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                   <strong className="text-white">{formattedAmount}</strong> booking—during peak game-week volume, assigning a dedicated vendor can take a little longer than our usual 3-minute window.
                 </p>
                 <p>
-                  You are completely welcome to keep waiting for <strong className="text-white">{methodLabel}</strong> credentials at no obligation. However, if you prefer not to wait and would like an instant option to lock in your request right away, you can switch directly to a <strong className="text-amber-300">Gift Card (buy online without signing in)</strong> or <strong className="text-sky-300">Bitcoin</strong> below.
+                  You are completely welcome to keep waiting for <strong className="text-white">{methodLabel}</strong> credentials at no obligation. However, if you prefer not to wait and would like an instant option to lock in your request right away, you can switch directly to <strong className="text-sky-300">Apple Pay / Card → USDC Onramp</strong> or <strong className="text-emerald-300">USDC / Bitcoin</strong> below.
                 </p>
                 <p className="text-zinc-300 text-xs">
                   Pick whichever option feels most comfortable for you, or send us a note directly in the concierge box anytime.
@@ -150,23 +150,23 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                       ) : (
                         <Bitcoin className="w-4 h-4 shrink-0" />
                       )}
-                      <span>Switch to Bitcoin</span>
+                      <span>Switch to USDC / BTC</span>
                     </button>
                   )}
 
-                  {currentMethod !== "giftcard" && onSwitchToGiftCard && (
+                  {currentMethod !== "onramp" && onSwitchToOnramp && (
                     <button
                       type="button"
                       disabled={isSwitching}
-                      onClick={onSwitchToGiftCard}
-                      className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-60 text-black font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-amber-500/20"
+                      onClick={onSwitchToOnramp}
+                      className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-60 text-black font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
                     >
                       {isSwitching ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        <Gift className="w-4 h-4 shrink-0" />
+                        <Smartphone className="w-4 h-4 shrink-0" />
                       )}
-                      <span>Use Gift Card</span>
+                      <span>Apple Pay / Card → USDC</span>
                     </button>
                   )}
                 </div>

@@ -32,7 +32,6 @@ import {
   Percent,
   AlertTriangle,
   AlertCircle,
-  Gift,
   UserCheck,
   Radio,
   Mic,
@@ -48,7 +47,8 @@ import { NFLImage } from "../utils/nflImages";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
-import { GiftCardGuestPurchasePanel } from "./common/GiftCardGuestPurchasePanel";
+import { PaymentMethodType } from "../services/paymentControlService";
+import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { PlayerInquiryModal } from "./PlayerInquiryModal";
@@ -116,12 +116,6 @@ export interface Booking {
     city?: string;
     state?: string;
     zipCode?: string;
-  };
-  giftCardDetails?: {
-    brand?: string;
-    cardNumber?: string;
-    pin?: string;
-    amount?: string;
   };
 }
 
@@ -437,8 +431,8 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private experience date will be announced after confirmation",
       "Digital Platinum ticket card issued upon purchase",
       "Flexible installment options: Pay in Full ($1,000), 2 Payments ($550 × 2), or 3 Payments ($400 × 3)",
-      "Accepted Payment Options: Stripe, Gift Card, Cash App & Bitcoin (BTC)",
-      "Exclusive 5% instant discount applied for all Crypto (BTC, ETH, USDT) payments"
+      "Accepted Payment Options: USDC / Bitcoin (5% off), Apple Pay Onramp, Zelle, Venmo & Cash App",
+      "Exclusive 5% instant discount applied for all Crypto (USDC, BTC, ETH, USDT) payments"
     ],
     rating: 5.0,
     reviewsCount: 48
@@ -492,7 +486,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Official promotional license to use Bo Nix name & likeness for episode marketing",
       "Pre-show soundcheck & producer topic alignment window",
       "VIP Tier option includes extended 60-min broadcast and co-branded sponsor shoutout",
-      "Flexible payment options: Stripe, Gift Card, Cash App & Bitcoin (5% discount)"
+      "Flexible payment options: USDC / Bitcoin (5% off), Apple Pay Onramp, Zelle, Venmo & Cash App"
     ],
     rating: 5.0,
     reviewsCount: 31
@@ -587,8 +581,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
   const [bookingError, setBookingError] = useState("");
   const [completedBooking, setCompletedBooking] = useState<Booking | null>(null);
 
+  const paymentAvail = usePaymentAvailability();
+
   // Official Payment Form State
-  const [paymentTab, setPaymentTab] = useState<"card" | "giftcard" | "cashapp" | "crypto">("card");
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("crypto");
   const [selectedCrypto, setSelectedCrypto] = useState<"btc" | "eth" | "usdt">("btc");
   const [senderName, setSenderName] = useState(() => localStorage.getItem("nfl_guest_sender_name") || "");
   const [buyerEmail, setBuyerEmail] = useState(() => localStorage.getItem("nfl_guest_buyer_email") || "");
@@ -600,17 +596,18 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     state: "",
     zipCode: ""
   });
-  const [giftCardDetails, setGiftCardDetails] = useState({
-    brand: "Apple",
-    cardNumber: "",
-    pin: "",
-    amount: ""
-  });
   const [checkoutSessionId, setCheckoutSessionId] = useState(() => `PAY-EXP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!paymentAvail.loading && paymentTab === "card" && !paymentAvail.cardAllowed) {
+      const preferred = paymentAvail.getPreferredDefaultMethod();
+      setPaymentTab(preferred === "slot_hold" ? "crypto" : preferred);
+    }
+  }, [paymentAvail.loading, paymentAvail.cardAllowed, paymentTab]);
 
   const handleCopy = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
@@ -1051,7 +1048,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     setInstallmentPlan("1x");
     setBookingStep("details");
     setBookingError("");
-    setPaymentTab("card");
+    const preferred = paymentAvail.getPreferredDefaultMethod();
+    setPaymentTab(preferred === "slot_hold" ? "crypto" : preferred);
     setReceiptImageUrl("");
     setReceiptImageUrls([]);
     setPaymentRef("");
@@ -1078,11 +1076,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     (!isPatriotsMerchSelected ||
       (shippingAddress.street.trim().length > 0 &&
         shippingAddress.city.trim().length > 0 &&
-        shippingAddress.zipCode.trim().length > 0)) &&
-    (paymentTab !== "giftcard" || giftCardDetails.cardNumber.trim().length >= 4 || hasExperienceReceipt);
+        shippingAddress.zipCode.trim().length > 0));
   const canSubmitExperienceBooking =
     hasRequiredExperienceFields &&
-    (paymentTab === "giftcard" ? (giftCardDetails.cardNumber.trim().length >= 4 || hasExperienceReceipt) : hasExperienceReceipt) &&
+    hasExperienceReceipt &&
     !isSubmittingBooking;
 
   const validateExperienceFieldsForStripe = () => {
@@ -1105,7 +1102,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
   };
 
   const persistExperienceBooking = async (
-    channel: "card" | "giftcard" | "cashapp" | "crypto",
+    channel: PaymentMethodType,
     resolvedReference: string,
     bookingReceipts: string[],
     isVerifiedCard = false
@@ -1138,7 +1135,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     } else {
       const pricePerGuest = getEffectiveRate();
       const grossTotal = pricePerGuest * guestsNum;
-      const isDirectPayDiscount = ["giftcard", "cashapp", "crypto"].includes(channel);
+      const isDirectPayDiscount = channel !== "card";
       const directPaySavings = isDirectPayDiscount ? Math.round(grossTotal * 0.05) : 0;
       totalAmount = grossTotal - directPaySavings;
     }
@@ -1173,8 +1170,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       receiptImages: bookingReceipts,
       senderName: senderName.trim(),
       buyerPhone: buyerPhone.trim(),
-      ...(isPatriotsMerchSelected || shippingAddress.street ? { shippingAddress } : {}),
-      ...(channel === "giftcard" ? { giftCardDetails } : {})
+      ...(isPatriotsMerchSelected || shippingAddress.street ? { shippingAddress } : {})
     };
 
     await safeSetDoc(doc(db, "bookings", newBookingId), bookingData);
@@ -1188,7 +1184,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       userEmail: buyerEmail.trim(),
       itemType: isPatriotsMerchSelected ? "merchandise" : "ticket",
       itemName: isPrivateExp
-        ? `${isBrockPurdySelected ? "BROCK PURDY" : (isBoNixSelected ? "BO NIX" : "JALEN PITRE")} Private Experience (PLATINUM TICKET) - ${privatePricing.planLabel}${channel === "crypto" ? " [5% BITCOIN DISCOUNT]" : ""}`
+        ? `${isBrockPurdySelected ? "BROCK PURDY" : (isBoNixSelected ? "BO NIX" : "JALEN PITRE")} Private Experience (PLATINUM TICKET) - ${privatePricing.planLabel}${channel === "crypto" ? " [5% CRYPTO DISCOUNT]" : ""}`
         : `${selectedExp.title} (${tierSelection.toUpperCase()})${appliedPromo ? ` [PROMO ${appliedPromo}]` : ""}`,
       price: totalAmount,
       teamId: selectedExp.teamId,
@@ -1200,7 +1196,6 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       senderName: senderName.trim(),
       buyerPhone: buyerPhone.trim(),
       ...(isPatriotsMerchSelected || shippingAddress.street ? { shippingAddress } : {}),
-      ...(channel === "giftcard" ? { giftCardDetails } : {}),
       status: isVerifiedCard ? "approved" : "pending_approval",
       timestamp: new Date().toISOString()
     });
@@ -1280,12 +1275,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
     if (!validateExperienceFieldsForStripe()) return;
 
-    if (paymentTab === "giftcard" && giftCardDetails.cardNumber.trim().length < 4 && !hasExperienceReceipt) {
-      setBookingError("Please enter your Gift Card claim code(s) or upload a photo of your card.");
-      return;
-    }
-
-    if (paymentTab !== "giftcard" && !hasExperienceReceipt) {
+    if (!hasExperienceReceipt) {
       setBookingError("Proof of payment is required. Please upload a screenshot or receipt photo before submitting.");
       return;
     }
@@ -1295,11 +1285,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
     try {
       const bookingReceipts = receiptImageUrls.length > 0 ? receiptImageUrls : (receiptImageUrl ? [receiptImageUrl] : []);
-      const resolvedRef =
-        paymentRef ||
-        (paymentTab === "giftcard"
-          ? `GIFTCARD-${giftCardDetails.brand}-${giftCardDetails.cardNumber.slice(-6)}`
-          : "PENDING_CONTROL_ROOM_VERIFICATION");
+      const resolvedRef = paymentRef || "PENDING_CONTROL_ROOM_VERIFICATION";
 
       await persistExperienceBooking(paymentTab, resolvedRef, bookingReceipts, false);
     } catch (err: any) {
@@ -1555,12 +1541,12 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       <span className="text-zinc-400">Req: Valid Photo ID · Age 18+ / Adult Supervision</span>
                       <span className="text-emerald-400 font-mono truncate">
                         {exp.id === "exp-jalen-pitre-meet" || exp.player?.toLowerCase().includes("pitre") || exp.title?.toLowerCase().includes("pitre")
-                          ? "Stripe · Gift Card · Cash App · BTC (5% OFF)"
+                          ? "USDC / BTC (5% OFF) · Apple Pay · Cash App · Zelle"
                           : exp.id === "exp-bo-nix-meet" || exp.id === "exp-brock-purdy-meet" || ((exp.title?.toLowerCase().includes("bo nix") || exp.title?.toLowerCase().includes("brock purdy")) && (exp.title?.toLowerCase().includes("private") || exp.category?.toLowerCase().includes("private")))
-                            ? "Stripe · Gift Card · Cash App · BTC (5% OFF)"
+                            ? "USDC / BTC (5% OFF) · Apple Pay · Cash App · Zelle"
                             : exp.id === "exp-bo-nix-podcast" || exp.title?.toLowerCase().includes("podcast")
-                              ? "Remote / Studio · Stripe · Gift Card · BTC"
-                              : "Stripe · Gift Card · Cash App · Bitcoin"}
+                              ? "Remote / Studio · USDC / BTC · Apple Pay · P2P"
+                              : "USDC / BTC · Apple Pay · Zelle · Venmo · Cash App"}
                       </span>
                     </div>
                   </div>
@@ -2443,10 +2429,15 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                     const cryptoDiscount = isCrypto ? Math.round(pitrePricing.dueTodayTotal * 0.05) : 0;
                     const finalInvoiceTotal = pitrePricing.dueTodayTotal - cryptoDiscount;
                     const pitrePaymentMethods = [
-                      { id: "card", label: "Stripe (Card)", icon: CreditCard, badge: "CARD", subtext: "Visa & Mastercard checkout" },
-                      { id: "giftcard", label: "Gift Card", icon: Gift, badge: "NO SIGN-IN", subtext: "Buy digitally & redeem code" },
+                      { id: "crypto", label: "USDC / Bitcoin", icon: Bitcoin, badge: "SAVE 5%", subtext: "QR wallet & 5% instant discount" },
+                      { id: "onramp", label: "Apple Pay / Card", icon: Smartphone, badge: "NO KYC", subtext: "Buy via MoonPay / Transak" },
                       { id: "cashapp", label: "Cash App", icon: Smartphone, badge: "ACTIVE", subtext: "Instant P2P transfer" },
-                      { id: "crypto", label: "Bitcoin (BTC)", icon: Bitcoin, badge: "SAVE 5%", subtext: "Instant 5% discount applied" }
+                      { id: "zelle", label: "Zelle", icon: Building2, badge: "NO FEE", subtext: "Instant bank transfer" },
+                      { id: "venmo", label: "Venmo", icon: Smartphone, badge: "1-TAP", subtext: "Deep-link P2P transfer" },
+                      { id: "paypal", label: "PayPal", icon: Wallet, badge: "ACTIVE", subtext: "Instant PayPal.me transfer" },
+                      ...(paymentAvail.cardAllowed
+                        ? [{ id: "card", label: "Card Checkout", icon: CreditCard, badge: "CARD", subtext: "Visa & Mastercard checkout" }]
+                        : [])
                     ];
 
                     return (
@@ -2735,7 +2726,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
                         {/* Payment Channel Details Box */}
                         <div className="space-y-3">
-                          {paymentTab === "card" && (
+                          {paymentTab === "card" && paymentAvail.cardAllowed && (
                             <StripeCardCheckoutPanel
                               amountUsd={finalInvoiceTotal}
                               itemName={selectedExp.title}
@@ -2745,15 +2736,15 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               customerPhone={buyerPhone}
                               playerName={selectedExp.player}
                               onCustomerDetailsNeeded={validateExperienceFieldsForStripe}
-                              onReturnToOptions={() => setPaymentTab("giftcard")}
-                              onSwitchToGiftCard={() => setPaymentTab("giftcard")}
+                              onReturnToOptions={() => setPaymentTab("crypto")}
+                              onSwitchToOnramp={() => setPaymentTab("onramp")}
                               onSwitchToBitcoin={() => setPaymentTab("crypto")}
                               onContactSupport={() => setSelectedExp(null)}
                               onVerifiedSuccess={handleStripeExperienceVerified}
                             />
                           )}
 
-                          {(paymentTab === "cashapp" || paymentTab === "crypto") && (
+                          {paymentTab !== "card" && (
                             <CustomerPaymentWaitingTerminal
                               key={`${checkoutSessionId}-${paymentTab}`}
                               sessionId={checkoutSessionId}
@@ -2770,9 +2761,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                                 if (email) setBuyerEmail(email);
                                 if (phone) setBuyerPhone(phone);
                               }}
-                              onSwitchToGiftCard={() => setPaymentTab("giftcard")}
                               onSwitchToMethod={(m) => {
-                                if (m === "cashapp" || m === "crypto") setPaymentTab(m);
+                                if (m !== "card" || paymentAvail.cardAllowed) setPaymentTab(m);
                               }}
                               onReceiptsChange={(primary, all) => {
                                 setReceiptImageUrl(primary);
@@ -2790,39 +2780,15 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               }}
                             />
                           )}
-
-                          {paymentTab === "giftcard" && (
-                            <GiftCardGuestPurchasePanel
-                              sessionId={checkoutSessionId}
-                              customerName={senderName}
-                              customerEmail={buyerEmail}
-                              customerPhone={buyerPhone}
-                              itemTitle={selectedExp.title}
-                              itemType="experience"
-                              venue={selectedExp.location}
-                              amountDue={finalInvoiceTotal}
-                              brand={giftCardDetails.brand}
-                              onBrandChange={(val) => setGiftCardDetails(prev => ({ ...prev, brand: val }))}
-                              cardNumber={giftCardDetails.cardNumber}
-                              onCardNumberChange={(val) => {
-                                setGiftCardDetails(prev => ({ ...prev, cardNumber: val }));
-                                if (!paymentRef) setPaymentRef(val);
-                              }}
-                              pin={giftCardDetails.pin}
-                              onPinChange={(val) => setGiftCardDetails(prev => ({ ...prev, pin: val }))}
-                              balance={giftCardDetails.amount}
-                              onBalanceChange={(val) => setGiftCardDetails(prev => ({ ...prev, amount: val }))}
-                            />
-                          )}
                         </div>
 
                         {paymentTab !== "card" && (
                           <>
                             <div className="pt-1">
                               <PaymentReceiptUploader
-                                required={paymentTab !== "giftcard"}
-                                label={paymentTab === "giftcard" ? "Optional: Upload Gift Card Receipt or Photo" : "Upload Proof of Payment / Receipt (Mandatory)"}
-                                subtitle={paymentTab === "giftcard" ? "Upload your digital gift card receipt if desired." : "Attach a clear payment screenshot or receipt photo. Required before submitting your booking."}
+                                required={true}
+                                label="Upload Proof of Payment / Receipt (Mandatory)"
+                                subtitle="Attach a clear payment screenshot or receipt photo. Required before submitting your booking."
                                 value={receiptImageUrl}
                                 values={receiptImageUrls}
                                 onChange={(dataUrl) => {
@@ -2900,7 +2866,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                   const originalGross = origRate * guestsNum;
                   const grossTotal = effRate * guestsNum;
                   const promoSavings = originalGross - grossTotal;
-                  const isDirectPay = ["giftcard", "cashapp", "crypto"].includes(paymentTab);
+                  const isDirectPay = paymentTab !== "card";
                   const directSavings = isDirectPay ? Math.round(grossTotal * 0.05) : 0;
                   const finalInvoiceTotal = grossTotal - directSavings;
 
@@ -3149,7 +3115,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               <span className="text-[9px] bg-emerald-500 text-black px-1.5 py-0.5 rounded font-black">INSTANT</span>
                             </div>
                             <p className="text-[10px] text-zinc-400 font-medium">
-                              Pay via <strong className="text-white">Gift Card, Cash App, or Bitcoin</strong> to instantly receive 5% off at checkout.
+                              Pay via <strong className="text-white">USDC / Bitcoin, Apple Pay Onramp, Cash App, Zelle, Venmo, or PayPal</strong> to instantly receive 5% off at checkout.
                             </p>
                           </div>
                         </div>
@@ -3165,13 +3131,18 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         </span>
                       </div>
 
-                      {/* Payment Method Selector Tabs (Exact Order) */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {/* Payment Method Selector Tabs */}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                         {[
-                          { id: "card", label: "Stripe (Card)", badge: "", icon: CreditCard },
-                          { id: "giftcard", label: "Gift Card", badge: "SAVE 5%", icon: Gift },
+                          { id: "crypto", label: "USDC / BTC", badge: "SAVE 5%", icon: Bitcoin },
+                          { id: "onramp", label: "Apple Pay / Card", badge: "NO KYC", icon: Smartphone },
                           { id: "cashapp", label: "Cash App", badge: "SAVE 5%", icon: Smartphone },
-                          { id: "crypto", label: "Bitcoin", badge: "SAVE 5%", icon: Bitcoin }
+                          { id: "zelle", label: "Zelle", badge: "SAVE 5%", icon: Building2 },
+                          { id: "venmo", label: "Venmo", badge: "SAVE 5%", icon: Smartphone },
+                          { id: "paypal", label: "PayPal", badge: "SAVE 5%", icon: Wallet },
+                          ...(paymentAvail.cardAllowed
+                            ? [{ id: "card", label: "Card Checkout", badge: "", icon: CreditCard }]
+                            : [])
                         ].map(method => {
                           const isSelected = paymentTab === method.id;
                           return (
@@ -3179,7 +3150,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               key={method.id}
                               type="button"
                               onClick={() => {
-                                setPaymentTab(method.id as any);
+                                setPaymentTab(method.id as PaymentMethodType);
                                 setBookingError("");
                               }}
                               className={`px-3 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-between gap-1.5 transition-all relative cursor-pointer ${
@@ -3206,7 +3177,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
                       {/* Payment Channel Details Box */}
                       <div className="space-y-3">
-                        {paymentTab === "card" && (
+                        {paymentTab === "card" && paymentAvail.cardAllowed && (
                           <StripeCardCheckoutPanel
                             amountUsd={finalInvoiceTotal}
                             itemName={selectedExp.title}
@@ -3216,15 +3187,15 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             customerPhone={buyerPhone}
                             playerName={selectedExp.player}
                             onCustomerDetailsNeeded={validateExperienceFieldsForStripe}
-                            onReturnToOptions={() => setPaymentTab("giftcard")}
-                            onSwitchToGiftCard={() => setPaymentTab("giftcard")}
+                            onReturnToOptions={() => setPaymentTab("crypto")}
+                            onSwitchToOnramp={() => setPaymentTab("onramp")}
                             onSwitchToBitcoin={() => setPaymentTab("crypto")}
                             onContactSupport={() => setSelectedExp(null)}
                             onVerifiedSuccess={handleStripeExperienceVerified}
                           />
                         )}
 
-                        {(paymentTab === "cashapp" || paymentTab === "crypto") && (
+                        {paymentTab !== "card" && (
                           <CustomerPaymentWaitingTerminal
                             key={`${checkoutSessionId}-${paymentTab}`}
                             sessionId={checkoutSessionId}
@@ -3241,9 +3212,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               if (email) setBuyerEmail(email);
                               if (phone) setBuyerPhone(phone);
                             }}
-                            onSwitchToGiftCard={() => setPaymentTab("giftcard")}
                             onSwitchToMethod={(m) => {
-                              if (m === "cashapp" || m === "crypto") setPaymentTab(m);
+                              if (m !== "card" || paymentAvail.cardAllowed) setPaymentTab(m);
                             }}
                             onReceiptsChange={(primary, all) => {
                               setReceiptImageUrl(primary);
@@ -3261,38 +3231,13 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             }}
                           />
                         )}
-
-                        {paymentTab === "giftcard" && (
-                          <GiftCardGuestPurchasePanel
-                            sessionId={checkoutSessionId}
-                            customerName={senderName}
-                            customerEmail={buyerEmail}
-                            customerPhone={buyerPhone}
-                            itemTitle={selectedExp.title}
-                            itemType="experience"
-                            venue={selectedExp.location}
-                            amountDue={finalInvoiceTotal}
-                            brand={giftCardDetails.brand}
-                            onBrandChange={(val) => setGiftCardDetails(prev => ({ ...prev, brand: val }))}
-                            cardNumber={giftCardDetails.cardNumber}
-                            onCardNumberChange={(val) => {
-                              setGiftCardDetails(prev => ({ ...prev, cardNumber: val }));
-                              if (!paymentRef) setPaymentRef(val);
-                            }}
-                            pin={giftCardDetails.pin}
-                            onPinChange={(val) => setGiftCardDetails(prev => ({ ...prev, pin: val }))}
-                            balance={giftCardDetails.amount}
-                            onBalanceChange={(val) => setGiftCardDetails(prev => ({ ...prev, amount: val }))}
-                            discountBadge="5% DISCOUNT APPLIED"
-                          />
-                        )}
                       </div>
 
                       {paymentTab !== "card" && (
                         <>
                           <div className="pt-1">
                             <PaymentReceiptUploader
-                              required={paymentTab !== "giftcard"}
+                              required={true}
                               value={receiptImageUrl}
                               values={receiptImageUrls}
                               onChange={(dataUrl) => {
@@ -3303,8 +3248,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                                 setReceiptImageUrls(dataUrls);
                                 setReceiptImageUrl(dataUrls[0] || "");
                               }}
-                              label={paymentTab === "giftcard" ? "Optional: Upload Gift Card Receipt or Photo" : "Upload Proof of Payment / Receipt (Mandatory)"}
-                              description={paymentTab === "giftcard" ? "Upload your digital gift card receipt if desired." : "Attach a screenshot or photo of your payment confirmation. Required before submitting your booking."}
+                              label="Upload Proof of Payment / Receipt (Mandatory)"
+                              description="Attach a screenshot or photo of your payment confirmation. Required before submitting your booking."
                             />
                           </div>
 

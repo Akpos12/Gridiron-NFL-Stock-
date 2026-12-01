@@ -52,8 +52,8 @@ import {
 } from "./common/StripeCardCheckoutPanel";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
-import { GiftCardGuestPurchasePanel } from "./common/GiftCardGuestPurchasePanel";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
+import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 
 const CEEDEE_HERO_BG = "/assets/aistudio/IMG_1832_f33e4b9e.jpeg";
 
@@ -144,23 +144,27 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     () => localStorage.getItem("nfl_guest_buyer_phone") || ""
   );
   const [attendees, setAttendees] = useState<number>(1);
+  const paymentAvail = usePaymentAvailability({ hideCashApp: true });
   const [paymentOption, setPaymentOption] = useState<PaymentOptionType>("full");
-  const [paymentChannel, setPaymentChannel] = useState<PaymentMethodType>("card");
+  const [paymentChannel, setPaymentChannel] = useState<PaymentMethodType>("crypto");
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
-  const [giftCardDetails, setGiftCardDetails] = useState({
-    brand: "Apple Gift Card",
-    cardNumber: "",
-    pin: "",
-    balance: "",
-  });
   const [matchedSessions, setMatchedSessions] = useState<PaymentSession[]>([]);
   const [resumedBanner, setResumedBanner] = useState<PaymentSession | null>(null);
   const [forceFreshSession, setForceFreshSession] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<SubmittedRegistration | null>(null);
+
+  useEffect(() => {
+    if (paymentAvail.loading) return;
+    if (paymentChannel === "card" && !paymentAvail.cardAllowed) {
+      setPaymentChannel(
+        paymentAvail.getPreferredDefaultMethod({ hideCashApp: true }) as PaymentMethodType
+      );
+    }
+  }, [paymentAvail.loading, paymentAvail.cardAllowed, paymentChannel]);
 
   const toggleHeroVideoPlay = () => {
     const vid = heroVideoRef.current;
@@ -247,10 +251,21 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     if (s.customerName) setFullName(s.customerName);
     if (s.customerEmail) setEmail(s.customerEmail);
     if (s.customerPhone) setPhone(s.customerPhone);
-    if (s.paymentMethod && ["card", "giftcard", "crypto"].includes(s.paymentMethod)) {
+    const allowedCeeDee = [
+      ...(paymentAvail.cardAllowed ? ["card"] : []),
+      "crypto",
+      "onramp",
+      "zelle",
+      "paypal",
+      "venmo",
+      "bank",
+    ];
+    if (s.paymentMethod && allowedCeeDee.includes(s.paymentMethod)) {
       setPaymentChannel(s.paymentMethod as PaymentMethodType);
     } else {
-      setPaymentChannel("card");
+      setPaymentChannel(
+        paymentAvail.getPreferredDefaultMethod({ hideCashApp: true }) as PaymentMethodType
+      );
     }
     setResumedBanner(s);
     setForceFreshSession(false);
@@ -264,7 +279,9 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     setResumedBanner(null);
     setMatchedSessions([]);
     setCheckoutSessionId(newCeeDeeSessionId());
-    setPaymentChannel("card");
+    setPaymentChannel(
+      paymentAvail.getPreferredDefaultMethod({ hideCashApp: true }) as PaymentMethodType
+    );
     setPaymentRef("");
     setReceiptImageUrl("");
     setReceiptImageUrls([]);
@@ -345,11 +362,9 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
 
   const hasReceiptProof =
     receiptImageUrls.length > 0 || receiptImageUrl.trim().length > 0;
-  const isGiftCardReady =
-    paymentChannel === "giftcard" && giftCardDetails.cardNumber.trim().length >= 4;
   const canFinalizeManualPayment =
     paymentChannel !== "card" &&
-    (hasReceiptProof || isGiftCardReady) &&
+    hasReceiptProof &&
     !isSubmitting;
 
   const persistRegistrationRecord = async (opts: {
@@ -438,14 +453,6 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
       receiptImage: primaryImg,
       receiptImageUrl: primaryImg,
       receiptImages: opts.receiptUrls,
-      giftCardDetails:
-        opts.channel === "giftcard"
-          ? {
-              brand: giftCardDetails.brand,
-              code: giftCardDetails.cardNumber.trim(),
-              pin: giftCardDetails.pin.trim(),
-            }
-          : null,
       status: opts.isCardVerified ? "paid_verified" : "pending",
       orderStatus: opts.isCardVerified
         ? "STRIPE PAYMENT VERIFIED · RESERVATION CONFIRMED"
@@ -549,12 +556,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
   const handleFinalizeManualPayment = async () => {
     setFormError(null);
 
-    if (paymentChannel === "giftcard" && giftCardDetails.cardNumber.trim().length < 4) {
-      setFormError(`Please enter your ${giftCardDetails.brand} Gift Card code or PIN.`);
-      return;
-    }
-
-    if (!hasReceiptProof && !isGiftCardReady) {
+    if (!hasReceiptProof) {
       setFormError(
         "Proof of payment is required. Please upload your transfer screenshot or receipt before submitting."
       );
@@ -572,12 +574,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
           : receiptImageUrl
           ? [receiptImageUrl]
           : [];
-      const resolvedRef =
-        paymentChannel === "giftcard"
-          ? `${giftCardDetails.brand.toUpperCase()} GC: ${giftCardDetails.cardNumber.trim()}${
-              giftCardDetails.pin.trim() ? ` (PIN: ${giftCardDetails.pin.trim()})` : ""
-            }`
-          : paymentRef.trim() || checkoutSessionId;
+      const resolvedRef = paymentRef.trim() || checkoutSessionId;
 
       await persistRegistrationRecord({
         orderId,
@@ -1432,30 +1429,46 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                       Select Payment Channel
                     </span>
                     <span className="text-[10px] font-mono font-bold text-emerald-400">
-                      5% OFF WITH BITCOIN (${Math.round(baseAmountDue * 0.95).toLocaleString()})
+                      5% OFF WITH USDC / BITCOIN (${Math.round(baseAmountDue * 0.95).toLocaleString()})
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                     {[
-                      {
-                        id: "card",
-                        name: "Stripe (Card)",
-                        badge: "STEP 1 · DEBIT/CREDIT",
-                        icon: CreditCard,
-                      },
-                      {
-                        id: "giftcard",
-                        name: "Gift Card",
-                        badge: "NO SIGN-IN PURCHASE",
-                        icon: Layers,
-                      },
+                      ...(paymentAvail.cardAllowed
+                        ? [{
+                            id: "card",
+                            name: "Stripe (Card)",
+                            badge: "STEP 1 · DEBIT/CREDIT",
+                            icon: CreditCard,
+                          }]
+                        : []),
                       {
                         id: "crypto",
-                        name: "Bitcoin (BTC)",
-                        badge: "EXPRESS · 5% OFF",
+                        name: "USDC / Bitcoin",
+                        badge: paymentAvail.hasCryptoPreset ? "INSTANT · 5% OFF" : "QR · 5% OFF",
                         icon: ShieldCheck,
                       },
+                      ...(paymentAvail.hasOnrampReady
+                        ? [{
+                            id: "onramp",
+                            name: "Apple Pay / Card → USDC",
+                            badge: "INSTANT ONRAMP",
+                            icon: CreditCard,
+                          }]
+                        : []),
+                      ...(paymentAvail.hasZellePreset
+                        ? [{ id: "zelle", name: "Zelle", badge: "INSTANT · 0 FEE", icon: DollarSign }]
+                        : []),
+                      ...(paymentAvail.hasPaypalPreset
+                        ? [{ id: "paypal", name: "PayPal", badge: "DIRECT P2P", icon: Users }]
+                        : []),
+                      ...(paymentAvail.hasVenmoPreset
+                        ? [{ id: "venmo", name: "Venmo", badge: "INSTANT P2P", icon: Smartphone }]
+                        : []),
+                      ...(paymentAvail.hasBankPreset
+                        ? [{ id: "bank", name: "Bank Wire", badge: "DIRECT ACH", icon: Building2 }]
+                        : []),
                     ].map((m) => {
                       const isSelected = paymentChannel === m.id;
                       const Icon = m.icon;
@@ -1489,10 +1502,8 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                                 "text-[8px] font-mono font-bold px-1.5 py-0.5 rounded truncate",
                                 m.id === "crypto"
                                   ? "bg-emerald-500/20 text-emerald-400"
-                                  : m.id === "giftcard"
-                                  ? "bg-amber-500/20 text-amber-300"
-                                  : m.id === "cashapp"
-                                  ? "bg-emerald-500/15 text-emerald-300"
+                                  : m.id === "onramp"
+                                  ? "bg-sky-500/20 text-sky-300"
                                   : "bg-blue-500/20 text-sky-300"
                               )}
                             >
@@ -1527,9 +1538,9 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                     playerName="CeeDee Lamb"
                     isCharityEligible={false}
                     hideCashApp={true}
-                    onReturnToOptions={() => setPaymentChannel("giftcard")}
+                    onReturnToOptions={() => setPaymentChannel(paymentAvail.hasOnrampReady ? "onramp" : "crypto")}
                     onSwitchToBitcoin={() => setPaymentChannel("crypto")}
-                    onSwitchToGiftCard={() => setPaymentChannel("giftcard")}
+                    onSwitchToOnramp={() => setPaymentChannel("onramp")}
                     onContactSupport={() => {
                       if (onOpenSupport) {
                         onOpenSupport();
@@ -1558,54 +1569,6 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                       }
                     }}
                   />
-                ) : paymentChannel === "giftcard" ? (
-                  <div className="space-y-4">
-                    <GiftCardGuestPurchasePanel
-                      sessionId={checkoutSessionId}
-                      customerName={fullName}
-                      customerEmail={email}
-                      customerPhone={phone}
-                      itemTitle={`CeeDee Lamb Fan Experience (${safeAttendees} Guest${safeAttendees > 1 ? "s" : ""})`}
-                      itemType="experience"
-                      venue="AT&T Stadium · Arlington, Texas"
-                      amountDue={baseAmountDue}
-                      brand={giftCardDetails.brand}
-                      onBrandChange={(brand) =>
-                        setGiftCardDetails((prev) => ({ ...prev, brand }))
-                      }
-                      cardNumber={giftCardDetails.cardNumber}
-                      onCardNumberChange={(cardNumber) =>
-                        setGiftCardDetails((prev) => ({ ...prev, cardNumber }))
-                      }
-                      pin={giftCardDetails.pin}
-                      onPinChange={(pin) =>
-                        setGiftCardDetails((prev) => ({ ...prev, pin }))
-                      }
-                      balance={giftCardDetails.balance}
-                      onBalanceChange={(balance) =>
-                        setGiftCardDetails((prev) => ({ ...prev, balance }))
-                      }
-                      discountBadge="Guest Checkout Enabled"
-                    />
-
-                    <div className="p-4 bg-[#030816] rounded-2xl border border-white/10">
-                      <PaymentReceiptUploader
-                        required={false}
-                        value={receiptImageUrl}
-                        values={receiptImageUrls}
-                        onChange={(url) => {
-                          setReceiptImageUrl(url);
-                          if (!url) setReceiptImageUrls([]);
-                        }}
-                        onValuesChange={(urls) => {
-                          setReceiptImageUrls(urls);
-                          setReceiptImageUrl(urls[0] || "");
-                        }}
-                        label={`Upload ${giftCardDetails.brand} Receipt or Card Photo (Optional for Digital Codes)`}
-                        subtitle="For e-gift codes entered above, photo upload is optional. For physical cards, attach a photo of the card or store receipt."
-                      />
-                    </div>
-                  </div>
                 ) : (
                   <div className="space-y-4">
                     <CustomerPaymentWaitingTerminal
@@ -1630,7 +1593,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                         if (d.email) setEmail(d.email);
                         if (d.phone) setPhone(d.phone);
                       }}
-                      onSwitchToGiftCard={() => setPaymentChannel("giftcard")}
+                      onSwitchToOnramp={() => setPaymentChannel("onramp")}
                       onSwitchToMethod={(m) => setPaymentChannel(m)}
                       onReceiptsChange={(primary, all) => {
                         setReceiptImageUrl(primary);
@@ -1665,7 +1628,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                           setReceiptImageUrl(urls[0] || "");
                         }}
                         label="Upload Proof of Payment Receipt (Mandatory)"
-                        subtitle="Upload a clear screenshot or receipt photo after transferring to your assigned vendor credentials."
+                        subtitle="Upload a clear screenshot or receipt photo after completing your transfer or onramp payment."
                       />
                     </div>
                   </div>
@@ -1690,7 +1653,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                     >
                       {isSubmitting ? (
                         <span>SUBMITTING PAYMENT...</span>
-                      ) : !hasReceiptProof && !isGiftCardReady ? (
+                      ) : !hasReceiptProof ? (
                         <>
                           <Lock className="w-4 h-4" />
                           <span>UPLOAD RECEIPT TO COMPLETE</span>

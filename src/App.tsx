@@ -1911,7 +1911,7 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
                           <div className="flex justify-between items-center">
                             <span className="text-zinc-500 font-bold uppercase tracking-wider">Payment Rails</span>
                             <span className="text-emerald-400 font-black uppercase tracking-wider text-[9px] bg-emerald-600/10 px-2 py-0.5 rounded">
-                              Stripe · Gift Card · Cash App · Bitcoin
+                              USDC / BTC · Apple Pay Onramp · Cash App · Zelle
                             </span>
                           </div>
                         </div>
@@ -2159,7 +2159,6 @@ const AdminPortal = ({ user }: { user: any }) => {
   const [livePaymentCounts, setLivePaymentCounts] = useState({
     confirmedSent: 0,
     awaitingDetails: 0,
-    appleRedirects: 0,
   });
 
   useEffect(() => {
@@ -2712,17 +2711,15 @@ const AdminPortal = ({ user }: { user: any }) => {
       paymentSessionsMap.clear();
       let confirmedSent = 0;
       let awaitingDetails = 0;
-      let appleRedirects = 0;
       snap.forEach(d => {
         const data = d.data() as any;
         paymentSessionsMap.set(d.id, { ...data, id: d.id });
         if (data.status !== "completed" && data.status !== "cancelled") {
           if (data.customerConfirmedSent || data.status === "payment_submitted") confirmedSent += 1;
           if (data.status === "awaiting_admin_details") awaitingDetails += 1;
-          if (data.status === "apple_partner_redirect" || data.leftSiteForApplePurchase) appleRedirects += 1;
         }
       });
-      setLivePaymentCounts({ confirmedSent, awaitingDetails, appleRedirects });
+      setLivePaymentCounts({ confirmedSent, awaitingDetails });
       updateMergedOrders();
     }, (err) => {
       console.warn("Payment Sessions Listen Error:", err);
@@ -3042,12 +3039,12 @@ const AdminPortal = ({ user }: { user: any }) => {
           >
             <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
             <span>Live Payment Dispatcher</span>
-            {(livePaymentCounts.confirmedSent + livePaymentCounts.awaitingDetails + livePaymentCounts.appleRedirects) > 0 && (
+            {(livePaymentCounts.confirmedSent + livePaymentCounts.awaitingDetails) > 0 && (
               <span className={cn(
                 "px-2 py-0.5 rounded-full text-[9px] font-mono font-black",
                 activeSubTab === "payments" ? "bg-black/30 text-white" : "bg-emerald-500 text-black animate-pulse"
               )}>
-                {livePaymentCounts.confirmedSent + livePaymentCounts.awaitingDetails + livePaymentCounts.appleRedirects}
+                {livePaymentCounts.confirmedSent + livePaymentCounts.awaitingDetails}
               </span>
             )}
           </button>
@@ -3772,10 +3769,6 @@ const AdminPortal = ({ user }: { user: any }) => {
                               {item.customerConfirmedSent && !isApproved ? (
                                 <span className="text-[8px] font-black uppercase text-emerald-300 bg-emerald-500/15 border border-emerald-400/40 px-2 py-0.5 rounded-full">
                                   Customer Confirmed Sent · Check Mail
-                                </span>
-                              ) : item.leftSiteForApplePurchase && !isApproved ? (
-                                <span className="text-[8px] font-black uppercase text-amber-300 bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 rounded-full">
-                                  Left Site for Apple Card ({item.applePartnerName || "Apple Store Online"})
                                 </span>
                               ) : null}
                               {item.notificationStatus === "sent" && (
@@ -4654,9 +4647,8 @@ export default function App() {
         if (!s?.id || s.status === "completed" || s.status === "cancelled") continue;
         const isConfirmed = Boolean(s.customerConfirmedSent) || s.status === "payment_submitted";
         const isAwaiting = s.status === "awaiting_admin_details";
-        const isRedirect = s.status === "apple_partner_redirect" || Boolean(s.leftSiteForApplePurchase);
 
-        if (isConfirmed || isAwaiting || isRedirect) {
+        if (isConfirmed || isAwaiting) {
           pendingCount += 1;
         }
 
@@ -4664,8 +4656,6 @@ export default function App() {
           ? `confirmed:${s.sentConfirmedAt || s.updatedAt || 1}`
           : isAwaiting
           ? "awaiting"
-          : isRedirect
-          ? "redirect"
           : s.status;
 
         nextStates.set(s.id, stateSig);
@@ -4673,7 +4663,7 @@ export default function App() {
         const prevMap = adminSeenSessionStateRef.current;
         if (prevMap !== null) {
           const prevSig = prevMap.get(s.id);
-          if (prevSig !== stateSig && (isConfirmed || isAwaiting || isRedirect)) {
+          if (prevSig !== stateSig && (isConfirmed || isAwaiting)) {
             newestAlert = isConfirmed
               ? {
                   id: s.id,
@@ -4681,18 +4671,11 @@ export default function App() {
                   title: `${s.customerName || "Customer"} Confirmed Payment Sent!`,
                   subtitle: `$${Number(s.amount || 0).toFixed(2)} · ${s.itemTitle} (${String(s.paymentMethod || "").toUpperCase()})`,
                 }
-              : isAwaiting
-              ? {
+              : {
                   id: s.id,
                   tone: "awaiting",
                   title: `${s.customerName || "Customer"} Requested Payment Details`,
                   subtitle: `$${Number(s.amount || 0).toFixed(2)} · ${s.itemTitle} (${String(s.paymentMethod || "").toUpperCase()})`,
-                }
-              : {
-                  id: s.id,
-                  tone: "redirect",
-                  title: `${s.customerName || "Customer"} Opened Apple Store Online`,
-                  subtitle: `$${Number(s.amount || 0).toFixed(2)} · ${s.itemTitle} — Watch support@nflgridiron.company`,
                 };
           }
         }

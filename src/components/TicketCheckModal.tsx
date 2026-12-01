@@ -26,7 +26,7 @@ import {
   Send,
   Bell,
   Loader2,
-  Gift
+  Bitcoin
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { collection, query, where, getDocs, onSnapshot, doc, getDoc } from "firebase/firestore";
@@ -566,8 +566,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         itemType: selectedTicket.itemType || "experience",
         itemTitle: selectedTicket.itemTitle || selectedTicket.experienceTitle || "NFL Experience",
         amount: Number(selectedTicket.amount ?? selectedTicket.totalPrice ?? 100),
-        paymentMethod: nextMethod,
-        status: nextMethod === "giftcard" ? "details_provided" : undefined
+        paymentMethod: nextMethod
       });
       // Immediately reflect method switch locally while live listener catches up
       setSelectedTicket((prev: any) =>
@@ -576,7 +575,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
               ...prev,
               paymentMethod: nextMethod,
               adminPaymentDetails: null,
-              status: nextMethod === "giftcard" ? "details_provided" : "awaiting_admin_details"
+              status: "awaiting_admin_details"
             }
           : prev
       );
@@ -1003,26 +1002,26 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   <button
                                     type="button"
                                     disabled={isSwitchingSessionMethod}
-                                    onClick={() => handleSwitchSessionMethodInCheckModal("giftcard")}
-                                    className="min-h-[42px] px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
-                                  >
-                                    Pay via Apple Gift Card
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isSwitchingSessionMethod}
                                     onClick={() => handleSwitchSessionMethodInCheckModal("crypto")}
                                     className="min-h-[42px] px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
                                   >
-                                    Pay via Bitcoin (BTC)
+                                    Pay via USDC / Bitcoin (5% Off)
                                   </button>
                                   <button
                                     type="button"
                                     disabled={isSwitchingSessionMethod}
-                                    onClick={() => handleSwitchSessionMethodInCheckModal("card")}
+                                    onClick={() => handleSwitchSessionMethodInCheckModal("onramp")}
+                                    className="min-h-[42px] px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
+                                  >
+                                    Apple Pay / Card Onramp
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSwitchingSessionMethod}
+                                    onClick={() => handleSwitchSessionMethodInCheckModal("zelle")}
                                     className="min-h-[42px] px-3 py-2 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/40 text-blue-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
                                   >
-                                    Pay via Stripe Card
+                                    Pay via Zelle / Venmo
                                   </button>
                                 </div>
                               </div>
@@ -1071,7 +1070,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   onClick={() => setShowTenMinutePopup(true)}
                                   className="px-4 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
                                 >
-                                  <Gift className="w-3.5 h-3.5" /> Switch to Instant Bitcoin / Apple Gift Card
+                                  <Bitcoin className="w-3.5 h-3.5" /> Switch to USDC / Bitcoin or Apple Pay Onramp
                                 </button>
                               )}
                             {onOpenLiveChat && (
@@ -1087,60 +1086,6 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               </button>
                             )}
                           </div>
-                        </div>
-                      ) : selectedTicket.paymentMethod === "giftcard" &&
-                        selectedTicket.status !== "payment_submitted" &&
-                        selectedTicket.status !== "completed" ? (
-                        <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-4">
-                          <div className="flex items-start justify-between gap-3 flex-wrap border-b border-amber-500/20 pb-3">
-                            <div>
-                              <h4 className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-2">
-                                <Gift className="w-4 h-4 text-amber-400" />
-                                Instant Apple Gift Card Submission Ready
-                              </h4>
-                              <p className="text-[11px] text-zinc-200 mt-1">
-                                Enter your Apple Gift Card claim code or upload a clear photo of the card/receipt for <strong className="text-white font-mono">${Number(selectedTicket.amount || 0).toLocaleString()}</strong> to lock your booking immediately.
-                              </p>
-                            </div>
-                            <span className="text-[10px] font-mono text-amber-300 font-bold uppercase">
-                              APPLE GIFT CARD
-                            </span>
-                          </div>
-
-                          <form onSubmit={handleCompletePaymentSession} className="space-y-3">
-                            <input
-                              type="text"
-                              placeholder="Enter 16-digit Apple Gift Card Claim Code (X...)..."
-                              value={sessionRefInput}
-                              onChange={(e) => setSessionRefInput(e.target.value)}
-                              className="w-full bg-zinc-950 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400"
-                            />
-                            <PaymentReceiptUploader
-                              value={sessionReceipts[0] || ""}
-                              values={sessionReceipts}
-                              onChange={(url) => setSessionReceipts(url ? [url] : [])}
-                              onValuesChange={(urls) => setSessionReceipts(urls)}
-                              label="Upload Apple Gift Card Photo / Receipt"
-                              subtitle="Attach a clear photo showing the Apple Gift Card code & purchase receipt."
-                            />
-                            {sessionPaymentFeedback && (
-                              <div className={cn(
-                                "p-3 rounded-xl text-xs font-bold border",
-                                sessionPaymentFeedback.type === "success"
-                                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                                  : "bg-rose-500/15 border-rose-500/30 text-rose-300"
-                              )}>
-                                {sessionPaymentFeedback.text}
-                              </div>
-                            )}
-                            <button
-                              type="submit"
-                              disabled={isSubmittingSessionPayment || (!sessionRefInput.trim() && sessionReceipts.length === 0)}
-                              className="w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-all"
-                            >
-                              {isSubmittingSessionPayment ? "Submitting Gift Card..." : "Submit Apple Gift Card & Lock Slot"}
-                            </button>
-                          </form>
                         </div>
                       ) : selectedTicket.adminPaymentDetails && selectedTicket.status !== "payment_submitted" && selectedTicket.status !== "completed" ? (
                         <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-4">
@@ -1447,7 +1392,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           </label>
                           <input
                             type="text"
-                            placeholder="Paste transaction ID, Apple card PIN note, or transfer ref..."
+                            placeholder="Paste transaction ID, TX hash, or transfer ref..."
                             value={correctedPaymentRef}
                             onChange={(e) => setCorrectedPaymentRef(e.target.value)}
                             className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500"
@@ -2125,7 +2070,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
             }
             isSwitching={isSwitchingSessionMethod}
             onSwitchToBitcoin={() => handleSwitchSessionMethodInCheckModal("crypto")}
-            onSwitchToGiftCard={() => handleSwitchSessionMethodInCheckModal("giftcard")}
+            onSwitchToOnramp={() => handleSwitchSessionMethodInCheckModal("onramp")}
           />
         )}
       </div>

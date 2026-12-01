@@ -16,26 +16,26 @@ import {
 import { db, safeSetDoc } from "../lib/firebase";
 
 export type PaymentMethodType = 
-  | "cashapp" 
-  | "zelle" 
-  | "venmo" 
-  | "bank" 
-  | "card"
-  | "paypal" 
-  | "crypto" 
-  | "giftcard";
+  | "onramp"
+  | "crypto"
+  | "zelle"
+  | "venmo"
+  | "cashapp"
+  | "paypal"
+  | "bank"
+  | "card";
 
 export interface AdminPaymentDetails {
   method: string;
   title?: string;
   recipientName?: string;
-  identifier?: string; // e.g. Cashtag, Zelle email/phone, PayPal email, Venmo handle, Crypto address
+  identifier?: string; // e.g. Cashtag, Zelle email/phone, PayPal email, Venmo handle, Crypto address, Onramp URL
   accountNumber?: string;
   routingNumber?: string;
   bankName?: string;
   accountName?: string;
-  network?: string; // For crypto
-  mode?: string; // e.g. "Friends & Family", "Domestic Wire"
+  network?: string; // For crypto / USDC network
+  mode?: string; // e.g. "Friends & Family", "Domestic Wire", "USDC (Base)"
   instructions?: string;
   memo?: string;
   updatedAt?: number;
@@ -65,7 +65,6 @@ export interface PaymentSession {
     | "awaiting_admin_details"
     | "details_provided"
     | "payment_submitted"
-    | "apple_partner_redirect"
     | "slot_reserved"
     | "completed"
     | "cancelled";
@@ -76,11 +75,8 @@ export interface PaymentSession {
   partnerClicked?: string;
   partnerUrl?: string;
   partnerClickedAt?: number;
-  leftSiteForApplePurchase?: boolean;
   customerConfirmedSent?: boolean;
   sentConfirmedAt?: number;
-  appleCardCodePreview?: string;
-  appleOrderNumber?: string;
   ticketCode?: string;
   approvedAt?: number;
   approvedBy?: string;
@@ -109,11 +105,18 @@ export interface ControlRoomPaymentPresets {
   paypalEmail?: string;
   paypalName?: string;
   paypalMode?: string;
+  paypalMeHandle?: string;
   venmoHandle?: string;
   venmoName?: string;
+  usdcAddress?: string;
+  usdcNetwork?: string;
   btcAddress?: string;
   ethAddress?: string;
   usdtAddress?: string;
+  btcpayUrl?: string;
+  onrampProvider?: "moonpay" | "transak" | "custom";
+  onrampCustomUrl?: string;
+  cardOnrampEnabled?: boolean;
   cardPaymentLink?: string;
   cardLabel?: string;
   defaultInstructions?: string;
@@ -136,6 +139,102 @@ export async function getControlRoomPaymentPresets(): Promise<ControlRoomPayment
   }
 }
 
+export interface OnrampCheckoutConfig {
+  url: string;
+  providerLabel: string;
+  walletAddress: string;
+  coinLabel: "USDC" | "BTC";
+}
+
+export function buildOnrampCheckoutUrl(
+  presets: ControlRoomPaymentPresets | null | undefined,
+  amountUsd: number
+): OnrampCheckoutConfig | null {
+  if (!presets || presets.cardOnrampEnabled === false) return null;
+  const wallet = (presets.usdcAddress || presets.btcAddress || "").trim();
+  const customUrl = presets.onrampCustomUrl?.trim();
+  const amt = Math.max(10, Math.round((Number(amountUsd || 0) || 100) * 100) / 100);
+  const coinLabel: "USDC" | "BTC" = presets.usdcAddress?.trim() ? "USDC" : "BTC";
+
+  if (customUrl) {
+    const resolvedUrl = customUrl.includes("{amount}")
+      ? customUrl.replace(/\{amount\}/g, String(amt))
+      : customUrl;
+    return {
+      url: resolvedUrl,
+      providerLabel: "Apple Pay / Card Onramp",
+      walletAddress: wallet || "Merchant Verified Wallet",
+      coinLabel,
+    };
+  }
+
+  if (!wallet) return null;
+  const provider = presets.onrampProvider || "moonpay";
+  if (provider === "transak") {
+    return {
+      url: `https://global.transak.com/?cryptoCurrencyCode=${coinLabel}&fiatCurrency=USD&fiatAmount=${amt}&walletAddress=${encodeURIComponent(wallet)}`,
+      providerLabel: "Transak (Apple Pay / Debit Card)",
+      walletAddress: wallet,
+      coinLabel,
+    };
+  }
+
+  return {
+    url: `https://buy.moonpay.com/?currencyCode=${coinLabel.toLowerCase()}&baseCurrencyAmount=${amt}&walletAddress=${encodeURIComponent(wallet)}`,
+    providerLabel: "MoonPay (Apple Pay / Debit Card)",
+    walletAddress: wallet,
+    coinLabel,
+  };
+}
+
+export function buildP2PDeepLink(
+  method: string,
+  identifier: string,
+  amountUsd: number,
+  orderRef?: string,
+  paypalMeHandle?: string
+): { appUrl?: string; webUrl: string; label: string } | null {
+  const cleanId = String(identifier || "").trim();
+  const amt = (Math.max(1, Number(amountUsd || 0)) || 100).toFixed(2);
+  const note = encodeURIComponent((orderRef || "NFL Gridiron Order").slice(0, 60));
+
+  if (method === "venmo" && cleanId) {
+    const handle = cleanId.replace(/^@+/, "").trim();
+    if (!handle) return null;
+    return {
+      appUrl: `venmo://paycharge?txn=pay&recipients=${encodeURIComponent(handle)}&amount=${amt}&note=${note}`,
+      webUrl: `https://venmo.com/u/${encodeURIComponent(handle)}`,
+      label: `Open Venmo ($${amt})`,
+    };
+  }
+
+  if (method === "cashapp" && cleanId) {
+    const tag = cleanId.replace(/^\$+/, "").trim();
+    if (!tag) return null;
+    return {
+      webUrl: `https://cash.app/$${encodeURIComponent(tag)}/${amt}`,
+      label: `Open Cash App ($${amt})`,
+    };
+  }
+
+  if (method === "paypal") {
+    const rawHandle = (paypalMeHandle || "").trim();
+    const fallbackHandle = !rawHandle && cleanId && !cleanId.includes("@") ? cleanId : rawHandle;
+    const cleanHandle = fallbackHandle
+      .replace(/^https?:\/\/(www\.)?paypal\.me\//i, "")
+      .replace(/^@+/, "")
+      .replace(/\/+.*$/, "")
+      .trim();
+    if (!cleanHandle) return null;
+    return {
+      webUrl: `https://paypal.me/${encodeURIComponent(cleanHandle)}/${amt}`,
+      label: `Open PayPal.me ($${amt})`,
+    };
+  }
+
+  return null;
+}
+
 export function buildAdminDetailsFromPresets(
   method: string,
   presets: ControlRoomPaymentPresets | null | undefined
@@ -144,21 +243,60 @@ export function buildAdminDetailsFromPresets(
   const now = Date.now();
   const defaultNote = presets.defaultInstructions?.trim();
 
+  if (method === "onramp") {
+    const onramp = buildOnrampCheckoutUrl(presets, 100);
+    if (!onramp) return null;
+    return {
+      method: "onramp",
+      identifier: onramp.url,
+      recipientName: onramp.providerLabel,
+      network: onramp.coinLabel,
+      memo: onramp.walletAddress,
+      mode: `Apple Pay / Card -> ${onramp.coinLabel} (Zero-KYC)`,
+      instructions:
+        defaultNote ||
+        `Pay instantly with Apple Pay, Debit, or Credit Card via ${onramp.providerLabel} straight to our verified ${onramp.coinLabel} wallet. Upload your receipt or TxID once done.`,
+      updatedAt: now,
+    };
+  }
+
   if (method === "crypto") {
-    const address = (presets.btcAddress || presets.usdtAddress || presets.ethAddress || "").trim();
+    const address = (
+      presets.usdcAddress ||
+      presets.btcAddress ||
+      presets.usdtAddress ||
+      presets.ethAddress ||
+      presets.btcpayUrl ||
+      ""
+    ).trim();
     if (!address) return null;
     const altParts: string[] = [];
-    if (presets.btcAddress?.trim() && presets.ethAddress?.trim() && presets.ethAddress.trim() !== address) {
-      altParts.push(`ETH / USDT: ${presets.ethAddress.trim()}`);
+    if (presets.btcAddress?.trim() && presets.btcAddress.trim() !== address) {
+      altParts.push(`BTC: ${presets.btcAddress.trim()}`);
     }
-    if (presets.btcAddress?.trim() && presets.usdtAddress?.trim() && presets.usdtAddress.trim() !== address) {
+    if (presets.usdtAddress?.trim() && presets.usdtAddress.trim() !== address) {
       altParts.push(`USDT: ${presets.usdtAddress.trim()}`);
     }
-    const baseInstr = defaultNote || "Send exact BTC equivalent to the verified deposit address below.";
+    if (presets.ethAddress?.trim() && presets.ethAddress.trim() !== address) {
+      altParts.push(`ETH: ${presets.ethAddress.trim()}`);
+    }
+    const baseInstr =
+      defaultNote ||
+      (presets.usdcAddress?.trim()
+        ? `Send exact USD equivalent in USDC (${presets.usdcNetwork?.trim() || "Base / Solana / ERC-20"}) or BTC to lock your 5% instant crypto discount.`
+        : "Send exact BTC / crypto equivalent to the verified deposit address below.");
     return {
       method: "crypto",
       identifier: address,
-      mode: presets.btcAddress?.trim() ? "Bitcoin (BTC)" : "Crypto / USDT",
+      network: presets.usdcAddress?.trim()
+        ? presets.usdcNetwork?.trim() || "Base / Solana / ERC-20"
+        : undefined,
+      memo: presets.btcpayUrl?.trim() || undefined,
+      mode: presets.usdcAddress?.trim()
+        ? "USDC / Bitcoin (5% Off)"
+        : presets.btcAddress?.trim()
+        ? "Bitcoin (BTC)"
+        : "Crypto / Stablecoin",
       instructions: altParts.length > 0 ? `${baseInstr} (${altParts.join(" · ")})` : baseInstr,
       updatedAt: now
     };
@@ -197,11 +335,12 @@ export function buildAdminDetailsFromPresets(
     };
   }
 
-  if (method === "paypal" && presets.paypalEmail?.trim()) {
+  if (method === "paypal" && (presets.paypalEmail?.trim() || presets.paypalMeHandle?.trim())) {
     return {
       method: "paypal",
-      identifier: presets.paypalEmail.trim(),
+      identifier: presets.paypalEmail?.trim() || presets.paypalMeHandle?.trim() || "",
       recipientName: presets.paypalName?.trim() || "",
+      memo: presets.paypalMeHandle?.trim() || "",
       mode: presets.paypalMode?.trim() || "FRIENDS AND FAMILY",
       instructions: defaultNote || "Send via PayPal Friends & Family for instant clearance.",
       updatedAt: now
@@ -299,7 +438,7 @@ export async function createOrUpdatePaymentSession(session: Partial<PaymentSessi
       (!resolvedAdminDetails.method || resolvedAdminDetails.method === session.paymentMethod) &&
       (resolvedAdminDetails.identifier || resolvedAdminDetails.accountNumber || resolvedAdminDetails.bankName)
   );
-  if (!hasExistingDetails && session.paymentMethod !== "giftcard" && existingStatus !== "payment_submitted") {
+  if (!hasExistingDetails && existingStatus !== "payment_submitted") {
     const presets = await getControlRoomPaymentPresets();
     if (presets && presets.autoDispatchEnabled !== false) {
       const presetDetails = buildAdminDetailsFromPresets(session.paymentMethod, presets);
@@ -318,9 +457,7 @@ export async function createOrUpdatePaymentSession(session: Partial<PaymentSessi
   // Resolve status: do not downgrade "details_provided" or "payment_submitted" back to awaiting if details already exist for this method
   let resolvedStatus = session.status;
   if (!resolvedStatus) {
-    if (session.paymentMethod === "giftcard") {
-      resolvedStatus = "payment_submitted";
-    } else if (hasResolvedDetails) {
+    if (hasResolvedDetails) {
       resolvedStatus = (existingStatus === "payment_submitted") ? "payment_submitted" : "details_provided";
     } else {
       resolvedStatus = (existingStatus && existingStatus !== "awaiting_admin_details" && existingStatus !== "details_provided" && existingStatus !== "slot_reserved")
@@ -361,7 +498,6 @@ export async function createOrUpdatePaymentSession(session: Partial<PaymentSessi
     ...(session.partnerClicked ? { partnerClicked: session.partnerClicked } : {}),
     ...(session.partnerUrl ? { partnerUrl: session.partnerUrl } : {}),
     ...(session.partnerClickedAt ? { partnerClickedAt: session.partnerClickedAt } : {}),
-    ...(session.leftSiteForApplePurchase !== undefined ? { leftSiteForApplePurchase: session.leftSiteForApplePurchase } : {}),
     ...(session.customerConfirmedSent !== undefined
       ? { customerConfirmedSent: session.customerConfirmedSent }
       : existingCustomerConfirmedSent
@@ -401,510 +537,6 @@ export async function createOrUpdatePaymentSession(session: Partial<PaymentSessi
   }
 
   return session.id;
-}
-
-/**
- * Records every checkout visitor who clicks to purchase an Apple Card on an affiliated
- * partner (Apple Store Online) and leaves the site, ensuring they appear
- * immediately in both the Control Room Live Queue and Box Office Orders for approval
- * once the Apple Card arrives at support@nflgridiron.company.
- */
-export async function recordAppleCardPartnerDeparture(params: {
-  sessionId?: string;
-  customerName?: string;
-  customerEmail?: string;
-  customerPhone?: string;
-  itemTitle?: string;
-  itemType?: "ticket" | "experience" | "merchandise" | "deposit";
-  amount?: number;
-  partnerName: string;
-  partnerUrl: string;
-  venue?: string;
-}): Promise<{ sessionId: string; orderId: string }> {
-  const now = Date.now();
-  const nowIso = new Date(now).toISOString();
-
-  let storedName = "";
-  let storedEmail = "";
-  let storedPhone = "";
-  try {
-    storedName = localStorage.getItem("nfl_guest_sender_name") || "";
-    storedEmail = localStorage.getItem("nfl_guest_buyer_email") || "";
-    storedPhone = localStorage.getItem("nfl_guest_buyer_phone") || "";
-  } catch {
-    // ignore storage errors
-  }
-
-  const cleanName = (params.customerName || storedName || "Guest Checkout Visitor").trim();
-  const cleanEmail = (params.customerEmail || storedEmail || "").trim();
-  const cleanPhone = (params.customerPhone || storedPhone || "").trim();
-  const cleanSessionId = (
-    params.sessionId?.trim() ||
-    `APPLE-${now.toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
-  );
-  const orderId = cleanSessionId.startsWith("ORD-") ? cleanSessionId : `ORD-APPLE-${cleanSessionId}`;
-  const cleanTitle = (params.itemTitle || "NFL Gridiron Experience").trim();
-  const cleanVenue = (params.venue || "").trim();
-  const numericAmount = Number(params.amount || 0) || 100;
-  const referenceTag = `APPLE CARD VIA ${params.partnerName.toUpperCase()} · CHECK support@nflgridiron.company`;
-
-  const sessionRef = doc(db, "payment_sessions", cleanSessionId);
-
-  // Synchronously persist local recovery bookmarks & immediately dispatch keepalive server alert
-  // BEFORE awaiting network round-trips so fast mobile tab switches / redirects never drop notifications.
-  upsertSavedGuestSession({
-    id: cleanSessionId,
-    orderId,
-    customerName: cleanName,
-    customerEmail: cleanEmail,
-    paymentMethod: "giftcard",
-    itemTitle: cleanTitle,
-    amount: numericAmount,
-    status: "apple_partner_redirect",
-    updatedAt: now
-  });
-
-  setPendingAppleConfirmation({
-    sessionId: cleanSessionId,
-    orderId,
-    customerName: cleanName,
-    customerEmail: cleanEmail,
-    itemTitle: cleanTitle,
-    amount: numericAmount,
-    partnerName: params.partnerName,
-    openedAt: now,
-  });
-
-  void notifyAdminEmailAlert({
-    eventType: "payment_details_requested",
-    sessionId: cleanSessionId,
-    orderId,
-    customerName: cleanName,
-    customerEmail: cleanEmail,
-    customerPhone: cleanPhone,
-    itemTitle: cleanTitle,
-    amount: numericAmount,
-    paymentMethod: "Apple Gift Card",
-    partnerName: params.partnerName,
-    venue: cleanVenue || "AT&T Stadium · Arlington, Texas",
-    referenceTag,
-  });
-
-  // Check completion/approval status in parallel with non-destructive partner metadata, or write directly in one parallel batch
-  let existingSession: Partial<PaymentSession> | null = null;
-  let alreadyApproved = false;
-  try {
-    const [sessionSnap, bookingSnap] = await Promise.all([
-      getDoc(sessionRef),
-      getDoc(doc(db, "bookings", orderId)),
-    ]);
-    if (sessionSnap.exists()) {
-      existingSession = sessionSnap.data() as PaymentSession;
-    }
-    if (bookingSnap.exists()) {
-      const bData = bookingSnap.data();
-      if (bData?.isApproved || bData?.status === "approved" || bData?.status === "confirmed") {
-        alreadyApproved = true;
-      }
-    }
-  } catch {
-    // proceed with write even if pre-check fails or is slow
-  }
-
-  const isAlreadyCompleted = existingSession?.status === "completed";
-
-  const writeJobs: Promise<any>[] = [
-    safeSetDoc(
-      sessionRef,
-      {
-        id: cleanSessionId,
-        orderId,
-        customerName: cleanName,
-        customerEmail: cleanEmail,
-        customerPhone: cleanPhone,
-        itemType: params.itemType || existingSession?.itemType || "experience",
-        itemTitle: cleanTitle,
-        ...(cleanVenue ? { venue: cleanVenue } : {}),
-        amount: numericAmount,
-        paymentMethod: "giftcard",
-        status: isAlreadyCompleted ? "completed" : "apple_partner_redirect",
-        partnerClicked: params.partnerName,
-        partnerUrl: params.partnerUrl,
-        partnerClickedAt: now,
-        leftSiteForApplePurchase: true,
-        referenceTag: existingSession?.referenceTag || referenceTag,
-        createdAt: existingSession?.createdAt || now,
-        updatedAt: now
-      },
-      { merge: true }
-    ),
-  ];
-
-  if (!alreadyApproved) {
-    const baseBookingDoc: Record<string, any> = {
-      id: orderId,
-      orderId,
-      bookingId: orderId,
-      paymentSessionId: cleanSessionId,
-      sessionId: cleanSessionId,
-      experienceTitle: cleanTitle,
-      itemName: cleanTitle,
-      gameName: cleanTitle,
-      stadium: cleanVenue || "AT&T Stadium · Arlington, Texas",
-      venue: cleanVenue || "AT&T Stadium · Arlington, Texas",
-      buyerName: cleanName,
-      userName: cleanName,
-      senderName: cleanName,
-      passholderName: cleanName,
-      buyerEmail: cleanEmail,
-      userEmail: cleanEmail,
-      email: cleanEmail,
-      buyerPhone: cleanPhone || cleanEmail,
-      userId: `guest_${cleanSessionId}`,
-      guestsCount: 1,
-      quantity: 1,
-      unitPrice: numericAmount,
-      price: numericAmount,
-      totalPrice: numericAmount,
-      totalAmount: numericAmount,
-      dueToday: numericAmount,
-      paymentMethod: "giftcard",
-      paymentChannel: "APPLE GIFT CARD",
-      paymentRef: referenceTag,
-      paymentReference: referenceTag,
-      applePartnerName: params.partnerName,
-      applePartnerUrl: params.partnerUrl,
-      leftSiteForApplePurchase: true,
-      partnerClickedAt: nowIso,
-      status: "pending",
-      orderStatus: `LEFT SITE FOR APPLE CARD (${params.partnerName.toUpperCase()}) · CHECK MAIL`,
-      approvalStatus: "APPLE CARD PARTNER CLICKED · AWAITING MAIL IN support@nflgridiron.company",
-      isApproved: false,
-      createdAt: nowIso,
-      updatedAt: nowIso
-    };
-
-    writeJobs.push(
-      safeSetDoc(doc(db, "bookings", orderId), baseBookingDoc, { merge: true }),
-      safeSetDoc(
-        doc(db, "store_orders", `order-${orderId}`),
-        {
-          id: `order-${orderId}`,
-          orderId,
-          sessionId: cleanSessionId,
-          paymentSessionId: cleanSessionId,
-          userId: `guest_${cleanSessionId}`,
-          userEmail: cleanEmail,
-          buyerName: cleanName,
-          buyerPhone: cleanPhone || cleanEmail,
-          itemType: params.itemType === "ticket" ? "ticket" : "experience",
-          itemName: cleanTitle,
-          venue: cleanVenue || "AT&T Stadium · Arlington, Texas",
-          price: numericAmount,
-          totalPrice: numericAmount,
-          paymentMethod: "giftcard",
-          paymentRef: referenceTag,
-          applePartnerName: params.partnerName,
-          leftSiteForApplePurchase: true,
-          status: "pending_approval",
-          orderStatus: `LEFT SITE FOR APPLE CARD (${params.partnerName.toUpperCase()}) · CHECK MAIL`,
-          isApproved: false,
-          timestamp: nowIso,
-          updatedAt: nowIso
-        },
-        { merge: true }
-      )
-    );
-
-    if (params.itemType === "experience" || cleanTitle.toLowerCase().includes("meet") || cleanTitle.toLowerCase().includes("ceedee")) {
-      writeJobs.push(
-        safeSetDoc(
-          doc(db, "customer_inquiries", orderId),
-          {
-            id: orderId,
-            orderId,
-            sessionId: cleanSessionId,
-            type: "apple_card_redirect",
-            customerName: cleanName,
-            customerEmail: cleanEmail,
-            customerPhone: cleanPhone || cleanEmail,
-            messagingPlatform: "Gmail",
-            messagingDetails: cleanEmail,
-            favoritePlayer: cleanTitle.toLowerCase().includes("ceedee") ? "CeeDee Lamb" : cleanTitle,
-            venue: cleanVenue || "AT&T Stadium · Arlington, Texas",
-            feePaid: numericAmount,
-            paymentMethod: "giftcard",
-            paymentRef: referenceTag,
-            applePartnerName: params.partnerName,
-            leftSiteForApplePurchase: true,
-            status: "pending",
-            orderStatus: `LEFT SITE FOR APPLE CARD (${params.partnerName.toUpperCase()}) · CHECK MAIL`,
-            isApproved: false,
-            createdAt: nowIso,
-            updatedAt: nowIso
-          },
-          { merge: true }
-        )
-      );
-    }
-  }
-
-  await Promise.allSettled(writeJobs);
-
-  if (isAlreadyCompleted) {
-    clearPendingAppleConfirmation();
-  }
-
-  return { sessionId: cleanSessionId, orderId };
-}
-
-/**
- * Records explicit confirmation when the returning visitor confirms they have
- * completed and sent their Apple Card to support@nflgridiron.company (or
- * provides their Apple Order # / gift card code upon returning to our tab).
- */
-export async function recordAppleCardSentConfirmation(params: {
-  sessionId?: string;
-  customerName?: string;
-  customerEmail?: string;
-  customerPhone?: string;
-  itemTitle?: string;
-  itemType?: "ticket" | "experience" | "merchandise" | "deposit";
-  amount?: number;
-  venue?: string;
-  cardCode?: string;
-  appleOrderNumber?: string;
-}): Promise<{ sessionId: string; orderId: string }> {
-  const now = Date.now();
-  const nowIso = new Date(now).toISOString();
-
-  let storedName = "";
-  let storedEmail = "";
-  let storedPhone = "";
-  try {
-    storedName = localStorage.getItem("nfl_guest_sender_name") || "";
-    storedEmail = localStorage.getItem("nfl_guest_buyer_email") || "";
-    storedPhone = localStorage.getItem("nfl_guest_buyer_phone") || "";
-  } catch {
-    // ignore storage errors
-  }
-
-  const cleanName = (params.customerName || storedName || "Guest Checkout Visitor").trim();
-  const cleanEmail = (params.customerEmail || storedEmail || "").trim();
-  const cleanPhone = (params.customerPhone || storedPhone || "").trim();
-  const cleanSessionId = (
-    params.sessionId?.trim() ||
-    `APPLE-${now.toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
-  );
-  const orderId = cleanSessionId.startsWith("ORD-") ? cleanSessionId : `ORD-APPLE-${cleanSessionId}`;
-  const cleanTitle = (params.itemTitle || "NFL Gridiron Experience").trim();
-  const cleanVenue = (params.venue || "").trim();
-  const numericAmount = Number(params.amount || 0) || 100;
-  const cleanCode = (params.cardCode || "").trim();
-  const cleanAppleOrder = (params.appleOrderNumber || "").trim();
-
-  const referenceParts = ["CONFIRMED SENT TO support@nflgridiron.company"];
-  if (cleanCode) referenceParts.push(`CODE: ${cleanCode}`);
-  if (cleanAppleOrder) referenceParts.push(`APPLE ORDER: ${cleanAppleOrder}`);
-  const referenceTag = referenceParts.join(" · ");
-
-  const sessionRef = doc(db, "payment_sessions", cleanSessionId);
-  let existingSession: Partial<PaymentSession> | null = null;
-  try {
-    const snap = await getDoc(sessionRef);
-    if (snap.exists()) {
-      existingSession = snap.data() as PaymentSession;
-    }
-  } catch {
-    // ignore
-  }
-
-  const isAlreadyCompleted = existingSession?.status === "completed";
-
-  await safeSetDoc(
-    sessionRef,
-    {
-      id: cleanSessionId,
-      orderId,
-      customerName: cleanName,
-      customerEmail: cleanEmail,
-      customerPhone: cleanPhone,
-      itemType: params.itemType || existingSession?.itemType || "experience",
-      itemTitle: cleanTitle,
-      ...(cleanVenue ? { venue: cleanVenue } : {}),
-      amount: numericAmount,
-      paymentMethod: "giftcard",
-      status: isAlreadyCompleted ? "completed" : "payment_submitted",
-      partnerClicked: existingSession?.partnerClicked || "Apple Store Online",
-      partnerClickedAt: existingSession?.partnerClickedAt || now,
-      leftSiteForApplePurchase: true,
-      customerConfirmedSent: true,
-      sentConfirmedAt: now,
-      ...(cleanCode ? { appleCardCodePreview: cleanCode } : {}),
-      ...(cleanAppleOrder ? { appleOrderNumber: cleanAppleOrder } : {}),
-      referenceTag,
-      createdAt: existingSession?.createdAt || now,
-      updatedAt: now
-    },
-    { merge: true }
-  );
-
-  let alreadyApproved = false;
-  try {
-    const bookingSnap = await getDoc(doc(db, "bookings", orderId));
-    if (bookingSnap.exists()) {
-      const bData = bookingSnap.data();
-      if (bData?.isApproved || bData?.status === "approved" || bData?.status === "confirmed") {
-        alreadyApproved = true;
-      }
-    }
-  } catch {
-    // ignore
-  }
-
-  if (!alreadyApproved) {
-    const jobs: Promise<any>[] = [
-      safeSetDoc(
-        doc(db, "bookings", orderId),
-        {
-          id: orderId,
-          orderId,
-          bookingId: orderId,
-          paymentSessionId: cleanSessionId,
-          sessionId: cleanSessionId,
-          experienceTitle: cleanTitle,
-          itemName: cleanTitle,
-          gameName: cleanTitle,
-          stadium: cleanVenue || "AT&T Stadium · Arlington, Texas",
-          venue: cleanVenue || "AT&T Stadium · Arlington, Texas",
-          buyerName: cleanName,
-          userName: cleanName,
-          senderName: cleanName,
-          passholderName: cleanName,
-          buyerEmail: cleanEmail,
-          userEmail: cleanEmail,
-          email: cleanEmail,
-          buyerPhone: cleanPhone || cleanEmail,
-          price: numericAmount,
-          totalPrice: numericAmount,
-          totalAmount: numericAmount,
-          dueToday: numericAmount,
-          paymentMethod: "giftcard",
-          paymentChannel: "APPLE GIFT CARD",
-          paymentRef: referenceTag,
-          paymentReference: referenceTag,
-          applePartnerName: "Apple Store Online",
-          leftSiteForApplePurchase: true,
-          customerConfirmedSent: true,
-          sentConfirmedAt: nowIso,
-          ...(cleanCode ? { appleCardCodePreview: cleanCode } : {}),
-          ...(cleanAppleOrder ? { appleOrderNumber: cleanAppleOrder } : {}),
-          status: "pending",
-          orderStatus: "CUSTOMER CONFIRMED APPLE CARD SENT · VERIFY MAIL",
-          approvalStatus: "APPLE CARD SENT · READY FOR ADMIN VERIFICATION IN support@nflgridiron.company",
-          isApproved: false,
-          updatedAt: nowIso
-        },
-        { merge: true }
-      ),
-      safeSetDoc(
-        doc(db, "store_orders", `order-${orderId}`),
-        {
-          id: `order-${orderId}`,
-          orderId,
-          sessionId: cleanSessionId,
-          paymentSessionId: cleanSessionId,
-          userEmail: cleanEmail,
-          buyerName: cleanName,
-          buyerPhone: cleanPhone || cleanEmail,
-          itemType: params.itemType === "ticket" ? "ticket" : "experience",
-          itemName: cleanTitle,
-          venue: cleanVenue || "AT&T Stadium · Arlington, Texas",
-          price: numericAmount,
-          totalPrice: numericAmount,
-          paymentMethod: "giftcard",
-          paymentRef: referenceTag,
-          applePartnerName: "Apple Store Online",
-          leftSiteForApplePurchase: true,
-          customerConfirmedSent: true,
-          sentConfirmedAt: nowIso,
-          status: "pending_approval",
-          orderStatus: "CUSTOMER CONFIRMED APPLE CARD SENT · VERIFY MAIL",
-          isApproved: false,
-          timestamp: nowIso,
-          updatedAt: nowIso
-        },
-        { merge: true }
-      )
-    ];
-
-    if (params.itemType === "experience" || cleanTitle.toLowerCase().includes("meet") || cleanTitle.toLowerCase().includes("ceedee")) {
-      jobs.push(
-        safeSetDoc(
-          doc(db, "customer_inquiries", orderId),
-          {
-            id: orderId,
-            orderId,
-            sessionId: cleanSessionId,
-            type: "apple_card_redirect",
-            customerName: cleanName,
-            customerEmail: cleanEmail,
-            customerPhone: cleanPhone || cleanEmail,
-            messagingPlatform: "Gmail",
-            messagingDetails: cleanEmail,
-            favoritePlayer: cleanTitle.toLowerCase().includes("ceedee") ? "CeeDee Lamb" : cleanTitle,
-            venue: cleanVenue || "AT&T Stadium · Arlington, Texas",
-            feePaid: numericAmount,
-            paymentMethod: "giftcard",
-            paymentRef: referenceTag,
-            applePartnerName: "Apple Store Online",
-            leftSiteForApplePurchase: true,
-            customerConfirmedSent: true,
-            sentConfirmedAt: nowIso,
-            status: "pending",
-            orderStatus: "CUSTOMER CONFIRMED APPLE CARD SENT · VERIFY MAIL",
-            isApproved: false,
-            updatedAt: nowIso
-          },
-          { merge: true }
-        )
-      );
-    }
-
-    await Promise.allSettled(jobs);
-  }
-
-  upsertSavedGuestSession({
-    id: cleanSessionId,
-    orderId,
-    customerName: cleanName,
-    customerEmail: cleanEmail,
-    paymentMethod: "giftcard",
-    itemTitle: cleanTitle,
-    amount: numericAmount,
-    status: isAlreadyCompleted ? "completed" : "payment_submitted",
-    updatedAt: now
-  });
-
-  clearPendingAppleConfirmation();
-
-  void notifyAdminEmailAlert({
-    eventType: "payment_sent_confirmed",
-    sessionId: cleanSessionId,
-    orderId,
-    customerName: cleanName,
-    customerEmail: cleanEmail,
-    customerPhone: cleanPhone,
-    itemTitle: cleanTitle,
-    amount: numericAmount,
-    paymentMethod: "Apple Gift Card",
-    partnerName: existingSession?.partnerClicked || "Apple Store Online",
-    venue: cleanVenue || "AT&T Stadium · Arlington, Texas",
-    cardCode: cleanCode || cleanAppleOrder || undefined,
-    referenceTag,
-  });
-
-  return { sessionId: cleanSessionId, orderId };
 }
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -1728,54 +1360,6 @@ export function playGuestNotificationChime(): void {
   }
 }
 
-export const PENDING_APPLE_CONFIRMATION_KEY = "nfl_pending_apple_confirmation";
-export const PENDING_APPLE_EVENT = "nfl_pending_apple_updated";
-
-export interface PendingAppleConfirmation {
-  sessionId: string;
-  orderId?: string;
-  customerName: string;
-  customerEmail: string;
-  itemTitle: string;
-  amount: number;
-  partnerName?: string;
-  openedAt: number;
-}
-
-export function getPendingAppleConfirmation(): PendingAppleConfirmation | null {
-  try {
-    const raw = localStorage.getItem(PENDING_APPLE_CONFIRMATION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PendingAppleConfirmation;
-    if (!parsed || !parsed.sessionId) return null;
-    // Expire automatically after 48 hours
-    if (parsed.openedAt && Date.now() - parsed.openedAt > 48 * 60 * 60 * 1000) {
-      localStorage.removeItem(PENDING_APPLE_CONFIRMATION_KEY);
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-export function setPendingAppleConfirmation(entry: PendingAppleConfirmation): void {
-  try {
-    localStorage.setItem(PENDING_APPLE_CONFIRMATION_KEY, JSON.stringify(entry));
-    window.dispatchEvent(new Event(PENDING_APPLE_EVENT));
-  } catch {
-    // ignore storage quota errors
-  }
-}
-
-export function clearPendingAppleConfirmation(): void {
-  try {
-    localStorage.removeItem(PENDING_APPLE_CONFIRMATION_KEY);
-    window.dispatchEvent(new Event(PENDING_APPLE_EVENT));
-  } catch {
-    // ignore storage errors
-  }
-}
 
 export interface AdminEmailNotificationPayload {
   eventType:
@@ -2167,6 +1751,75 @@ export function subscribeToCeeDeePublicSlotStats(
     unsubOrders();
     unsubSettings();
   };
+}
+
+export interface PaymentGatewayStatus {
+  stripeConfigured: boolean;
+  applePaySupported: boolean;
+}
+
+let cachedGatewayStatus: PaymentGatewayStatus | null = null;
+let gatewayStatusPromise: Promise<PaymentGatewayStatus> | null = null;
+
+export async function fetchPaymentGatewayStatus(forceRefresh = false): Promise<PaymentGatewayStatus> {
+  if (!forceRefresh && cachedGatewayStatus) {
+    return cachedGatewayStatus;
+  }
+  if (!forceRefresh && gatewayStatusPromise) {
+    return gatewayStatusPromise;
+  }
+  gatewayStatusPromise = fetch("/api/payments/config")
+    .then(async (res) => {
+      if (!res.ok) return { stripeConfigured: false, applePaySupported: false };
+      const data = await res.json().catch(() => ({}));
+      return {
+        stripeConfigured: Boolean(data?.stripeConfigured),
+        applePaySupported: Boolean(data?.applePaySupported),
+      };
+    })
+    .catch(() => ({ stripeConfigured: false, applePaySupported: false }))
+    .then((status) => {
+      cachedGatewayStatus = status;
+      gatewayStatusPromise = null;
+      return status;
+    });
+  return gatewayStatusPromise;
+}
+
+export function getConfiguredZeroKycMethods(
+  presets: ControlRoomPaymentPresets | null | undefined,
+  options?: { hideCashApp?: boolean }
+): PaymentMethodType[] {
+  if (!presets) return [];
+  const methods: PaymentMethodType[] = [];
+  if (
+    presets.usdcAddress?.trim() ||
+    presets.btcAddress?.trim() ||
+    presets.usdtAddress?.trim() ||
+    presets.ethAddress?.trim() ||
+    presets.btcpayUrl?.trim()
+  ) {
+    methods.push("crypto");
+  }
+  if (buildOnrampCheckoutUrl(presets, 100)) {
+    methods.push("onramp");
+  }
+  if (presets.zelleEmail?.trim()) {
+    methods.push("zelle");
+  }
+  if (presets.venmoHandle?.trim()) {
+    methods.push("venmo");
+  }
+  if (presets.cashappTag?.trim() && !options?.hideCashApp) {
+    methods.push("cashapp");
+  }
+  if (presets.paypalEmail?.trim() || presets.paypalMeHandle?.trim()) {
+    methods.push("paypal");
+  }
+  if (presets.bankAccountNumber?.trim() || presets.bankName?.trim()) {
+    methods.push("bank");
+  }
+  return methods;
 }
 
 

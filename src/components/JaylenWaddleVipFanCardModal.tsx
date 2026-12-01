@@ -12,7 +12,6 @@ import {
   Ticket,
   Lock,
   Smartphone,
-  Gift,
   Coins,
   Check,
   Copy,
@@ -22,7 +21,9 @@ import {
   Bitcoin,
   User,
   Mail,
-  Phone
+  Phone,
+  DollarSign,
+  Building2
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { doc, serverTimestamp } from "firebase/firestore";
@@ -30,9 +31,9 @@ import { db, auth, safeSetDoc } from "../lib/firebase";
 import { cn } from "../lib/utils";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
-import { GiftCardGuestPurchasePanel } from "./common/GiftCardGuestPurchasePanel";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
-import { createOrUpdatePaymentSession } from "../services/paymentControlService";
+import { createOrUpdatePaymentSession, PaymentMethodType } from "../services/paymentControlService";
+import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 
 interface JaylenWaddleVipFanCardModalProps {
   isOpen: boolean;
@@ -47,24 +48,28 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
   onOpenInquiry,
   onOpenExplore
 }) => {
+  const paymentAvail = usePaymentAvailability();
   const [selectedPlan, setSelectedPlan] = useState<"full" | "installment">("installment");
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   
   // Payment checkout & receipt upload states
-  const [paymentTab, setPaymentTab] = useState<"card" | "giftcard" | "cashapp" | "crypto">("card");
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("crypto");
   const [checkoutSessionId] = useState(() => `PAY-JWVIP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
   const [customerName, setCustomerName] = useState(() => auth.currentUser?.displayName || localStorage.getItem("nfl_guest_sender_name") || "");
   const [customerEmail, setCustomerEmail] = useState(() => auth.currentUser?.email || localStorage.getItem("nfl_guest_buyer_email") || "");
   const [customerPhone, setCustomerPhone] = useState(() => localStorage.getItem("nfl_guest_buyer_phone") || "");
-  const [giftCardBrand, setGiftCardBrand] = useState("Apple Gift Card");
-  const [giftCardCode, setGiftCardCode] = useState("");
-  const [giftCardPin, setGiftCardPin] = useState("");
-  const [giftCardBalance, setGiftCardBalance] = useState("");
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImages, setReceiptImages] = useState<string[]>([]);
   const [cardError, setCardError] = useState<string | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentSuccessOrder, setPaymentSuccessOrder] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!isOpen || paymentAvail.loading) return;
+    if (paymentTab === "card" && !paymentAvail.cardAllowed) {
+      setPaymentTab(paymentAvail.getPreferredDefaultMethod() as PaymentMethodType);
+    }
+  }, [isOpen, paymentAvail.loading, paymentAvail.cardAllowed, paymentTab]);
 
   if (!isOpen) return null;
 
@@ -89,7 +94,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
   };
 
   const persistVipFanCardOrder = async (
-    channel: "card" | "giftcard" | "cashapp" | "crypto",
+    channel: PaymentMethodType,
     referenceTag: string,
     receiptList: string[],
     isVerifiedCard = false
@@ -135,16 +140,6 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
       paymentRef: referenceTag,
       receiptImage: receiptList[0] || "",
       receiptImages: receiptList,
-      ...(channel === "giftcard"
-        ? {
-            giftCardDetails: {
-              brand: giftCardBrand,
-              cardNumber: giftCardCode,
-              pin: giftCardPin,
-              amount: giftCardBalance
-            }
-          }
-        : {}),
       createdAt: new Date().toISOString(),
       timestamp: serverTimestamp()
     });
@@ -172,12 +167,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
     if (paymentTab === "card") return;
     if (!validateCustomerFields()) return;
 
-    if (paymentTab === "giftcard" && giftCardCode.trim().length < 4 && receiptImages.length === 0) {
-      setCardError("Please enter your gift card redemption code(s) or upload a photo of your card.");
-      return;
-    }
-
-    if ((paymentTab === "cashapp" || paymentTab === "crypto") && receiptImages.length === 0 && !paymentRef.trim()) {
+    if (receiptImages.length === 0 && !paymentRef.trim()) {
       setCardError("Please attach your payment confirmation screenshot or transaction reference.");
       return;
     }
@@ -186,11 +176,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
     setCardError(null);
 
     try {
-      const resolvedRef =
-        paymentTab === "giftcard"
-          ? `GIFT CARD (${giftCardBrand}): ${giftCardCode.trim()}`
-          : paymentRef.trim() || "RECEIPT_ATTACHED";
-
+      const resolvedRef = paymentRef.trim() || "RECEIPT_ATTACHED";
       const orderId = await persistVipFanCardOrder(paymentTab, resolvedRef, receiptImages, false);
       setPaymentSuccessOrder(orderId);
     } catch (err: any) {
@@ -629,23 +615,39 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                   </div>
                 </div>
 
-                {/* Payment Method Selector Tabs (Strictly Stripe, Gift Card, Cash App, Bitcoin) */}
+                {/* Payment Method Selector Tabs (Zero-KYC Ready) */}
                 <div className="space-y-3">
                   <label className="block text-[9px] font-black uppercase tracking-wider text-zinc-400">
                     Select Payment Method
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {[
-                      { id: "card", label: "Stripe (Card)", icon: CreditCard },
-                      { id: "giftcard", label: "Gift Card", icon: Gift },
+                      ...(paymentAvail.cardAllowed
+                        ? [{ id: "card", label: "Stripe (Card)", icon: CreditCard }]
+                        : []),
+                      { id: "crypto", label: "USDC / Bitcoin", icon: Bitcoin },
+                      ...(paymentAvail.hasOnrampReady
+                        ? [{ id: "onramp", label: "Apple Pay / Card", icon: CreditCard }]
+                        : []),
                       { id: "cashapp", label: "Cash App", icon: Smartphone },
-                      { id: "crypto", label: "Bitcoin (BTC)", icon: Bitcoin }
+                      ...(paymentAvail.hasZellePreset
+                        ? [{ id: "zelle", label: "Zelle", icon: DollarSign }]
+                        : []),
+                      ...(paymentAvail.hasPaypalPreset
+                        ? [{ id: "paypal", label: "PayPal", icon: Send }]
+                        : []),
+                      ...(paymentAvail.hasVenmoPreset
+                        ? [{ id: "venmo", label: "Venmo", icon: Smartphone }]
+                        : []),
+                      ...(paymentAvail.hasBankPreset
+                        ? [{ id: "bank", label: "Bank Wire", icon: Building2 }]
+                        : []),
                     ].map((m) => (
                       <button
                         key={m.id}
                         type="button"
                         onClick={() => {
-                          setPaymentTab(m.id as any);
+                          setPaymentTab(m.id as PaymentMethodType);
                           setCardError(null);
                         }}
                         className={cn(
@@ -681,9 +683,9 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                       customerPhone={customerPhone}
                       playerName="Jaylen Waddle"
                       onCustomerDetailsNeeded={validateCustomerFields}
-                      onReturnToOptions={() => setPaymentTab("giftcard")}
+                      onReturnToOptions={() => setPaymentTab(paymentAvail.hasOnrampReady ? "onramp" : "crypto")}
                       onSwitchToBitcoin={() => setPaymentTab("crypto")}
-                      onSwitchToGiftCard={() => setPaymentTab("giftcard")}
+                      onSwitchToOnramp={() => setPaymentTab("onramp")}
                       onContactSupport={() => {
                         setShowCheckoutModal(false);
                         onClose();
@@ -691,38 +693,6 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                       }}
                       onVerifiedSuccess={handleStripeVerifiedSuccess}
                     />
-                  ) : paymentTab === "giftcard" ? (
-                    <div className="space-y-4">
-                      <GiftCardGuestPurchasePanel
-                        sessionId={checkoutSessionId}
-                        customerName={customerName}
-                        customerEmail={customerEmail}
-                        customerPhone={customerPhone}
-                        itemTitle={`Jaylen Waddle VIP Fan Card (${selectedPlan === "full" ? "Full $1,000" : "$350 Deposit"})`}
-                        itemType="experience"
-                        amountDue={amountDue}
-                        brand={giftCardBrand}
-                        onBrandChange={setGiftCardBrand}
-                        cardNumber={giftCardCode}
-                        onCardNumberChange={(val) => {
-                          setGiftCardCode(val);
-                          if (!paymentRef) setPaymentRef(val);
-                        }}
-                        pin={giftCardPin}
-                        onPinChange={setGiftCardPin}
-                        balance={giftCardBalance}
-                        onBalanceChange={setGiftCardBalance}
-                      />
-
-                      <PaymentReceiptUploader
-                        value={receiptImages[0] || ""}
-                        values={receiptImages}
-                        onValuesChange={(urls) => setReceiptImages(urls)}
-                        label="Optional: Upload Gift Card Receipt Screenshot"
-                        required={false}
-                        subtitle="Upload a screenshot of your e-gift confirmation email or card photo if desired"
-                      />
-                    </div>
                   ) : (
                     <div className="space-y-4">
                       <CustomerPaymentWaitingTerminal
@@ -741,10 +711,8 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                           if (email) setCustomerEmail(email);
                           if (phone) setCustomerPhone(phone);
                         }}
-                        onSwitchToGiftCard={() => setPaymentTab("giftcard")}
-                        onSwitchToMethod={(m) => {
-                          if (m === "cashapp" || m === "crypto") setPaymentTab(m);
-                        }}
+                        onSwitchToOnramp={() => setPaymentTab("onramp")}
+                        onSwitchToMethod={(m) => setPaymentTab(m)}
                         onReceiptsChange={(_primary, all) => setReceiptImages(all)}
                         onPaymentSubmitted={(ref, receipt, all) => {
                           if (ref) setPaymentRef(ref);
@@ -759,7 +727,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                         </label>
                         <input
                           type="text"
-                          placeholder="e.g. TXN-984210 or BTC Tx Hash / $Cashtag"
+                          placeholder="e.g. TXN-984210 or USDC/BTC Tx Hash / $Cashtag"
                           value={paymentRef}
                           onChange={(e) => setPaymentRef(e.target.value)}
                           className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500"
@@ -790,9 +758,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                         type="submit"
                         disabled={
                           isProcessingPayment ||
-                          (paymentTab === "giftcard"
-                            ? giftCardCode.trim().length < 4 && receiptImages.length === 0
-                            : receiptImages.length === 0 && !paymentRef.trim())
+                          (receiptImages.length === 0 && !paymentRef.trim())
                         }
                         className="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-50 text-black font-black uppercase text-xs tracking-wider rounded-xl shadow-xl cursor-pointer transition-all flex items-center justify-center gap-2"
                       >

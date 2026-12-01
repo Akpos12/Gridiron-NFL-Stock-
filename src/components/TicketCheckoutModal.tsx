@@ -19,7 +19,6 @@ import {
   Check,
   Send,
   Tag,
-  Gift,
   BadgePercent,
   Users,
   CreditCard,
@@ -44,11 +43,12 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { db, auth, safeSetDoc } from "../lib/firebase";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
-import { GiftCardGuestPurchasePanel } from "./common/GiftCardGuestPurchasePanel";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { SEAHAWKS_PATRIOTS_SEATS, SeatListing, SEAHAWKS_PATRIOTS_IMAGES } from "../data/seahawksPatriotsSeats";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
+import { PaymentMethodType } from "../services/paymentControlService";
+import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 
 export interface GameTicket {
   id: string;
@@ -130,19 +130,21 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
     (game?.name?.toLowerCase().includes("patriots") && game?.name?.toLowerCase().includes("seahawk"))
   );
 
+  const paymentAvail = usePaymentAvailability();
   const [selectedTier, setSelectedTier] = useState<"general" | "lower_bowl" | "club" | "vip" | "season_pass" | "sideline_pass">(initialTier);
   const [quantity, setQuantity] = useState(1);
   const [sidelinePassCount, setSidelinePassCount] = useState<number>(0);
-  const [paymentTab, setPaymentTab] = useState<"card" | "giftcard" | "cashapp" | "crypto">("card");
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("crypto");
   const [selectedCrypto, setSelectedCrypto] = useState<"btc" | "eth" | "usdt">("btc");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Gift Card Payment State
-  const [giftCardType, setGiftCardType] = useState<string>("Apple Gift Card");
-  const [giftCardCode, setGiftCardCode] = useState<string>("");
-  const [giftCardPin, setGiftCardPin] = useState<string>("");
-  const [giftCardBalance, setGiftCardBalance] = useState<string>("");
+  useEffect(() => {
+    if (!isOpen || paymentAvail.loading) return;
+    if (paymentTab === "card" && !paymentAvail.cardAllowed) {
+      setPaymentTab(paymentAvail.getPreferredDefaultMethod() as PaymentMethodType);
+    }
+  }, [isOpen, paymentAvail.loading, paymentAvail.cardAllowed, paymentTab]);
   
   // Split Price / Payment Plan States
   const [splitMode, setSplitMode] = useState<"full" | "split_2" | "split_4" | "group">("full");
@@ -294,8 +296,8 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
   const facilityFee = isPatriotsGame ? 0 : Math.round(subtotal * 0.05);
   const baseGrossTotal = subtotal + facilityFee;
 
-  // Instant 5% Direct-Pay Discount for Gift Card, Cash App, and Bitcoin (disabled for Patriots game)
-  const isDirectPayDiscount = isPatriotsGame ? false : ["giftcard", "cashapp", "crypto"].includes(paymentTab);
+  // Instant 5% Direct-Pay Discount for Crypto, Cash App, and Zero-KYC transfers (disabled for Patriots game)
+  const isDirectPayDiscount = isPatriotsGame ? false : ["crypto", "onramp", "cashapp", "zelle", "paypal", "venmo", "bank"].includes(paymentTab);
   const directPayDiscountPercent = isDirectPayDiscount ? 5 : 0;
   const directPaySavings = isDirectPayDiscount ? Math.round(baseGrossTotal * 0.05) : 0;
   const totalAmount = baseGrossTotal - directPaySavings;
@@ -372,7 +374,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
   };
 
   const persistTicketOrderRecord = async (
-    channel: "card" | "giftcard" | "cashapp" | "crypto",
+    channel: PaymentMethodType,
     referenceTag: string,
     receiptList: string[],
     isVerifiedCard = false
@@ -407,12 +409,6 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
       paymentMethod: channel,
       paymentSessionId: checkoutSessionId,
       selectedCrypto: channel === "crypto" ? selectedCrypto : null,
-      giftCardDetails: channel === "giftcard" ? {
-        brand: giftCardType,
-        code: giftCardCode,
-        pin: giftCardPin,
-        balance: giftCardBalance
-      } : null,
       buyerName,
       buyerEmail,
       buyerPhone,
@@ -518,18 +514,11 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
     if (paymentTab === "card") return;
     if (!validateBuyerFields()) return;
 
-    if (paymentTab === "giftcard" && giftCardCode.trim().length < 4 && paymentReceiptUrls.length === 0 && !paymentReceiptUrl) {
-      setFormError("Please enter your gift card claim code(s) or upload a photo of the gift card.");
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const activeReceipts = paymentReceiptUrls.length > 0 ? paymentReceiptUrls : (paymentReceiptUrl ? [paymentReceiptUrl] : []);
       const resolvedRef = paymentRef || (
-        paymentTab === "giftcard"
-          ? `Gift Card: ${giftCardType} (${giftCardCode ? giftCardCode.slice(0, 6) + "****" : "Photo Attached"})`
-          : (splitMode !== "full" ? `Split Payment (1 of ${currentSplit.installmentsCount})` : "Direct Verified Transfer")
+        splitMode !== "full" ? `Split Payment (1 of ${currentSplit.installmentsCount})` : "Direct Verified Transfer"
       );
       await persistTicketOrderRecord(paymentTab, resolvedRef, activeReceipts, false);
     } catch (err: any) {
@@ -1633,7 +1622,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                     <span className="block text-[8px] font-black uppercase text-zinc-500 mb-1">PAYMENT REF / TRANSACTION ID / CASHTAG</span>
                     <input
                       type="text"
-                      placeholder="e.g. $Cashtag, Gift Card code, or BTC Tx hash"
+                      placeholder="e.g. USDC / BTC Tx hash, $Cashtag, or Zelle Ref"
                       value={paymentRef}
                       onChange={(e) => setPaymentRef(e.target.value)}
                       className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono font-bold text-white focus:outline-none focus:border-blue-500 uppercase"
@@ -1670,7 +1659,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                           </span>
                         </div>
                         <p className="text-[11px] text-zinc-300 font-medium mt-0.5">
-                          Pay via <strong className="text-white">Gift Card, Cash App, or Bitcoin</strong> to instantly receive 5% off at checkout.
+                          Pay via <strong className="text-white">USDC / Bitcoin, Apple Pay Onramp, Cash App, or Zero-KYC P2P</strong> to instantly receive 5% off at checkout.
                         </p>
                       </div>
                     </div>
@@ -1681,7 +1670,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setPaymentTab("giftcard")}
+                        onClick={() => setPaymentTab("crypto")}
                         className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black text-[10px] font-black uppercase tracking-wider rounded-xl self-start sm:self-auto transition-all cursor-pointer flex items-center gap-1 font-mono font-bold"
                       >
                         Select &amp; Save 5%
@@ -1692,16 +1681,44 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
-                    { id: "card", label: "STRIPE (CARD)", discount: "", icon: CreditCard, color: "text-sky-400" },
-                    { id: "giftcard", label: "GIFT CARD", discount: "SAVE 5%", icon: Gift, color: "text-amber-400" },
+                    ...(paymentAvail.cardAllowed
+                      ? [{ id: "card", label: "STRIPE (CARD)", discount: "", icon: CreditCard, color: "text-sky-400" }]
+                      : []),
+                    {
+                      id: "crypto",
+                      label: "USDC / BITCOIN",
+                      discount: paymentAvail.hasCryptoPreset ? "INSTANT 5%" : "SAVE 5%",
+                      icon: Bitcoin,
+                      color: "text-amber-400",
+                    },
+                    ...(paymentAvail.hasOnrampReady
+                      ? [{
+                          id: "onramp",
+                          label: "APPLE PAY / CARD",
+                          discount: "ONRAMP",
+                          icon: CreditCard,
+                          color: "text-sky-400",
+                        }]
+                      : []),
                     { id: "cashapp", label: "CASH APP", discount: "SAVE 5%", icon: Smartphone, color: "text-emerald-400" },
-                    { id: "crypto", label: "BITCOIN", discount: "SAVE 5%", icon: Bitcoin, color: "text-amber-400" }
+                    ...(paymentAvail.hasZellePreset
+                      ? [{ id: "zelle", label: "ZELLE", discount: "INSTANT 5%", icon: DollarSign, color: "text-purple-400" }]
+                      : []),
+                    ...(paymentAvail.hasPaypalPreset
+                      ? [{ id: "paypal", label: "PAYPAL", discount: "SAVE 5%", icon: Send, color: "text-sky-400" }]
+                      : []),
+                    ...(paymentAvail.hasVenmoPreset
+                      ? [{ id: "venmo", label: "VENMO", discount: "SAVE 5%", icon: Smartphone, color: "text-cyan-400" }]
+                      : []),
+                    ...(paymentAvail.hasBankPreset
+                      ? [{ id: "bank", label: "BANK WIRE", discount: "SAVE 5%", icon: Building2, color: "text-zinc-300" }]
+                      : []),
                   ].map(tab => (
                     <button
                       key={tab.id}
                       type="button"
                       onClick={() => {
-                        setPaymentTab(tab.id as any);
+                        setPaymentTab(tab.id as PaymentMethodType);
                         setFormError(null);
                       }}
                       className={`px-3 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-between gap-1.5 transition-all border relative cursor-pointer ${
@@ -1745,7 +1762,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                       </div>
                     </div>
                     <span className="text-[9px] font-mono uppercase bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded font-bold">
-                      {paymentTab === "card" ? "STRIPE" : paymentTab === "crypto" ? "BITCOIN" : paymentTab.toUpperCase()} ACTIVE
+                      {paymentTab === "card" ? "STRIPE" : paymentTab === "crypto" ? "CRYPTO" : paymentTab.toUpperCase()} ACTIVE
                     </span>
                   </div>
 
@@ -1758,16 +1775,16 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                       customerEmail={buyerEmail}
                       customerPhone={buyerPhone}
                       onCustomerDetailsNeeded={validateBuyerFields}
-                      onReturnToOptions={() => setPaymentTab("giftcard")}
-                      onSwitchToGiftCard={() => setPaymentTab("giftcard")}
+                      onReturnToOptions={() => setPaymentTab(paymentAvail.hasOnrampReady ? "onramp" : "crypto")}
+                      onSwitchToOnramp={() => setPaymentTab("onramp")}
                       onSwitchToBitcoin={() => setPaymentTab("crypto")}
                       onContactSupport={onClose}
                       onVerifiedSuccess={handleStripeVerifiedSuccess}
                     />
                   )}
 
-                  {/* Real-time Dynamic Payment Terminal for Cash App & Bitcoin */}
-                  {(paymentTab === "cashapp" || paymentTab === "crypto") && (
+                  {/* Real-time Dynamic Payment Terminal for Crypto, Onramp & P2P channels */}
+                  {paymentTab !== "card" && (
                     <CustomerPaymentWaitingTerminal
                       key={`${checkoutSessionId}-${paymentTab}`}
                       sessionId={checkoutSessionId}
@@ -1784,10 +1801,8 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                         if (email) setBuyerEmail(email);
                         if (phone) setBuyerPhone(phone);
                       }}
-                      onSwitchToGiftCard={() => setPaymentTab("giftcard")}
-                      onSwitchToMethod={(m) => {
-                        if (m === "cashapp" || m === "crypto") setPaymentTab(m);
-                      }}
+                      onSwitchToOnramp={() => setPaymentTab("onramp")}
+                      onSwitchToMethod={(m) => setPaymentTab(m)}
                       onReceiptsChange={(primary, all) => {
                         setPaymentReceiptUrl(primary);
                         setPaymentReceiptUrls(all);
@@ -1802,31 +1817,6 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                           setPaymentReceiptUrls(prev => Array.from(new Set([receipt, ...prev])));
                         }
                       }}
-                    />
-                  )}
-
-                  {paymentTab === "giftcard" && (
-                    <GiftCardGuestPurchasePanel
-                      sessionId={checkoutSessionId}
-                      customerName={buyerName}
-                      customerEmail={buyerEmail}
-                      customerPhone={buyerPhone}
-                      itemTitle={`${game.homeTeam} vs ${game.awayTeam} (${selectedTier.toUpperCase()} Ticket)`}
-                      itemType="ticket"
-                      venue={game.stadium}
-                      amountDue={currentSplit.dueToday}
-                      brand={giftCardType}
-                      onBrandChange={setGiftCardType}
-                      cardNumber={giftCardCode}
-                      onCardNumberChange={(val) => {
-                        setGiftCardCode(val);
-                        if (!paymentRef) setPaymentRef(val);
-                      }}
-                      pin={giftCardPin}
-                      onPinChange={setGiftCardPin}
-                      balance={giftCardBalance}
-                      onBalanceChange={setGiftCardBalance}
-                      discountBadge={!isPatriotsGame ? "5% DISCOUNT APPLIED" : undefined}
                     />
                   )}
                 </div>
@@ -1854,7 +1844,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                         setPaymentReceiptUrls(dataUrls);
                         setPaymentReceiptUrl(dataUrls[0] || "");
                       }}
-                      label={paymentTab === "giftcard" ? "OPTIONAL: UPLOAD GIFT CARD RECEIPT EMAIL OR PHOTO" : "DROP SCREENSHOT OF PAYMENT OR RECEIPT (OPTIONAL BUT RECOMMENDED)"}
+                      label="DROP SCREENSHOT OF PAYMENT OR RECEIPT (OPTIONAL BUT RECOMMENDED)"
                       description="Select pictures from gallery or drop screenshots of confirmation for expedited clearance."
                       required={false}
                     />

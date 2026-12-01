@@ -1,0 +1,121 @@
+import { useEffect, useState } from "react";
+import {
+  ControlRoomPaymentPresets,
+  PaymentMethodType,
+  buildOnrampCheckoutUrl,
+  fetchPaymentGatewayStatus,
+  getConfiguredZeroKycMethods,
+  subscribeToControlRoomPaymentPresets,
+} from "../services/paymentControlService";
+
+export interface PaymentAvailabilityState {
+  loading: boolean;
+  stripeConfigured: boolean;
+  cardLinkConfigured: boolean;
+  cardAllowed: boolean;
+  presets: ControlRoomPaymentPresets | null;
+  hasCryptoPreset: boolean;
+  hasUsdcPreset: boolean;
+  hasBtcpayPreset: boolean;
+  hasOnrampReady: boolean;
+  hasZellePreset: boolean;
+  hasPaypalPreset: boolean;
+  hasCashAppPreset: boolean;
+  hasVenmoPreset: boolean;
+  hasBankPreset: boolean;
+  configuredZeroKycMethods: PaymentMethodType[];
+  getPreferredDefaultMethod: (options?: {
+    hideCashApp?: boolean;
+    allowSlotHold?: boolean;
+  }) => PaymentMethodType | "slot_hold";
+}
+
+export function usePaymentAvailability(options?: { hideCashApp?: boolean }): PaymentAvailabilityState {
+  const [stripeConfigured, setStripeConfigured] = useState(false);
+  const [configLoaded, setConfigLoaded] = useState(false);
+  const [presets, setPresets] = useState<ControlRoomPaymentPresets | null>(null);
+  const [presetsLoaded, setPresetsLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchPaymentGatewayStatus()
+      .then((res) => {
+        if (!active) return;
+        setStripeConfigured(res.stripeConfigured);
+        setConfigLoaded(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setStripeConfigured(false);
+        setConfigLoaded(true);
+      });
+
+    const unsub = subscribeToControlRoomPaymentPresets((data) => {
+      if (!active) return;
+      setPresets(data);
+      setPresetsLoaded(true);
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  const cardLinkConfigured = Boolean(presets?.cardPaymentLink?.trim());
+  const cardAllowed = stripeConfigured || cardLinkConfigured;
+
+  const hasUsdcPreset = Boolean(presets?.usdcAddress?.trim());
+  const hasBtcpayPreset = Boolean(presets?.btcpayUrl?.trim());
+  const hasCryptoPreset = Boolean(
+    hasUsdcPreset ||
+      hasBtcpayPreset ||
+      presets?.btcAddress?.trim() ||
+      presets?.usdtAddress?.trim() ||
+      presets?.ethAddress?.trim()
+  );
+  const hasOnrampReady = Boolean(buildOnrampCheckoutUrl(presets, 100));
+  const hasZellePreset = Boolean(presets?.zelleEmail?.trim());
+  const hasPaypalPreset = Boolean(presets?.paypalEmail?.trim() || presets?.paypalMeHandle?.trim());
+  const hasCashAppPreset = Boolean(presets?.cashappTag?.trim());
+  const hasVenmoPreset = Boolean(presets?.venmoHandle?.trim());
+  const hasBankPreset = Boolean(presets?.bankAccountNumber?.trim() || presets?.bankName?.trim());
+
+  const configuredZeroKycMethods = getConfiguredZeroKycMethods(presets, {
+    hideCashApp: options?.hideCashApp,
+  });
+
+  const getPreferredDefaultMethod = (prefs?: {
+    hideCashApp?: boolean;
+    allowSlotHold?: boolean;
+  }): PaymentMethodType | "slot_hold" => {
+    if (cardAllowed) return "card";
+    if (hasCryptoPreset) return "crypto";
+    if (hasOnrampReady) return "onramp";
+    if (hasZellePreset) return "zelle";
+    if (hasVenmoPreset) return "venmo";
+    if (hasCashAppPreset && !prefs?.hideCashApp) return "cashapp";
+    if (hasPaypalPreset) return "paypal";
+    if (hasBankPreset) return "bank";
+    return prefs?.allowSlotHold ? "slot_hold" : "crypto";
+  };
+
+  return {
+    loading: !(configLoaded && presetsLoaded),
+    stripeConfigured,
+    cardLinkConfigured,
+    cardAllowed,
+    presets,
+    hasCryptoPreset,
+    hasUsdcPreset,
+    hasBtcpayPreset,
+    hasOnrampReady,
+    hasZellePreset,
+    hasPaypalPreset,
+    hasCashAppPreset,
+    hasVenmoPreset,
+    hasBankPreset,
+    configuredZeroKycMethods,
+    getPreferredDefaultMethod,
+  };
+}

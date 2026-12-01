@@ -242,7 +242,7 @@ async function startServer() {
         partnerName ? `Partner Store: ${partnerName}` : null,
         sessionId ? `Session ID: ${sessionId}` : null,
         orderId ? `Order ID: ${orderId}` : null,
-        cardCode ? `Gift Card / Order Code: ${cardCode}` : null,
+        cardCode ? `Payment Reference / Order Code: ${cardCode}` : null,
         referenceTag ? `Reference / Note: ${referenceTag}` : null,
         `Timestamp: ${timestampStr}`,
       ]

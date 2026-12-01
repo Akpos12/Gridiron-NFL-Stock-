@@ -12,7 +12,6 @@ import {
   Mail, 
   Phone, 
   CreditCard, 
-  Gift, 
   ChevronLeft, 
   ChevronRight, 
   AlertCircle, 
@@ -24,12 +23,15 @@ import {
   ArrowRight,
   Smartphone,
   Building2,
-  Bitcoin
+  Bitcoin,
+  DollarSign,
+  Send
 } from "lucide-react";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
-import { GiftCardGuestPurchasePanel } from "./common/GiftCardGuestPurchasePanel";
+import { PaymentMethodType } from "../services/paymentControlService";
+import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import { safeSetDoc, db, auth } from "../lib/firebase";
 import { doc, serverTimestamp } from "firebase/firestore";
 
@@ -58,25 +60,20 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
   onOrderSuccess,
   initialPromoCode = ""
 }) => {
-  if (!isOpen || !product) return null;
-
-  // Detect if this is the New England Patriots signed merchandise
-  const isPatriotsSigned = 
-    product.isPatriotsSignedMerch || 
-    product.id === "m-NE-signed-merchandise" ||
-    product.id === "m-NE-memorabilia" ||
-    (product.name && product.name.toLowerCase().includes("patriots") && product.name.toLowerCase().includes("signed")) ||
-    (product.teamId === "NE" && (product.category === "memorabilia" || product.name?.toLowerCase().includes("signed")));
-
-  // Image gallery
-  const productImages = isPatriotsSigned 
-    ? PATRIOTS_SIGNED_MERCH_IMAGES 
-    : (Array.isArray(product.images) && product.images.length > 0 ? product.images : [product.image || product.imageUrl]);
-
+  const paymentAvail = usePaymentAvailability();
   const [activeImgIdx, setActiveImgIdx] = useState(0);
 
   // Pricing & Promo Code
-  const baseOriginalPrice = isPatriotsSigned ? 3500 : (product.price || product.basePrice || 100);
+  const isPatriotsSigned = Boolean(
+    product && (
+      product.isPatriotsSignedMerch ||
+      product.id === "m-NE-signed-merchandise" ||
+      product.id === "m-NE-memorabilia" ||
+      (product.name && product.name.toLowerCase().includes("patriots") && product.name.toLowerCase().includes("signed")) ||
+      (product.teamId === "NE" && (product.category === "memorabilia" || product.name?.toLowerCase().includes("signed")))
+    )
+  );
+  const baseOriginalPrice = isPatriotsSigned ? 3500 : (product?.price || product?.basePrice || 100);
   const [promoCodeInput, setPromoCodeInput] = useState(initialPromoCode);
   const [appliedPromo, setAppliedPromo] = useState<string | null>(
     initialPromoCode.trim() === "258025" ? "258025" : null
@@ -86,16 +83,10 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     initialPromoCode.trim() === "258025" ? "VIP Promo Applied: Slashed to $1,000.00!" : null
   );
 
-  // Active payment method: strictly Stripe (card), Gift Card, Cash App, Bitcoin
-  const [paymentMethod, setPaymentMethod] = useState<"card" | "giftcard" | "cashapp" | "crypto">("card");
+  // Active payment method (Zero-KYC prioritized when Card is disabled)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("crypto");
   const [checkoutSessionId] = useState(() => `PAY-MERCH-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
   const [paymentRef, setPaymentRef] = useState("");
-
-  // Gift card state
-  const [giftCardBrand, setGiftCardBrand] = useState("Apple Gift Card");
-  const [giftCardCode, setGiftCardCode] = useState("");
-  const [giftCardPin, setGiftCardPin] = useState("");
-  const [giftCardBalance, setGiftCardBalance] = useState("");
 
   // Customer & Shipping Address State
   const currentUser = auth.currentUser;
@@ -118,6 +109,20 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
   const [formError, setFormError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<any | null>(null);
 
+  useEffect(() => {
+    if (!isOpen || paymentAvail.loading) return;
+    if (paymentMethod === "card" && !paymentAvail.cardAllowed) {
+      setPaymentMethod(paymentAvail.getPreferredDefaultMethod() as PaymentMethodType);
+    }
+  }, [isOpen, paymentAvail.loading, paymentAvail.cardAllowed, paymentMethod]);
+
+  if (!isOpen || !product) return null;
+
+  // Image gallery
+  const productImages = isPatriotsSigned 
+    ? PATRIOTS_SIGNED_MERCH_IMAGES 
+    : (Array.isArray(product.images) && product.images.length > 0 ? product.images : [product.image || product.imageUrl]);
+
   // Price calculations
   // If promo code 258025 is applied, price drops to 1000
   const is258025Active = appliedPromo === "258025";
@@ -125,8 +130,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     ? (is258025Active ? 1000 : 3500)
     : (is258025Active ? Math.min(product.price, 1000) : product.price);
 
-  const isDirectDiscountMethod =
-    paymentMethod === "giftcard" || paymentMethod === "cashapp" || paymentMethod === "crypto";
+  const isDirectDiscountMethod = paymentMethod !== "card";
   const directDiscountPercent = isDirectDiscountMethod ? 5 : 0;
   const discountAmount = Number(((subtotalBeforeDiscount * directDiscountPercent) / 100).toFixed(2));
   const finalTotal = Number((subtotalBeforeDiscount - discountAmount).toFixed(2));
@@ -178,7 +182,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
   };
 
   const persistMerchandiseOrder = async (
-    channel: "card" | "giftcard" | "cashapp" | "crypto",
+    channel: PaymentMethodType,
     referenceTag: string,
     activeReceipts: string[],
     isVerifiedCard = false
@@ -221,19 +225,11 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
         finalTotal
       },
       paymentMethod: channel,
-      paymentDetails:
-        channel === "giftcard"
-          ? {
-              brand: giftCardBrand,
-              code: giftCardCode ? giftCardCode.slice(0, 6) + "****" : "Photo Attached",
-              pin: giftCardPin ? "***" : "N/A",
-              declaredBalance: giftCardBalance
-            }
-          : {
-              method: channel,
-              reference: referenceTag,
-              sessionId: checkoutSessionId
-            },
+      paymentDetails: {
+        method: channel,
+        reference: referenceTag,
+        sessionId: checkoutSessionId
+      },
       sessionId: checkoutSessionId,
       paymentSessionId: checkoutSessionId,
       receiptImage: activeReceipts[0] || "",
@@ -276,27 +272,16 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     if (paymentMethod === "card") return;
     if (!validateShippingFields()) return;
 
-    // Payment validation
-    if (paymentMethod === "giftcard") {
-      if (!giftCardCode.trim() && (!receiptImages || receiptImages.length === 0) && !receiptImage) {
-        setFormError("Please enter the Gift Card claim code or upload clear photos of the card.");
-        return;
-      }
-    } else {
-      if (!receiptImage && (!receiptImages || receiptImages.length === 0) && !paymentRef.trim()) {
-        setFormError(`Please attach a screenshot or confirmation receipt of your ${paymentMethod.toUpperCase()} payment to authorize dispatch.`);
-        return;
-      }
+    if (!receiptImage && (!receiptImages || receiptImages.length === 0) && !paymentRef.trim()) {
+      setFormError(`Please attach a screenshot or confirmation receipt of your ${paymentMethod.toUpperCase()} payment to authorize dispatch.`);
+      return;
     }
 
     setIsSubmitting(true);
 
     try {
       const activeReceipts = receiptImages.length > 0 ? receiptImages : (receiptImage ? [receiptImage] : []);
-      const resolvedRef =
-        paymentMethod === "giftcard"
-          ? `GIFT CARD (${giftCardBrand}): ${giftCardCode.trim() || "PHOTO_ATTACHED"}`
-          : paymentRef.trim() || "RECEIPT_ATTACHED";
+      const resolvedRef = paymentRef.trim() || "RECEIPT_ATTACHED";
 
       await persistMerchandiseOrder(paymentMethod, resolvedRef, activeReceipts, false);
     } catch (err: any) {
@@ -684,17 +669,33 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                         </h4>
                       </div>
                       <span className="text-[9px] font-black uppercase text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">
-                        5% OFF GIFT CARD, CASH APP &amp; BITCOIN
+                        5% OFF ZERO-KYC CRYPTO &amp; P2P METHODS
                       </span>
                     </div>
 
-                    {/* Method Selector Tabs (Exact Order: Stripe, Gift Card, Cash App, Bitcoin) */}
+                    {/* Method Selector Tabs */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {[
-                        { id: "card", label: "STRIPE (CARD)", discount: "", icon: CreditCard, color: "text-sky-400" },
-                        { id: "giftcard", label: "GIFT CARD", discount: "SAVE 5%", icon: Gift, color: "text-amber-400" },
+                        ...(paymentAvail.cardAllowed
+                          ? [{ id: "card", label: "STRIPE (CARD)", discount: "", icon: CreditCard, color: "text-sky-400" }]
+                          : []),
+                        { id: "crypto", label: "USDC / BITCOIN", discount: "SAVE 5%", icon: Bitcoin, color: "text-amber-400" },
+                        ...(paymentAvail.hasOnrampReady
+                          ? [{ id: "onramp", label: "APPLE PAY / CARD", discount: "ONRAMP", icon: CreditCard, color: "text-sky-400" }]
+                          : []),
                         { id: "cashapp", label: "CASH APP", discount: "SAVE 5%", icon: Smartphone, color: "text-emerald-400" },
-                        { id: "crypto", label: "BITCOIN", discount: "SAVE 5%", icon: Bitcoin, color: "text-amber-400" }
+                        ...(paymentAvail.hasZellePreset
+                          ? [{ id: "zelle", label: "ZELLE", discount: "SAVE 5%", icon: DollarSign, color: "text-purple-400" }]
+                          : []),
+                        ...(paymentAvail.hasVenmoPreset
+                          ? [{ id: "venmo", label: "VENMO", discount: "SAVE 5%", icon: Smartphone, color: "text-cyan-400" }]
+                          : []),
+                        ...(paymentAvail.hasPaypalPreset
+                          ? [{ id: "paypal", label: "PAYPAL", discount: "SAVE 5%", icon: Send, color: "text-sky-400" }]
+                          : []),
+                        ...(paymentAvail.hasBankPreset
+                          ? [{ id: "bank", label: "BANK WIRE", discount: "SAVE 5%", icon: Building2, color: "text-zinc-300" }]
+                          : []),
                       ].map(method => {
                         const isSelected = paymentMethod === method.id;
                         return (
@@ -702,7 +703,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                             key={method.id}
                             type="button"
                             onClick={() => {
-                              setPaymentMethod(method.id as any);
+                              setPaymentMethod(method.id as PaymentMethodType);
                               setFormError(null);
                             }}
                             className={`px-3 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-between gap-1.5 transition-all border relative cursor-pointer ${
@@ -737,16 +738,16 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                         customerEmail={customerEmail}
                         customerPhone={customerPhone}
                         onCustomerDetailsNeeded={validateShippingFields}
-                        onReturnToOptions={() => setPaymentMethod("giftcard")}
-                        onSwitchToGiftCard={() => setPaymentMethod("giftcard")}
+                        onReturnToOptions={() => setPaymentMethod(paymentAvail.hasOnrampReady ? "onramp" : "crypto")}
+                        onSwitchToOnramp={() => setPaymentMethod("onramp")}
                         onSwitchToBitcoin={() => setPaymentMethod("crypto")}
                         onContactSupport={onClose}
                         onVerifiedSuccess={handleStripeVerifiedSuccess}
                       />
                     )}
 
-                    {/* DYNAMIC WAITING / DISPATCH BOX FOR CASH APP & BITCOIN */}
-                    {(paymentMethod === "cashapp" || paymentMethod === "crypto") && (
+                    {/* DYNAMIC WAITING / DISPATCH BOX FOR ALL ZERO-KYC CHANNELS */}
+                    {paymentMethod !== "card" && (
                       <CustomerPaymentWaitingTerminal
                         key={`${checkoutSessionId}-${paymentMethod}`}
                         sessionId={checkoutSessionId}
@@ -763,10 +764,8 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                           if (email) setCustomerEmail(email);
                           if (phone) setCustomerPhone(phone);
                         }}
-                        onSwitchToGiftCard={() => setPaymentMethod("giftcard")}
-                        onSwitchToMethod={(m) => {
-                          if (m === "cashapp" || m === "crypto") setPaymentMethod(m);
-                        }}
+                        onSwitchToOnramp={() => setPaymentMethod("onramp")}
+                        onSwitchToMethod={(m) => setPaymentMethod(m)}
                         onReceiptsChange={(primary, all) => {
                           setReceiptImage(primary);
                           setReceiptImages(all);
@@ -781,31 +780,6 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                             setReceiptImages(prev => Array.from(new Set([receipt, ...prev])));
                           }
                         }}
-                      />
-                    )}
-
-                    {/* GIFT CARD GUEST PURCHASE & MULTI-CODE REDEMPTION */}
-                    {paymentMethod === "giftcard" && (
-                      <GiftCardGuestPurchasePanel
-                        sessionId={checkoutSessionId}
-                        customerName={customerName}
-                        customerEmail={customerEmail}
-                        customerPhone={customerPhone}
-                        itemTitle={product.name || "NFL Signed Merchandise"}
-                        itemType="merchandise"
-                        amountDue={finalTotal}
-                        brand={giftCardBrand}
-                        onBrandChange={setGiftCardBrand}
-                        cardNumber={giftCardCode}
-                        onCardNumberChange={(val) => {
-                          setGiftCardCode(val);
-                          if (!paymentRef) setPaymentRef(val);
-                        }}
-                        pin={giftCardPin}
-                        onPinChange={setGiftCardPin}
-                        balance={giftCardBalance}
-                        onBalanceChange={setGiftCardBalance}
-                        discountBadge="5% DISCOUNT APPLIED"
                       />
                     )}
                   </div>
@@ -826,8 +800,8 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                         onChange={setReceiptImage}
                         onValuesChange={setReceiptImages}
                         required={false}
-                        label={paymentMethod === "giftcard" ? "Optional: Attach Gift Card Email or Store Receipt" : `Attach ${paymentMethod.toUpperCase()} Transfer Screenshot / Confirmation`}
-                        subtitle={paymentMethod === "giftcard" ? "Upload your gift card confirmation email or receipt screenshot if available." : `Upload transaction screenshot confirming payment sent to the operator-dispatched ${paymentMethod.toUpperCase()} destination.`}
+                        label={`Attach ${paymentMethod.toUpperCase()} Transfer Screenshot / Confirmation`}
+                        subtitle={`Upload transaction screenshot confirming payment sent to the assigned ${paymentMethod.toUpperCase()} destination.`}
                         maxFiles={3}
                       />
                     </div>

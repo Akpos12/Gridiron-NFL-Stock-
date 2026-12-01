@@ -40,7 +40,9 @@ import {
   sendSessionMailMessage,
   fetchAdminEmailStatus,
   notifyAdminEmailAlert,
-  releaseSlotHold
+  releaseSlotHold,
+  fetchPaymentGatewayStatus,
+  getConfiguredZeroKycMethods
 } from "../../services/paymentControlService";
 import { approveControlRoomSession } from "../../utils/orderSync";
 
@@ -58,13 +60,14 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
   const [isSavingPresets, setIsSavingPresets] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
-  const [activeFilter, setActiveFilter] = useState<"all" | "confirmed_sent" | "slot_holds" | "apple_redirect" | "awaiting" | "unresponsive" | "submitted">("all");
+  const [activeFilter, setActiveFilter] = useState<"all" | "confirmed_sent" | "slot_holds" | "awaiting" | "unresponsive" | "submitted">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [emailStatus, setEmailStatus] = useState<{
     emailConfigured: boolean;
     provider: string;
     recipient: string;
   }>({ emailConfigured: false, provider: "none", recipient: "support@nflgridiron.company" });
+  const [stripeConfigured, setStripeConfigured] = useState(false);
   const [isTestingEmail, setIsTestingEmail] = useState(false);
   const [emailTestResult, setEmailTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">(() => {
@@ -102,11 +105,18 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     paypalEmail: "",
     paypalName: "",
     paypalMode: "FRIENDS AND FAMILY",
+    paypalMeHandle: "",
     venmoHandle: "",
     venmoName: "",
+    usdcAddress: "",
+    usdcNetwork: "Base / Solana / ERC-20",
     btcAddress: "",
     ethAddress: "",
     usdtAddress: "",
+    btcpayUrl: "",
+    onrampProvider: "moonpay",
+    onrampCustomUrl: "",
+    cardOnrampEnabled: true,
     cardPaymentLink: "",
     cardLabel: "Credit / Debit Card Portal",
     defaultInstructions: "",
@@ -134,9 +144,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     return () => unsub();
   }, []);
 
-  // Fetch live mail transport configuration for support@nflgridiron.company
+  // Fetch live mail transport & Stripe gateway configuration
   useEffect(() => {
     fetchAdminEmailStatus().then(setEmailStatus).catch(() => {});
+    fetchPaymentGatewayStatus().then((res) => setStripeConfigured(res.stripeConfigured)).catch(() => {});
   }, []);
 
   const showNotification = (msg: string) => {
@@ -168,7 +179,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
         customerEmail: "alexwtchmn@gmail.com",
         itemTitle: "CeeDee Lamb Public Meet & Greet Alert Test",
         amount: 95,
-        paymentMethod: "Apple Gift Card",
+        paymentMethod: "USDC / Crypto",
         force: true,
       });
       if (res.ok) {
@@ -297,7 +308,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
       setRoutingNumber(p.bankRoutingNumber || "");
       setInstructions(p.defaultInstructions || "Domestic ACH or Wire Transfer.");
     } else if (m === "paypal") {
-      setIdentifier(p.paypalEmail || "");
+      setIdentifier(p.paypalEmail || p.paypalMeHandle || "");
       setRecipientName(p.paypalName || "");
       setMode(p.paypalMode || "FRIENDS AND FAMILY");
       setInstructions(p.defaultInstructions || "Send via PayPal Friends & Family for instant clearance.");
@@ -306,9 +317,15 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
       setRecipientName(p.venmoName || "");
       setInstructions(p.defaultInstructions || "Send via Venmo app.");
     } else if (m === "crypto") {
-      setIdentifier(p.btcAddress || p.usdtAddress || p.ethAddress || "");
-      setMode(p.btcAddress ? "Bitcoin (BTC)" : "Crypto / USDT");
+      setIdentifier(p.usdcAddress || p.btcAddress || p.usdtAddress || p.ethAddress || p.btcpayUrl || "");
+      setMode(p.usdcAddress ? `USDC (${p.usdcNetwork || "Base / Solana / ERC-20"})` : p.btcAddress ? "Bitcoin (BTC)" : "Crypto / Stablecoin");
       setInstructions(p.defaultInstructions || "Send exact equivalent to the verified deposit address.");
+    } else if (m === "onramp") {
+      const built = buildAdminDetailsFromPresets("onramp", p);
+      setIdentifier(built?.identifier || "");
+      setRecipientName(built?.recipientName || "MoonPay (Apple Pay / Debit Card)");
+      setMode(built?.mode || "Apple Pay / Card -> USDC (Zero-KYC)");
+      setInstructions(built?.instructions || p.defaultInstructions || "Complete Apple Pay / Debit Card onramp checkout straight to our USDC wallet and upload receipt.");
     } else if (m === "card") {
       setIdentifier(p.cardPaymentLink || "");
       setMode(p.cardLabel || "Secure Credit / Debit Card Portal");
@@ -445,9 +462,6 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
   const pendingConfirmedSentCount = sessions.filter(
     s => (Boolean(s.customerConfirmedSent) || s.status === "payment_submitted") && s.status !== "completed"
   ).length;
-  const appleRedirectCount = sessions.filter(
-    s => s.status === "apple_partner_redirect" || (Boolean(s.leftSiteForApplePurchase) && s.status !== "completed")
-  ).length;
   const slotHoldCount = sessions.filter(s => s.status === "slot_reserved").length;
   const awaitingCount = sessions.filter(s => s.status === "awaiting_admin_details").length;
   const unresponsiveSessions = sessions.filter(
@@ -461,12 +475,9 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
   // Filtered session list (prioritize confirmed sent & awaiting at top when viewing All)
   const filteredSessions = sessions.filter((s) => {
     const isConfirmedSent = Boolean(s.customerConfirmedSent) || s.status === "payment_submitted";
-    const isAppleRedirect =
-      s.status === "apple_partner_redirect" || (Boolean(s.leftSiteForApplePurchase) && s.status !== "completed");
     // Tab filter
     if (activeFilter === "confirmed_sent" && !isConfirmedSent) return false;
     if (activeFilter === "slot_holds" && s.status !== "slot_reserved") return false;
-    if (activeFilter === "apple_redirect" && !isAppleRedirect) return false;
     if (activeFilter === "awaiting" && s.status !== "awaiting_admin_details") return false;
     if (activeFilter === "unresponsive") {
       const isUnresponsive = s.status === "details_provided" && !s.referenceTag && !s.receiptUrl;
@@ -570,6 +581,44 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
         </div>
       </div>
 
+      {/* Zero-KYC Checkout Mode Status Banner */}
+      {(() => {
+        const readyZeroKyc = getConfiguredZeroKycMethods(presets);
+        const cardLinkReady = Boolean(presets?.cardPaymentLink?.trim());
+        const cardActive = stripeConfigured || cardLinkReady;
+        return (
+          <div className="p-4 rounded-2xl border bg-emerald-500/10 border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+              <div className="space-y-0.5">
+                <p className="font-black uppercase tracking-wider text-white">
+                  {cardActive
+                    ? `Card Gateway Active (${stripeConfigured ? "Stripe Live" : "External Card Link"}) + Zero-KYC Options`
+                    : "Zero-KYC Checkout Active · Card Tab Automatically Hidden"}
+                </p>
+                <p className="text-[11px] text-zinc-300 leading-snug">
+                  {cardActive
+                    ? "Card payments are enabled alongside your saved Zero-KYC payment methods."
+                    : "Because no KYC Stripe key is attached, Debit/Credit Card is automatically hidden on checkout so visitors never hit a dead card screen. Instant Zero-KYC methods ready right now:"}{" "}
+                  <strong className="text-emerald-300">
+                    {readyZeroKyc.length > 0
+                      ? `${readyZeroKyc.map((m) => (m === "onramp" ? "APPLE PAY/CARD → USDC" : m.toUpperCase())).join(", ")}, 4–5 Day Slot Hold`
+                      : "4–5 Day Slot Hold (Add USDC/BTC address below to automatically enable both Crypto + Apple Pay/Card Onramp, plus Zelle/Venmo/Cash App/PayPal.me)"}
+                  </strong>
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPresetsModalOpen(true)}
+              className="min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-[11px] uppercase tracking-wider shrink-0 cursor-pointer"
+            >
+              {readyZeroKyc.length > 0 ? "Edit Zero-KYC Presets" : "Add Zero-KYC Accounts"}
+            </button>
+          </div>
+        );
+      })()}
+
       {/* Email Alert Gateway Status Banner -> support@nflgridiron.company */}
       <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
         emailStatus.emailConfigured
@@ -648,20 +697,6 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
             }`}
           >
             Slot Holds ({slotHoldCount})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveFilter("apple_redirect")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
-              activeFilter === "apple_redirect"
-                ? "bg-violet-500 text-white shadow"
-                : appleRedirectCount > 0
-                ? "bg-violet-500/15 text-violet-300 hover:text-white border border-violet-500/40"
-                : "bg-zinc-900 text-zinc-400 hover:text-white border border-white/5"
-            }`}
-          >
-            Apple Redirects ({appleRedirectCount})
           </button>
 
           <button
@@ -758,8 +793,6 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                 isSlotHold && s.holdExpiresAt && Date.now() >= s.holdExpiresAt
               );
               const isConfirmedSent = Boolean(s.customerConfirmedSent);
-              const isAppleRedirect =
-                !isCompleted && !isSlotHold && (s.status === "apple_partner_redirect" || Boolean(s.leftSiteForApplePurchase));
               const isAwaiting = s.status === "awaiting_admin_details";
               const isSubmitted = s.status === "payment_submitted" || isConfirmedSent;
               const isProvided = s.status === "details_provided";
@@ -779,8 +812,6 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                         : "bg-sky-500/5 border-sky-400/35 shadow-lg shadow-sky-500/5"
                       : isCancelled
                       ? "bg-zinc-950/70 border-white/5 opacity-75"
-                      : isAppleRedirect
-                      ? "bg-violet-500/5 border-violet-500/35 shadow-lg shadow-violet-500/5"
                       : isAwaiting
                       ? "bg-amber-500/5 border-amber-500/30 shadow-lg shadow-amber-500/5"
                       : isUnresponsive
@@ -805,8 +836,6 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                             : "bg-sky-500/20 text-sky-300 border border-sky-400/40"
                           : isCancelled
                           ? "bg-zinc-800 text-zinc-400 border border-zinc-700"
-                          : isAppleRedirect
-                          ? "bg-violet-500/20 text-violet-300 border border-violet-500/40"
                           : isAwaiting
                           ? "bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse"
                           : isUnresponsive
@@ -823,8 +852,6 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                             : `${s.holdDays || 4}-DAY HOLD · $0 PAID YET`
                           : isCancelled
                           ? "RELEASED / CANCELLED"
-                          : isAppleRedirect
-                          ? `LEFT SITE FOR APPLE CARD (${s.partnerClicked || "APPLE PARTNER"})`
                           : isAwaiting 
                           ? "Awaiting Payment Details" 
                           : isSubmitted 
@@ -905,29 +932,12 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Apple Partner Redirect / Customer Confirmed Sent Callout */}
-                    {(isAppleRedirect || s.customerConfirmedSent) && !isCompleted && (
-                      <div className={`text-[10px] p-2.5 rounded-xl border flex items-start gap-2 mt-1 ${
-                        s.customerConfirmedSent
-                          ? "text-emerald-100 bg-emerald-500/15 border-emerald-400/40"
-                          : "text-violet-200 bg-violet-500/15 border-violet-500/35"
-                      }`}>
-                        {s.customerConfirmedSent ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-300 mt-0.5" />
-                        ) : (
-                          <ExternalLink className="w-3.5 h-3.5 shrink-0 text-violet-300 mt-0.5" />
-                        )}
+                    {/* Customer Confirmed Sent Callout */}
+                    {s.customerConfirmedSent && !isCompleted && (
+                      <div className="text-[10px] p-2.5 rounded-xl border flex items-start gap-2 mt-1 text-emerald-100 bg-emerald-500/15 border-emerald-400/40">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-300 mt-0.5" />
                         <span>
-                          {s.customerConfirmedSent ? (
-                            <>
-                              Customer returned and confirmed sending their Apple Card {getTimeAgo(s.sentConfirmedAt || s.updatedAt)}
-                              {s.appleCardCodePreview ? <> (Code/Order: <strong className="text-white font-mono">{s.appleCardCodePreview}</strong>)</> : null}. Check <strong className="text-white font-mono">support@nflgridiron.company</strong> and click <strong className="text-emerald-300">Approve &amp; Issue Pass</strong>.
-                            </>
-                          ) : (
-                            <>
-                              Clicked <strong className="text-white">{s.partnerClicked || "Apple Store Online"}</strong> &amp; left site {getTimeAgo(s.partnerClickedAt || s.updatedAt)}. Check <strong className="text-white font-mono">support@nflgridiron.company</strong> mail for the Apple Card, then click <strong className="text-emerald-300">Approve &amp; Issue Pass</strong>.
-                            </>
-                          )}
+                          Customer confirmed sending payment {getTimeAgo(s.sentConfirmedAt || s.updatedAt)}. Click <strong className="text-emerald-300">Approve &amp; Issue Pass</strong> once verified.
                         </span>
                       </div>
                     )}
@@ -959,7 +969,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                     )}
 
                     {/* If customer submitted payment receipt */}
-                    {s.referenceTag && !isAppleRedirect && (
+                    {s.referenceTag && (
                       <div className="text-[10px] text-emerald-400 bg-emerald-500/10 p-2 rounded-xl border border-emerald-500/20 flex items-center gap-3 mt-1">
                         <span className="font-bold uppercase">Customer Ref / Tag:</span>
                         <span className="font-mono font-black">{s.referenceTag}</span>
@@ -1073,7 +1083,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       </button>
                     )}
 
-                    {!isAppleRedirect && !isCompleted && !isSlotHold && !isCancelled && (
+                    {!isCompleted && !isSlotHold && !isCancelled && (
                       <button
                         type="button"
                         onClick={() => handleOpenDispatch(s)}
@@ -1299,14 +1309,15 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
               )}
 
               {/* Dynamic Inputs depending on payment method */}
-              {(method === "cashapp" || method === "zelle" || method === "paypal" || method === "venmo" || method === "crypto" || method === "card") && (
+              {(method === "cashapp" || method === "zelle" || method === "paypal" || method === "venmo" || method === "crypto" || method === "onramp" || method === "card") && (
                 <div className="space-y-1">
                   <label className="text-[9px] font-black uppercase text-zinc-400 block">
                     {method === "cashapp" && "Official Cashtag * (e.g. $YourCashtag)"}
                     {method === "zelle" && "Zelle Recipient Email or Phone Number *"}
-                    {method === "paypal" && "PayPal Recipient Email *"}
+                    {method === "paypal" && "PayPal Recipient Email or PayPal.me Handle *"}
                     {method === "venmo" && "Venmo Handle * (e.g. @YourHandle)"}
-                    {method === "crypto" && "Cryptocurrency Deposit Address *"}
+                    {method === "crypto" && "USDC / Crypto Deposit Address (or BTCPay Link) *"}
+                    {method === "onramp" && "Apple Pay / Card -> USDC Onramp URL *"}
                     {method === "card" && "Credit / Debit Card Checkout Link or Instructions *"}
                   </label>
                   <input
@@ -1317,6 +1328,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       method === "zelle" ? "pay@example.com / (555) 000-0000" :
                       method === "paypal" ? "paypal@domain.com" :
                       method === "venmo" ? "@Username" :
+                      method === "onramp" ? "https://buy.moonpay.com/..." :
                       method === "card" ? "https://checkout.domain.com/... or Invoice Portal ID" : "0x... / bc1..."
                     }
                     value={identifier}
@@ -1525,8 +1537,11 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
 
               {/* PayPal Preset */}
               <div className="p-3 bg-zinc-950 rounded-xl border border-white/5 space-y-2">
-                <span className="text-[10px] font-black uppercase text-sky-400 block">PayPal Preset</span>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase text-sky-400">PayPal Preset</span>
+                  <span className="text-[9px] font-mono text-sky-300">PayPal.me enables 1-tap $ amount</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
                     type="text"
                     placeholder="PayPal Email"
@@ -1536,7 +1551,14 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                   />
                   <input
                     type="text"
-                    placeholder="PayPal Recipient Name"
+                    placeholder="PayPal.me Handle (optional)"
+                    value={presetForm.paypalMeHandle || ""}
+                    onChange={(e) => setPresetForm({ ...presetForm, paypalMeHandle: e.target.value })}
+                    className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Recipient Name"
                     value={presetForm.paypalName || ""}
                     onChange={(e) => setPresetForm({ ...presetForm, paypalName: e.target.value })}
                     className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
@@ -1544,10 +1566,53 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                 </div>
               </div>
 
-              {/* Crypto Preset */}
+              {/* Venmo Preset */}
               <div className="p-3 bg-zinc-950 rounded-xl border border-white/5 space-y-2">
-                <span className="text-[10px] font-black uppercase text-amber-400 block">Cryptocurrency Presets</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase text-cyan-400">Venmo Preset</span>
+                  <span className="text-[9px] font-mono text-cyan-300">1-Tap prefilled app button</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Venmo @handle"
+                    value={presetForm.venmoHandle || ""}
+                    onChange={(e) => setPresetForm({ ...presetForm, venmoHandle: e.target.value })}
+                    className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Venmo Recipient Name"
+                    value={presetForm.venmoName || ""}
+                    onChange={(e) => setPresetForm({ ...presetForm, venmoName: e.target.value })}
+                    className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Method 1: Automated Crypto / USDC + BTCPay */}
+              <div className="p-3 bg-zinc-950 rounded-xl border border-amber-500/20 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase text-amber-400">Method 1: USDC / Crypto + BTCPay (Zero-KYC · QR Enabled)</span>
+                  <span className="text-[9px] font-mono text-emerald-400">Shows QR + 5% Off</span>
+                </div>
                 <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                    <input
+                      type="text"
+                      placeholder="USDC Wallet Address (Recommended)"
+                      value={presetForm.usdcAddress || ""}
+                      onChange={(e) => setPresetForm({ ...presetForm, usdcAddress: e.target.value })}
+                      className="sm:col-span-2 bg-zinc-900 border border-emerald-500/30 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Network (Base / Solana)"
+                      value={presetForm.usdcNetwork || ""}
+                      onChange={(e) => setPresetForm({ ...presetForm, usdcNetwork: e.target.value })}
+                      className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
+                    />
+                  </div>
                   <input
                     type="text"
                     placeholder="Bitcoin (BTC) Address"
@@ -1557,12 +1622,81 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                   />
                   <input
                     type="text"
-                    placeholder="Ethereum / USDT Address"
+                    placeholder="USDT Address (TRC-20 or ERC-20)"
+                    value={presetForm.usdtAddress || ""}
+                    onChange={(e) => setPresetForm({ ...presetForm, usdtAddress: e.target.value })}
+                    className="w-full bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Ethereum (ETH) Address"
                     value={presetForm.ethAddress || ""}
                     onChange={(e) => setPresetForm({ ...presetForm, ethAddress: e.target.value })}
                     className="w-full bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
                   />
+                  <input
+                    type="url"
+                    placeholder="Optional BTCPay Server Store / POS Link (https://...)"
+                    value={presetForm.btcpayUrl || ""}
+                    onChange={(e) => setPresetForm({ ...presetForm, btcpayUrl: e.target.value })}
+                    className="w-full bg-zinc-900 border border-sky-500/25 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
+                  />
                 </div>
+              </div>
+
+              {/* Method 2: Apple Pay / Debit Card -> USDC Onramp */}
+              <div className="p-3 bg-zinc-950 rounded-xl border border-sky-500/25 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase text-sky-400">Method 2: Apple Pay / Card → USDC Onramp</span>
+                  <label className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={presetForm.cardOnrampEnabled !== false}
+                      onChange={(e) => setPresetForm({ ...presetForm, cardOnrampEnabled: e.target.checked })}
+                      className="w-3.5 h-3.5 accent-sky-400"
+                    />
+                    <span>Enable Onramp Tab</span>
+                  </label>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                  <select
+                    value={presetForm.onrampProvider || "moonpay"}
+                    onChange={(e) => setPresetForm({ ...presetForm, onrampProvider: e.target.value as "moonpay" | "transak" | "custom" })}
+                    className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-[11px] font-bold"
+                  >
+                    <option value="moonpay">MoonPay (Auto Wallet)</option>
+                    <option value="transak">Transak (Auto Wallet)</option>
+                    <option value="custom">Custom Onramp URL</option>
+                  </select>
+                  <input
+                    type="url"
+                    placeholder="Optional Custom URL (uses {amount} or auto wallet above)"
+                    value={presetForm.onrampCustomUrl || ""}
+                    onChange={(e) => setPresetForm({ ...presetForm, onrampCustomUrl: e.target.value })}
+                    className="sm:col-span-2 bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
+                  />
+                </div>
+                <p className="text-[10px] text-zinc-400 leading-snug">
+                  Uses your USDC (or BTC) address automatically so fans pay with Apple Pay or Debit Card without merchant KYC.
+                </p>
+              </div>
+
+              {/* Optional External Card Link */}
+              <div className="p-3 bg-zinc-950 rounded-xl border border-white/5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase text-zinc-300">Optional External Card Checkout Link</span>
+                  <span className="text-[9px] font-mono text-zinc-400">Zero-KYC Safe</span>
+                </div>
+                <input
+                  type="url"
+                  placeholder="https://... (Leave blank in Zero-KYC Mode to keep Card hidden)"
+                  value={presetForm.cardPaymentLink || ""}
+                  onChange={(e) => setPresetForm({ ...presetForm, cardPaymentLink: e.target.value })}
+                  className="w-full bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
+                />
+                <p className="text-[10px] text-zinc-500">
+                  Leave empty unless you want a hosted external Card checkout button visible to fans.
+                </p>
               </div>
 
 
@@ -1691,14 +1825,14 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
             body: `Hi ${guestName}, quick update from our billing desk: your ${methodUpper} vendor credentials are actively being confirmed right now and will appear directly on your screen shortly.`
           },
           {
-            label: "3-Min Follow-Up (BTC / Apple Gift Card)",
+            label: "3-Min Follow-Up (USDC / Onramp)",
             subject: `Quick update on your ${liveSession.itemTitle || "NFL experience booking"}`,
-            body: `Hi ${guestName},\n\nThank you for checking back on your reservation. First, please be assured that $0.00 has been charged—your spot remains safely held while our billing desk finalizes a fresh verified ${methodUpper} destination (this can occasionally take longer than 3 minutes during busy game-week traffic).\n\nYou're welcome to continue waiting for ${methodUpper}, or—if you'd prefer an instant option to lock in your $${Number(liveSession.amount || 100).toLocaleString()} request right away—you can switch to Bitcoin or an Apple Gift Card anytime directly on your checkout screen.`
+            body: `Hi ${guestName},\n\nThank you for checking back on your reservation. First, please be assured that $0.00 has been charged—your spot remains safely held while our billing desk finalizes a fresh verified ${methodUpper} destination (this can occasionally take longer than 3 minutes during busy game-week traffic).\n\nYou're welcome to continue waiting for ${methodUpper}, or—if you'd prefer an instant option to lock in your $${Number(liveSession.amount || 100).toLocaleString()} request right away—you can switch to USDC / Bitcoin (5% off) or Apple Pay / Card → USDC Onramp anytime directly on your checkout screen.`
           },
           {
             label: "Faster Option Available",
             subject: "Instant Payment Alternative",
-            body: `Hi ${guestName}, our ${methodUpper} vendor desk has high volume right now. For faster turnaround, you can switch to Instant Gift Card, Cash App, or Bitcoin (5% off) directly in your checkout window without losing your reservation.`
+            body: `Hi ${guestName}, our ${methodUpper} vendor desk has high volume right now. For instant turnaround, you can switch to Apple Pay / Card → USDC Onramp, Zelle, Venmo, or USDC / Bitcoin (5% off) directly in your checkout window without losing your reservation.`
           }
         ];
 

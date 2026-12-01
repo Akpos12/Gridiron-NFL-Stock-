@@ -7,34 +7,24 @@ import {
   Calendar,
   MapPin,
   ArrowRight,
-  ExternalLink,
   User,
   Mail,
-  Copy,
   CheckCircle2,
   AlertCircle,
   CreditCard,
   ShieldCheck,
   Loader2,
-  Send,
   Clock,
+  Smartphone,
+  QrCode,
 } from "lucide-react";
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
-import {
-  APPLE_STORE_GIFT_CARD_URL,
-  OFFICIAL_GIFTCARD_EMAIL,
-} from "./common/GiftCardGuestPurchasePanel";
-import {
-  recordAppleCardPartnerDeparture,
-  recordAppleCardSentConfirmation,
-  recordCeeDeeSlotHold,
-  getPendingAppleConfirmation,
-} from "../services/paymentControlService";
+import { recordCeeDeeSlotHold } from "../services/paymentControlService";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
 import { cn } from "../lib/utils";
 
 export const CEEDEE_REGULAR_TICKET_USD = 100;
-export const CEEDEE_APPLE_PAY_DISCOUNT_USD = 5;
+export const CEEDEE_CRYPTO_DISCOUNT_USD = 5;
 export const CEEDEE_DISCOUNTED_TICKET_USD = 95;
 export const CEEDEE_SIGNED_JERSEY_ADDON_USD = 195;
 
@@ -42,7 +32,7 @@ export interface CeeDeePromoSelection {
   includeJersey: boolean;
   totalUsd: number;
   discountUsd: number;
-  paymentPreference: "regular" | "other_methods";
+  paymentPreference: "crypto" | "regular" | "other_methods";
   customerName?: string;
   customerEmail?: string;
 }
@@ -58,50 +48,23 @@ interface CeeDeePublicPromoOfferModalProps {
   onCustomerDetailsChange?: (name: string, email: string) => void;
 }
 
-const AppleLogoMark: React.FC<{ className?: string }> = ({ className }) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    aria-hidden="true"
-    className={className || "w-4 h-4"}
-  >
-    <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
-  </svg>
-);
-
 export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalProps> = ({
   isOpen,
   initialIncludeJersey = false,
   initialCustomerName = "",
   initialCustomerEmail = "",
-  sessionId,
   onClose,
   onSelectOffer,
   onCustomerDetailsChange,
 }) => {
   const [includeJersey, setIncludeJersey] = useState<boolean>(initialIncludeJersey);
   const [customerName, setCustomerName] = useState<string>(
-    () =>
-      initialCustomerName ||
-      getPendingAppleConfirmation()?.customerName ||
-      localStorage.getItem("nfl_guest_sender_name") ||
-      ""
+    () => initialCustomerName || localStorage.getItem("nfl_guest_sender_name") || ""
   );
   const [customerEmail, setCustomerEmail] = useState<string>(
-    () =>
-      initialCustomerEmail ||
-      getPendingAppleConfirmation()?.customerEmail ||
-      localStorage.getItem("nfl_guest_buyer_email") ||
-      ""
+    () => initialCustomerEmail || localStorage.getItem("nfl_guest_buyer_email") || ""
   );
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [copiedEmail, setCopiedEmail] = useState<boolean>(false);
-  const [openedAppleStore, setOpenedAppleStore] = useState<boolean>(() => Boolean(getPendingAppleConfirmation()));
-  const [returnedFromAppleStore, setReturnedFromAppleStore] = useState<boolean>(() => Boolean(getPendingAppleConfirmation()));
-  const [isConfirmingSent, setIsConfirmingSent] = useState<boolean>(false);
-  const [paymentSentConfirmed, setPaymentSentConfirmed] = useState<boolean>(false);
-  const [confirmedRefId, setConfirmedRefId] = useState<string>("");
-  const [appleOrderOrCodeNote, setAppleOrderOrCodeNote] = useState<string>("");
   const [holdDays, setHoldDays] = useState<4 | 5>(4);
   const [isReservingHold, setIsReservingHold] = useState<boolean>(false);
   const [holdConfirmed, setHoldConfirmed] = useState<{
@@ -112,13 +75,6 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     amount: number;
   } | null>(null);
   const [copiedHoldCode, setCopiedHoldCode] = useState<boolean>(false);
-  const [fallbackSessionId] = useState<string>(
-    () =>
-      `INQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`
-  );
-  const [pendingSessionOverride, setPendingSessionOverride] = useState<string | null>(
-    () => getPendingAppleConfirmation()?.sessionId || null
-  );
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
@@ -141,15 +97,6 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
       return;
     }
 
-    const pending = getPendingAppleConfirmation();
-    if (pending && !paymentSentConfirmed) {
-      setOpenedAppleStore(true);
-      setReturnedFromAppleStore(true);
-      setPendingSessionOverride(pending.sessionId);
-      if (pending.customerName && !customerName.trim()) setCustomerName(pending.customerName);
-      if (pending.customerEmail && !customerEmail.trim()) setCustomerEmail(pending.customerEmail);
-    }
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onClose();
@@ -157,29 +104,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose, paymentSentConfirmed]);
-
-  // Detect visitor returning to this tab/window from Apple's official online store
-  useEffect(() => {
-    if (!isOpen || !openedAppleStore || paymentSentConfirmed) return;
-
-    const markReturned = () => {
-      setReturnedFromAppleStore(true);
-    };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        markReturned();
-      }
-    };
-
-    window.addEventListener("focus", markReturned);
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => {
-      window.removeEventListener("focus", markReturned);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
-  }, [isOpen, openedAppleStore, paymentSentConfirmed]);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -192,8 +117,6 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
   const discountedTotal = CEEDEE_DISCOUNTED_TICKET_USD + jerseyAddonTotal;
   const regularTotal = CEEDEE_REGULAR_TICKET_USD + jerseyAddonTotal;
 
-  const activeSessionId = pendingSessionOverride || sessionId || fallbackSessionId;
-
   const handleNameChange = (val: string) => {
     setCustomerName(val);
     setValidationError(null);
@@ -204,16 +127,6 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     setCustomerEmail(val);
     setValidationError(null);
     onCustomerDetailsChange?.(customerName, val);
-  };
-
-  const handleCopySupportEmail = () => {
-    try {
-      void navigator.clipboard.writeText(OFFICIAL_GIFTCARD_EMAIL);
-    } catch {
-      // ignore clipboard errors
-    }
-    setCopiedEmail(true);
-    window.setTimeout(() => setCopiedEmail(false), 2400);
   };
 
   const handleValidationFailure = () => {
@@ -228,71 +141,47 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     }
   };
 
-  const handleDirectAppleStoreClick = () => {
-    setValidationError(null);
+  const persistLocalCustomerDetails = () => {
     try {
-      void navigator.clipboard.writeText(OFFICIAL_GIFTCARD_EMAIL);
-      setCopiedEmail(true);
-    } catch {
-      // ignore clipboard errors
-    }
-
-    try {
-      localStorage.setItem("nfl_guest_sender_name", trimmedName);
-      localStorage.setItem("nfl_guest_buyer_email", trimmedEmail);
-      sessionStorage.setItem("nfl_ceedee_public_promo_choice_v1", "apple_store_direct");
+      if (trimmedName) localStorage.setItem("nfl_guest_sender_name", trimmedName);
+      if (trimmedEmail) localStorage.setItem("nfl_guest_buyer_email", trimmedEmail);
       sessionStorage.setItem("nfl_ceedee_public_promo_jersey_v1", String(includeJersey));
     } catch {
       // ignore storage errors
     }
-
     onCustomerDetailsChange?.(trimmedName, trimmedEmail);
-
-    void recordAppleCardPartnerDeparture({
-      sessionId: activeSessionId,
-      customerName: trimmedName,
-      customerEmail: trimmedEmail,
-      customerPhone: trimmedEmail,
-      itemTitle: `CeeDee Lamb Public Meet & Greet · December 26th${includeJersey ? " + Signed #88 Jersey" : ""}`,
-      itemType: "experience",
-      amount: discountedTotal,
-      partnerName: "Apple Store Online",
-      partnerUrl: APPLE_STORE_GIFT_CARD_URL,
-      venue: "AT&T Stadium · Arlington, Texas",
-    }).catch(() => {
-      // non-blocking departure log
-    });
-
-    setOpenedAppleStore(true);
   };
 
-  const handleConfirmPaymentSent = async () => {
+  const handleClaimCryptoOffer = () => {
     if (!hasValidForm) {
       handleValidationFailure();
       return;
     }
-    setIsConfirmingSent(true);
-    setValidationError(null);
-    try {
-      const cleanNote = appleOrderOrCodeNote.trim();
-      const res = await recordAppleCardSentConfirmation({
-        sessionId: activeSessionId,
-        customerName: trimmedName,
-        customerEmail: trimmedEmail,
-        customerPhone: trimmedEmail,
-        itemTitle: `CeeDee Lamb Public Meet & Greet · December 26th${includeJersey ? " + Signed #88 Jersey" : ""}`,
-        itemType: "experience",
-        amount: discountedTotal,
-        venue: "AT&T Stadium · Arlington, Texas",
-        ...(cleanNote ? { cardCode: cleanNote } : {}),
-      });
-      setConfirmedRefId(res?.orderId || activeSessionId);
-      setPaymentSentConfirmed(true);
-    } catch {
-      setValidationError("Unable to record confirmation right now. Please try again.");
-    } finally {
-      setIsConfirmingSent(false);
+    persistLocalCustomerDetails();
+    onSelectOffer({
+      includeJersey,
+      totalUsd: discountedTotal,
+      discountUsd: CEEDEE_CRYPTO_DISCOUNT_USD,
+      paymentPreference: "crypto",
+      customerName: trimmedName,
+      customerEmail: trimmedEmail,
+    });
+  };
+
+  const handleSelectOtherMethods = (pref: "other_methods" | "regular") => {
+    if (!hasValidForm) {
+      handleValidationFailure();
+      return;
     }
+    persistLocalCustomerDetails();
+    onSelectOffer({
+      includeJersey,
+      totalUsd: regularTotal,
+      discountUsd: 0,
+      paymentPreference: pref,
+      customerName: trimmedName,
+      customerEmail: trimmedEmail,
+    });
   };
 
   const handleReserveSlotHold = async () => {
@@ -415,7 +304,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               </h2>
 
               <p className="text-xs sm:text-sm text-[#CBD5E1] max-w-xl mx-auto leading-relaxed">
-                Save on your meet-and-greet ticket with Apple Pay and explore the opportunity to take home a signed CeeDee Lamb jersey.
+                Save 5% automatically with USDC or Bitcoin checkout — or pay directly using Apple Pay / Debit Onramp, Zelle, or Venmo and add a signed CeeDee Lamb #88 jersey.
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-0.5 text-[11px] font-semibold text-[#94A3B8]">
@@ -434,7 +323,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
             {/* Live Real-Time Slot Count, Dec 26 Countdown & Recent Fan Reservations */}
             <CeeDeeLiveAvailabilityBar variant="full" />
 
-            {/* 2. Prominent 5% Discount Section */}
+            {/* 2. Prominent 5% Instant Crypto / USDC Discount Section */}
             <div className="rounded-2xl border border-[#B0B7BC]/30 bg-gradient-to-br from-[#07142E] via-[#050F24] to-[#030917] p-4 sm:p-5 shadow-[0_14px_40px_-12px_rgba(0,53,148,0.55)]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-2 flex-1">
@@ -462,14 +351,14 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     <div className="font-mono font-semibold text-[#CBD5E1] line-through tabular-nums text-right sm:text-left">
                       $100.00
                     </div>
-                    <div className="text-[#7DD3FC] font-medium">Apple Pay Discount:</div>
+                    <div className="text-[#7DD3FC] font-medium">USDC / BTC Discount:</div>
                     <div className="font-mono font-bold text-[#7DD3FC] tabular-nums text-right sm:text-left">
                       −$5.00
                     </div>
                   </div>
 
                   <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    Enjoy 5% savings when you complete your ticket purchase using Apple Pay.
+                    Scan an instant USDC / Bitcoin QR code at checkout to lock the $95.00 fan rate, or use Apple Pay / Debit Onramp, Zelle, or Venmo at regular price.
                   </p>
                 </div>
 
@@ -601,7 +490,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   Selected Summary
                 </span>
                 <span>
-                  Public Meet &amp; Greet Ticket (${CEEDEE_DISCOUNTED_TICKET_USD}.00 w/ 5% Promo
+                  Public Meet &amp; Greet Ticket (${CEEDEE_DISCOUNTED_TICKET_USD}.00 w/ 5% Crypto Discount
                   {includeJersey ? ` + Signed Jersey $${CEEDEE_SIGNED_JERSEY_ADDON_USD}.00` : ""})
                 </span>
               </div>
@@ -678,236 +567,81 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               )}
             </div>
 
-            {/* 6. Clear 3-Step Apple Gift Card Guide + Copy Where to Send */}
-            <div className="rounded-2xl bg-[#051229] border border-[#60A5FA]/35 p-4 sm:p-5 space-y-3.5">
+            {/* 6. Instant Zero-KYC Checkout Options */}
+            <div className="rounded-2xl bg-[#051229] border border-[#60A5FA]/35 p-4 sm:p-5 space-y-3">
               <div className="flex items-start gap-2.5 text-xs text-[#E2E8F0] leading-relaxed">
                 <ShieldCheck className="w-4 h-4 text-[#7DD3FC] shrink-0 mt-0.5" />
                 <div>
                   <p className="font-black uppercase tracking-wider text-white text-[11px]">
-                    How To Complete Your ${discountedTotal.toFixed(2)} Apple Gift Card Payment (3 Easy Steps)
+                    Instant Zero-KYC Checkout Channels
                   </p>
                   <p className="text-[11px] text-[#94A3B8] mt-0.5">
-                    Apple Gift Cards are accepted as confirmation payments for your CeeDee Lamb Meet &amp; Greet ticket. Apple will not redirect automatically, so follow these steps:
+                    Pick the checkout flow that works best for you — instant QR code crypto (5% discount), Apple Pay / Debit Card to USDC onramp, or 1-tap Zelle / Venmo / PayPal.
                   </p>
                 </div>
               </div>
 
-              {/* 3-Step Visual Checklist */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
-                <div className="rounded-xl bg-[#030816]/90 border border-white/10 p-3 space-y-1">
-                  <span className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-[#003594]/70 text-[#7DD3FC] font-mono font-bold text-[10px]">
-                    STEP 1
+                <div className="rounded-xl bg-[#030816]/90 border border-emerald-500/30 p-3 space-y-1">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold text-[10px]">
+                    <QrCode className="w-3 h-3" />
+                    USDC / BTC (5% OFF)
                   </span>
-                  <p className="font-bold text-white">Copy Our Email Below</p>
+                  <p className="font-bold text-white">${discountedTotal.toFixed(2)} Instant QR</p>
                   <p className="text-[#94A3B8] leading-snug">
-                    Tap <strong className="text-white">Copy Email</strong> (also copied automatically when you tap the Apple button).
+                    Scan USDC, BTC, USDT, or ETH QR code directly or use our hosted BTCPay checkout.
                   </p>
                 </div>
 
-                <div className="rounded-xl bg-[#030816]/90 border border-white/10 p-3 space-y-1">
-                  <span className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-[#003594]/70 text-[#7DD3FC] font-mono font-bold text-[10px]">
-                    STEP 2
+                <div className="rounded-xl bg-[#030816]/90 border border-sky-500/30 p-3 space-y-1">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono font-bold text-[10px]">
+                    <CreditCard className="w-3 h-3" />
+                    APPLE PAY / CARD
                   </span>
-                  <p className="font-bold text-white">Buy ${discountedTotal.toFixed(2)} Email Card</p>
+                  <p className="font-bold text-white">MoonPay / Transak USDC</p>
                   <p className="text-[#94A3B8] leading-snug">
-                    On Apple Store, pick <strong className="text-white">Email Delivery</strong>, type{" "}
-                    <strong className="text-emerald-300 font-mono">${discountedTotal.toFixed(2)}</strong>, and paste{" "}
-                    <strong className="text-white font-mono">{OFFICIAL_GIFTCARD_EMAIL}</strong> as Recipient.
+                    Pay with Apple Pay or Debit Card via our pre-filled fiat-to-USDC onramp partner.
                   </p>
                 </div>
 
-                <div className="rounded-xl bg-[#030816]/90 border border-white/10 p-3 space-y-1">
-                  <span className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold text-[10px]">
-                    STEP 3
+                <div className="rounded-xl bg-[#030816]/90 border border-purple-500/30 p-3 space-y-1">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono font-bold text-[10px]">
+                    <Smartphone className="w-3 h-3" />
+                    ZELLE · VENMO · PAYPAL
                   </span>
-                  <p className="font-bold text-white">Come Back &amp; Confirm</p>
+                  <p className="font-bold text-white">1-Tap Pre-Filled Transfer</p>
                   <p className="text-[#94A3B8] leading-snug">
-                    Switch back to this tab after Apple sends it and tap{" "}
-                    <strong className="text-emerald-300">&ldquo;Yes, I Have Sent My Payment&rdquo;</strong>.
+                    Open pre-filled Venmo / PayPal.me links or copy verified Zelle details in 1 tap.
                   </p>
                 </div>
               </div>
-
-              {/* Copyable Official Delivery Email Box */}
-              <div className="rounded-xl bg-[#030816] border border-[#60A5FA]/40 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="min-w-0">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block">
-                    Paste This As Apple Recipient Email:
-                  </span>
-                  <span className="font-mono text-xs sm:text-sm font-black text-white select-all break-all">
-                    {OFFICIAL_GIFTCARD_EMAIL}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopySupportEmail}
-                  className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#003594]/70 hover:bg-[#003594] border border-[#60A5FA]/50 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-                >
-                  {copiedEmail ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      <span className="text-emerald-300">Copied! Paste on Apple</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 text-[#7DD3FC]" />
-                      <span>Copy Email</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {!openedAppleStore && !paymentSentConfirmed && (
-                <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
-                  <span className="text-[#94A3B8]">
-                    Already bought and mailed your Apple Gift Card to {OFFICIAL_GIFTCARD_EMAIL}?
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenedAppleStore(true);
-                      setReturnedFromAppleStore(true);
-                    }}
-                    className="font-bold text-emerald-300 hover:text-emerald-200 underline shrink-0 cursor-pointer"
-                  >
-                    Confirm Sent Payment
-                  </button>
-                </div>
-              )}
             </div>
 
-            {/* 7. Return-From-Apple Confirmation Selector ("Have You Sent Your Payment?") */}
-            {paymentSentConfirmed ? (
-              <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="rounded-2xl bg-emerald-500/12 border border-emerald-400/50 p-4 sm:p-5 space-y-2.5 text-center"
-              >
-                <div className="w-11 h-11 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-6 h-6 text-emerald-400" />
-                </div>
-                <h4 className="text-sm sm:text-base font-black uppercase tracking-wide text-white">
-                  Apple Card Payment Sent Confirmed!
-                </h4>
-                <p className="text-xs text-[#CBD5E1] max-w-md mx-auto leading-relaxed">
-                  Thank you, <strong className="text-white">{trimmedName}</strong>. We have logged your confirmation for <strong className="text-white">${discountedTotal.toFixed(2)} USD</strong> (Ref: <span className="font-mono text-emerald-300">{confirmedRefId}</span>) and alerted our desk at <span className="font-mono text-white">{OFFICIAL_GIFTCARD_EMAIL}</span>. Once verified, your AT&amp;T Stadium Meet &amp; Greet pass will be sent to <strong className="text-white">{trimmedEmail}</strong>.
-                </p>
-              </motion.div>
-            ) : openedAppleStore && (
-              <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="rounded-2xl bg-[#071A38] border border-emerald-400/45 p-4 sm:p-5 space-y-3"
-              >
-                <div className="space-y-1">
-                  <span className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-300 block">
-                    {returnedFromAppleStore
-                      ? "Welcome Back From Apple Store Online"
-                      : "Apple Store Online Opened in New Tab"}
-                  </span>
-                  <h4 className="text-sm sm:text-base font-black uppercase tracking-tight text-white">
-                    Have You Sent Your Apple Gift Card Payment?
-                  </h4>
-                  <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    Once you finish purchasing and sending your Apple Gift Card to <span className="font-mono text-white">{OFFICIAL_GIFTCARD_EMAIL}</span> on Apple&apos;s site, click the button below to notify our desk immediately.
-                  </p>
-                </div>
-
-                <input
-                  type="text"
-                  value={appleOrderOrCodeNote}
-                  onChange={(e) => setAppleOrderOrCodeNote(e.target.value)}
-                  placeholder="Optional: Paste Apple Order # or Gift Card Code (X...)"
-                  className="w-full min-h-[42px] bg-[#030816] border border-emerald-400/30 focus:border-emerald-400 rounded-xl px-3.5 py-2 text-xs font-mono text-white placeholder-[#64748B] focus:outline-none"
-                />
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    disabled={isConfirmingSent}
-                    onClick={handleConfirmPaymentSent}
-                    className="min-h-[48px] px-4 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-105 disabled:opacity-60 text-[#030816] font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg"
-                  >
-                    {isConfirmingSent ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Recording Confirmation...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-4 h-4 shrink-0" />
-                        <span>Yes, I Have Sent My Payment</span>
-                      </>
-                    )}
-                  </button>
-
-                  <a
-                    href={APPLE_STORE_GIFT_CARD_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={handleDirectAppleStoreClick}
-                    className="min-h-[48px] px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-[#B0B7BC]/35 text-[#E2E8F0] font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    <span>Not Yet · Reopen Apple Store</span>
-                  </a>
-                </div>
-              </motion.div>
-            )}
-
-            {/* 8. Primary Direct Apple Store Redirect & Separate Regular $100 Checkout */}
+            {/* 7. Primary Instant Crypto CTA + Apple Pay Onramp / P2P Checkout */}
             <div className="space-y-2.5 pt-1">
-              {hasValidForm ? (
-                <a
-                  href={APPLE_STORE_GIFT_CARD_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={handleDirectAppleStoreClick}
-                  className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-gradient-to-r from-white via-[#E2E8F0] to-white hover:brightness-105 text-[#040B1A] font-black text-sm sm:text-base uppercase tracking-wider shadow-[0_14px_34px_-8px_rgba(226,232,240,0.45)] border border-white flex items-center justify-center gap-2.5 transition-all cursor-pointer text-center"
-                >
-                  <AppleLogoMark className="w-5 h-5 shrink-0" />
-                  <span>CLAIM MY 5% DISCOUNT — ${discountedTotal.toFixed(2)}</span>
-                  <ExternalLink className="w-4 h-4 shrink-0" />
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleValidationFailure}
-                  className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-gradient-to-r from-white via-[#E2E8F0] to-white hover:brightness-105 text-[#040B1A] font-black text-sm sm:text-base uppercase tracking-wider shadow-[0_14px_34px_-8px_rgba(226,232,240,0.45)] border border-white flex items-center justify-center gap-2.5 transition-all cursor-pointer text-center"
-                >
-                  <AppleLogoMark className="w-5 h-5 shrink-0" />
-                  <span>CLAIM MY 5% DISCOUNT — ${discountedTotal.toFixed(2)}</span>
-                  <ExternalLink className="w-4 h-4 shrink-0" />
-                </button>
-              )}
-
-              <p className="text-[11px] text-center text-[#94A3B8] leading-snug px-2">
-                Opens <span className="font-mono text-[#CBD5E1]">apple.com/shop/gift-cards</span> in a new tab · Auto-copies{" "}
-                <span className="font-mono text-white">{OFFICIAL_GIFTCARD_EMAIL}</span> · Keep this tab open to confirm when sent
-              </p>
+              <button
+                type="button"
+                onClick={handleClaimCryptoOffer}
+                className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-gradient-to-r from-white via-[#E2E8F0] to-white hover:brightness-105 text-[#040B1A] font-black text-sm sm:text-base uppercase tracking-wider shadow-[0_14px_34px_-8px_rgba(226,232,240,0.45)] border border-white flex items-center justify-center gap-2.5 transition-all cursor-pointer text-center"
+              >
+                <QrCode className="w-5 h-5 shrink-0 text-[#003594]" />
+                <span>CLAIM 5% CRYPTO / USDC DISCOUNT — ${discountedTotal.toFixed(2)}</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
 
               <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-0.5">
                 <button
                   type="button"
-                  onClick={() =>
-                    onSelectOffer({
-                      includeJersey,
-                      totalUsd: regularTotal,
-                      discountUsd: 0,
-                      paymentPreference: "regular",
-                      customerName: trimmedName,
-                      customerEmail: trimmedEmail,
-                    })
-                  }
-                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-transparent hover:bg-white/5 border border-[#B0B7BC]/30 text-xs font-bold uppercase tracking-wider text-[#E2E8F0] hover:text-white transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                  onClick={() => handleSelectOtherMethods("other_methods")}
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#091C3E] hover:bg-[#0E2756] border border-[#7DD3FC]/45 text-xs font-bold uppercase tracking-wider text-white transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
                 >
-                  <span>CONTINUE AT REGULAR PRICE (${regularTotal.toFixed(2)})</span>
+                  <span>PAY VIA APPLE PAY ONRAMP, ZELLE OR VENMO (${regularTotal.toFixed(2)})</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </button>
               </div>
             </div>
 
-            {/* 9. Reserve Slot Now · Pay Later (4-Day or 5-Day Hold, $0 Due Today) */}
+            {/* 8. Reserve Slot Now · Pay Later (4-Day or 5-Day Hold, $0 Due Today) */}
             {holdConfirmed ? (
               <motion.div
                 initial={{ opacity: 0, y: 6 }}
@@ -995,7 +729,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   </button>
                 </div>
               </motion.div>
-            ) : !paymentSentConfirmed && (
+            ) : (
               <div className="rounded-2xl bg-[#051024] border border-[#60A5FA]/35 p-4 sm:p-5 space-y-3.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
