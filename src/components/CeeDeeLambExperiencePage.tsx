@@ -1588,6 +1588,8 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                           : "Two Installments ($500 + $500)"
                       }`}
                       itemType="experience"
+                      hideReceiptSection={true}
+                      onReferenceChange={(ref) => setPaymentRef(ref)}
                       onCustomerDetailsChange={(d) => {
                         if (d.name) setFullName(d.name);
                         if (d.email) setEmail(d.email);
@@ -1613,10 +1615,11 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                       }}
                     />
 
-                    {/* Mandatory Proof of Payment Receipt Uploader */}
+                    {/* Mandatory Single Proof of Payment Receipt Uploader */}
                     <div className="p-4 sm:p-5 bg-[#030816] rounded-2xl border border-[#D4AF37]/30 space-y-3">
                       <PaymentReceiptUploader
                         required={true}
+                        maxFiles={1}
                         value={receiptImageUrl}
                         values={receiptImageUrls}
                         onChange={(url) => {
@@ -1627,8 +1630,8 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                           setReceiptImageUrls(urls);
                           setReceiptImageUrl(urls[0] || "");
                         }}
-                        label="Upload Proof of Payment Receipt (Mandatory)"
-                        subtitle="Upload a clear screenshot or receipt photo after completing your transfer or card payment."
+                        label="Upload Proof of Payment Receipt (1 Image Required)"
+                        subtitle="Attach 1 clear screenshot or receipt photo after completing your transfer or card payment."
                       />
                     </div>
                   </div>

@@ -706,6 +706,8 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                         customerPhone={customerPhone}
                         itemTitle={`Jaylen Waddle VIP Fan Card (${selectedPlan === "full" ? "Full $1,000" : "$350 Deposit"})`}
                         itemType="experience"
+                        hideReceiptSection={true}
+                        onReferenceChange={(ref) => setPaymentRef(ref)}
                         onCustomerDetailsChange={({ name, email, phone }) => {
                           if (name) setCustomerName(name);
                           if (email) setCustomerEmail(email);
@@ -721,26 +723,14 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                         }}
                       />
 
-                      <div>
-                        <label className="block text-[9px] font-black uppercase text-zinc-400 mb-1">
-                          Transaction Reference ID / Confirmation #
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. TXN-984210 or USDC/BTC Tx Hash / $Cashtag"
-                          value={paymentRef}
-                          onChange={(e) => setPaymentRef(e.target.value)}
-                          className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500"
-                        />
-                      </div>
-
                       <PaymentReceiptUploader
+                        maxFiles={1}
                         value={receiptImages[0] || ""}
                         values={receiptImages}
                         onValuesChange={(urls) => setReceiptImages(urls)}
-                        label="Attach Payment Receipt Screenshot"
+                        label="Attach Payment Receipt Screenshot (1 Image)"
                         required={false}
-                        subtitle="Upload your transfer confirmation screenshot for control room audit"
+                        subtitle="Upload 1 transfer confirmation screenshot for control room audit"
                       />
                     </div>
                   )}

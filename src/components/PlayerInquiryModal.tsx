@@ -1261,60 +1261,37 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
               })()}
               {isPublicCeeDeeMeetGreet ? (
                 <div className="space-y-5">
-                  {/* Streamlined Public Meet & Greet Event Recap + Promo Selection Summary */}
-                  <div className="p-4 sm:p-5 rounded-3xl bg-[#040B1A] border border-[#60A5FA]/30 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div className="p-3 rounded-2xl bg-[#030712]/80 border border-white/10">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-[#60A5FA]" />
-                        Date
-                      </span>
-                      <span className="text-sm font-extrabold text-white mt-0.5 block">
-                        December 26th
-                      </span>
-                    </div>
-                    <div className="p-3 rounded-2xl bg-[#030712]/80 border border-white/10">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-[#60A5FA]" />
-                        Venue
-                      </span>
-                      <span className="text-sm font-extrabold text-white mt-0.5 block">
-                        AT&amp;T Stadium, Arlington, TX
-                      </span>
-                    </div>
-                    <div className="p-3 rounded-2xl bg-[#030712]/80 border border-[#60A5FA]/35">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD] block">
-                        {isCrypto ? "Promo Total (5% Off)" : "Checkout Total"}
-                      </span>
-                      <span className="font-mono text-base font-black text-white mt-0.5 block tabular-nums">
-                        ${finalPrice}.00 USD
-                      </span>
-                      {includeSignedJersey && (
-                        <span className="text-[10px] text-sky-300 font-semibold block">
-                          Includes Signed #88 Jersey (+$195)
+                  {/* Single Crisp Event & Offer Summary Bar */}
+                  <div className="p-4 sm:p-5 rounded-3xl bg-[#040B1A] border border-[#60A5FA]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-[#93C5FD]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-[#60A5FA]" />
+                          December 26th
                         </span>
-                      )}
+                        <span aria-hidden="true" className="text-zinc-600">·</span>
+                        <span className="inline-flex items-center gap-1.5 text-zinc-200">
+                          <MapPin className="w-3.5 h-3.5 text-[#60A5FA]" />
+                          AT&amp;T Stadium, Arlington, TX
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-baseline gap-2.5">
+                        <span className="font-mono text-xl font-black text-white tabular-nums">
+                          ${finalPrice}.00 USD
+                        </span>
+                        <span className="text-xs text-zinc-400">
+                          {isCrypto ? "5% Crypto Rate ($95 Ticket)" : "Standard Admission ($100 Ticket)"}
+                          {includeSignedJersey ? " + Signed #88 Jersey ($195)" : ""}
+                        </span>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Quick Promo Offer / Signed Jersey Review Strip */}
-                  <div className="p-3.5 rounded-2xl bg-[#07142E]/75 border border-[#B0B7BC]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                    <div className="space-y-0.5">
-                      <span className="font-bold text-white block">
-                        {isCrypto
-                          ? "5% Crypto Fan Offer Active ($95.00 Ticket)"
-                          : "Standard Admission ($100.00 Ticket)"}
-                        {includeSignedJersey ? " + Signed CeeDee Lamb #88 Jersey ($195.00)" : ""}
-                      </span>
-                      <span className="text-[11px] text-zinc-400 block">
-                        Need to add/remove the signed jersey or review the 5% USDC / Bitcoin offer?
-                      </span>
-                    </div>
                     <button
                       type="button"
                       onClick={() => setShowCeeDeePromoModal(true)}
-                      className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-[#B0B7BC]/30 text-[11px] font-bold uppercase tracking-wider text-sky-300 hover:text-white cursor-pointer shrink-0"
+                      className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-[#B0B7BC]/30 text-[11px] font-bold uppercase tracking-wider text-sky-300 hover:text-white cursor-pointer shrink-0 self-start sm:self-auto"
                     >
-                      View Fan Offer &amp; Jersey
+                      {includeSignedJersey ? "Edit Jersey / Offer" : "Add Signed Jersey / 5% Offer"}
                     </button>
                   </div>
 
@@ -1727,57 +1704,51 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                   </div>
                 </div>
 
-                <div className="text-right shrink-0">
-                  <span className="text-[9px] font-mono text-zinc-400 uppercase block">
-                    {isPublicCeeDeeMeetGreet
-                      ? includeSignedJersey
-                        ? "Ticket + Signed Jersey"
-                        : isCrypto
-                        ? "5% Off Ticket Price"
-                        : "Ticket Price"
-                      : "Invitation Fee"}
-                  </span>
-                  <span className="text-xl font-mono font-black text-white tabular-nums">
-                    ${finalPrice}.00 USD
-                  </span>
-                </div>
-              </div>
-
-              {isPublicCeeDeeMeetGreet && (isCrypto || includeSignedJersey) && (
-                <div className="p-3.5 rounded-2xl bg-[#07142E]/70 border border-[#B0B7BC]/25 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="space-y-0.5 text-zinc-200">
-                    <span className="font-bold text-white block">
-                      {isCrypto ? "USDC / Bitcoin 5% Fan Discount ($95.00 Ticket)" : "Public Meet & Greet ($100.00 Ticket)"}
-                      {includeSignedJersey ? " + Signed CeeDee Lamb #88 Jersey ($195.00)" : ""}
+                <div className="flex items-center gap-3 shrink-0">
+                  {isPublicCeeDeeMeetGreet && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCeeDeePromoModal(true)}
+                      className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-sky-300 hover:text-white cursor-pointer"
+                    >
+                      {includeSignedJersey ? "Edit Jersey / Offer" : "Add Jersey (+$195)"}
+                    </button>
+                  )}
+                  <div className="text-right">
+                    <span className="text-[9px] font-mono text-zinc-400 uppercase block">
+                      {isPublicCeeDeeMeetGreet
+                        ? includeSignedJersey
+                          ? "Ticket + Signed Jersey"
+                          : isCrypto
+                          ? "5% Off Ticket Price"
+                          : "Ticket Price"
+                        : "Invitation Fee"}
                     </span>
-                    <span className="text-[11px] text-zinc-400 block">
-                      Promotional total calculated live in your checkout below.
+                    <span className="text-xl font-mono font-black text-white tabular-nums">
+                      ${finalPrice}.00 USD
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowCeeDeePromoModal(true)}
-                    className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-sky-300 hover:text-white cursor-pointer"
-                  >
-                    Adjust Offer / Jersey
-                  </button>
                 </div>
-              )}
-
-              <ConnectionStatusPanel
-                compact
-                paymentStatusLabel={`Request ${checkoutSessionId}`}
-              />
-
-              {/* Fee vs Charitable Contribution Transparency Banner */}
-              <div className="p-4 rounded-2xl bg-[#050816] border border-[#013369]/60 flex items-start gap-3">
-                <HeartHandshake className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-                <p className="text-xs text-zinc-200 leading-relaxed">
-                  <strong className="text-sky-400 uppercase tracking-wide">Fee &amp; Charity Transparency:</strong> Of your ${finalPrice}.00 total,{" "}
-                  <strong className="text-white">$25.00</strong> is allocated toward{" "}
-                  <strong className="text-white">{CHARITY_ALLOCATION.beneficiary}</strong> youth mentorship programs, and the remaining balance covers hospitality coordination and processing. No official partnership with BGCA is claimed.
-                </p>
               </div>
+
+              {!isPublicCeeDeeMeetGreet && (
+                <>
+                  <ConnectionStatusPanel
+                    compact
+                    paymentStatusLabel={`Request ${checkoutSessionId}`}
+                  />
+
+                  {/* Fee vs Charitable Contribution Transparency Banner */}
+                  <div className="p-4 rounded-2xl bg-[#050816] border border-[#013369]/60 flex items-start gap-3">
+                    <HeartHandshake className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                    <p className="text-xs text-zinc-200 leading-relaxed">
+                      <strong className="text-sky-400 uppercase tracking-wide">Fee &amp; Charity Transparency:</strong> Of your ${finalPrice}.00 total,{" "}
+                      <strong className="text-white">$25.00</strong> is allocated toward{" "}
+                      <strong className="text-white">{CHARITY_ALLOCATION.beneficiary}</strong> youth mentorship programs, and the remaining balance covers hospitality coordination and processing. No official partnership with BGCA is claimed.
+                    </p>
+                  </div>
+                </>
+              )}
 
               {/* Payment Methods Tabs */}
               {(() => {
@@ -2263,6 +2234,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                           : `Player Inquiry: ${favoritePlayer} (${selectedTeam.id})`
                       }
                       itemType="experience"
+                      hideReceiptSection={true}
+                      onReferenceChange={(ref) => setPaymentRef(ref)}
                       onSwitchToOnramp={() => setPaymentMethod("onramp")}
                       onSwitchToMethod={(m) => setPaymentMethod(m as any)}
                       onReceiptsChange={(primary, all) => {
@@ -2281,10 +2254,11 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       }}
                     />
 
-                    {/* Mandatory Proof of Payment Receipt Uploader */}
+                    {/* Single Mandatory Proof of Payment Receipt Uploader */}
                     <div className="p-4 sm:p-5 bg-zinc-900/80 rounded-3xl border border-amber-500/25 space-y-3">
                       <PaymentReceiptUploader
                         required={true}
+                        maxFiles={1}
                         value={receiptImageUrl}
                         values={receiptImageUrls}
                         onChange={(url) => {
@@ -2295,8 +2269,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                           setReceiptImageUrls(urls);
                           setReceiptImageUrl(urls[0] || "");
                         }}
-                        label="Upload Proof of Payment Receipt (Mandatory)"
-                        subtitle="Upload a clear screenshot or receipt photo confirming your payment or confirmation reference. Required before submitting."
+                        label="Attach Proof of Payment Receipt (1 Image Required)"
+                        subtitle="Upload 1 clear screenshot or receipt photo confirming your payment before submitting."
                       />
                     </div>
                   </div>
@@ -2304,49 +2278,58 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
 
               {paymentMethod && paymentMethod !== "card" && paymentMethod !== "slot_hold" && (
                 <>
-                  {/* Pre-Submission Verification Checklist */}
-                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-white/10 space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-zinc-300">
-                        Submission Requirements Checklist
-                      </span>
-                      <span className={cn(
-                        "text-[9px] font-mono font-black uppercase",
-                        canSubmitInquiry ? "text-emerald-400" : "text-amber-400"
-                      )}>
-                        {canSubmitInquiry ? "Ready to Submit" : "Action Required"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px]">
-                      <div className={cn(
-                        "px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5",
-                        hasRequiredProfileFields ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-zinc-950 border-white/10 text-zinc-400"
-                      )}>
-                        <CheckCircle2 className={cn("w-3.5 h-3.5 shrink-0", hasRequiredProfileFields ? "text-emerald-400" : "text-zinc-600")} />
-                        <span>All Required Info</span>
+                  {/* Pre-Submission Verification Checklist (Standard Inquiries) or Concise Hint (Public Meet & Greet) */}
+                  {isPublicCeeDeeMeetGreet ? (
+                    !hasReceiptProof && (
+                      <div className="px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2 text-xs text-amber-200">
+                        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>Attach 1 payment screenshot above to unlock your reservation submission.</span>
                       </div>
-                      <div className={cn(
-                        "px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5",
-                        hasSelectedSupportedPayment ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-zinc-950 border-white/10 text-zinc-400"
-                      )}>
-                        <CheckCircle2 className={cn("w-3.5 h-3.5 shrink-0", hasSelectedSupportedPayment ? "text-emerald-400" : "text-zinc-600")} />
-                        <span>${finalPrice} Payment Method</span>
-                      </div>
-                      <div className={cn(
-                        "px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5",
-                        hasReceiptProof ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-amber-500/10 border-amber-500/30 text-amber-300"
-                      )}>
-                        {hasReceiptProof ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-                        ) : (
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-400" />
-                        )}
-                        <span>
-                          {hasReceiptProof ? "Receipt Uploaded" : "Upload Receipt *"}
+                    )
+                  ) : (
+                    <div className="p-4 rounded-2xl bg-zinc-900/70 border border-white/10 space-y-2 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-zinc-300">
+                          Submission Requirements Checklist
+                        </span>
+                        <span className={cn(
+                          "text-[9px] font-mono font-black uppercase",
+                          canSubmitInquiry ? "text-emerald-400" : "text-amber-400"
+                        )}>
+                          {canSubmitInquiry ? "Ready to Submit" : "Action Required"}
                         </span>
                       </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px]">
+                        <div className={cn(
+                          "px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5",
+                          hasRequiredProfileFields ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-zinc-950 border-white/10 text-zinc-400"
+                        )}>
+                          <CheckCircle2 className={cn("w-3.5 h-3.5 shrink-0", hasRequiredProfileFields ? "text-emerald-400" : "text-zinc-600")} />
+                          <span>All Required Info</span>
+                        </div>
+                        <div className={cn(
+                          "px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5",
+                          hasSelectedSupportedPayment ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-zinc-950 border-white/10 text-zinc-400"
+                        )}>
+                          <CheckCircle2 className={cn("w-3.5 h-3.5 shrink-0", hasSelectedSupportedPayment ? "text-emerald-400" : "text-zinc-600")} />
+                          <span>${finalPrice} Payment Method</span>
+                        </div>
+                        <div className={cn(
+                          "px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5",
+                          hasReceiptProof ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                        )}>
+                          {hasReceiptProof ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                          ) : (
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                          )}
+                          <span>
+                            {hasReceiptProof ? "Receipt Uploaded" : "Upload 1 Receipt *"}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Action Buttons */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/5">

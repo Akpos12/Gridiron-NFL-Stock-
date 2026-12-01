@@ -63,6 +63,8 @@ interface CustomerPaymentWaitingTerminalProps {
   customerPhone?: string;
   itemTitle: string;
   itemType: "ticket" | "experience" | "merchandise" | "deposit";
+  hideReceiptSection?: boolean;
+  onReferenceChange?: (referenceTag: string) => void;
   onCustomerDetailsChange?: (details: { name: string; email: string; phone: string }) => void;
   onSwitchToOnramp?: () => void;
   onSwitchToMethod?: (method: PaymentMethodType) => void;
@@ -80,6 +82,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
   customerPhone,
   itemTitle,
   itemType,
+  hideReceiptSection = false,
+  onReferenceChange,
   onCustomerDetailsChange,
   onSwitchToOnramp,
   onSwitchToMethod,
@@ -1448,75 +1452,96 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               )}
             </div>
 
-            {/* Customer Payment Confirmation Form */}
-            <form onSubmit={handleConfirmAndProceed} className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-3">
-              <div className="border-b border-white/5 pb-2">
-                <h5 className="text-xs font-black uppercase tracking-wider text-white">
-                  Step 2: Submit Payment Verification
-                </h5>
-                <p className="text-[10px] text-zinc-400">
-                  After completing your transfer, enter your reference or upload a screenshot to proceed.
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[9px] font-bold uppercase text-zinc-400 block">
-                  Your Sender Cashtag / Bank Ref / Transaction ID {receiptUrls.length === 0 ? "*" : "(Optional if screenshot attached)"}
+            {/* Customer Payment Reference / Verification Form */}
+            {hideReceiptSection ? (
+              <div className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-1.5">
+                <label className="text-[10px] font-black uppercase tracking-wider text-zinc-300 block">
+                  Payment Reference / Transaction ID (Optional)
                 </label>
                 <input
                   type="text"
-                  required={receiptUrls.length === 0}
-                  placeholder="e.g. $MyTag, Wire Ref #12849, or confirmation code"
+                  placeholder="e.g. $Cashtag, Zelle Conf #, or Tx Hash (attach your 1 receipt screenshot below)"
                   value={referenceTag}
                   onChange={(e) => {
                     const nextRef = e.target.value;
                     setReferenceTag(nextRef);
-                    if (receiptUrls.length > 0 && onPaymentSubmitted) {
-                      onPaymentSubmitted(nextRef.trim(), receiptUrl, receiptUrls);
-                    }
+                    onReferenceChange?.(nextRef.trim());
                   }}
-                  className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
                 />
               </div>
-
-              {/* Receipt Upload Option */}
-              <div className="space-y-1 pt-1">
-                <label className="text-[9px] font-bold uppercase text-zinc-400 block">
-                  Transfer Screenshot / Receipt (Recommended)
-                </label>
-                <PaymentReceiptUploader
-                  value={receiptUrl}
-                  values={receiptUrls}
-                  onChange={(url) => handleReceiptsUpdated(url ? [url] : [])}
-                  onValuesChange={(urls) => handleReceiptsUpdated(urls)}
-                />
-              </div>
-
-              {submitError && (
-                <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-[11px] font-bold">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{submitError}</span>
+            ) : (
+              <form onSubmit={handleConfirmAndProceed} className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-3">
+                <div className="border-b border-white/5 pb-2">
+                  <h5 className="text-xs font-black uppercase tracking-wider text-white">
+                    Step 2: Submit Payment Verification
+                  </h5>
+                  <p className="text-[10px] text-zinc-400">
+                    After completing your transfer, enter your reference or attach 1 receipt screenshot to proceed.
+                  </p>
                 </div>
-              )}
 
-              <button
-                type="submit"
-                disabled={isSubmitting || (!referenceTag.trim() && receiptUrls.length === 0)}
-                className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Submitting Payment Verification...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    I Have Sent Payment - Proceed Now
-                  </>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-bold uppercase text-zinc-400 block">
+                    Your Sender Handle / Bank Ref / Transaction ID {receiptUrls.length === 0 ? "*" : "(Optional if screenshot attached)"}
+                  </label>
+                  <input
+                    type="text"
+                    required={receiptUrls.length === 0}
+                    placeholder="e.g. $MyTag, Wire Ref #12849, or confirmation code"
+                    value={referenceTag}
+                    onChange={(e) => {
+                      const nextRef = e.target.value;
+                      setReferenceTag(nextRef);
+                      onReferenceChange?.(nextRef.trim());
+                      if (receiptUrls.length > 0 && onPaymentSubmitted) {
+                        onPaymentSubmitted(nextRef.trim(), receiptUrl, receiptUrls);
+                      }
+                    }}
+                    className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                {/* Single Receipt Upload Option */}
+                <div className="space-y-1 pt-1">
+                  <label className="text-[9px] font-bold uppercase text-zinc-400 block">
+                    Transfer Screenshot / Receipt (1 Image)
+                  </label>
+                  <PaymentReceiptUploader
+                    maxFiles={1}
+                    value={receiptUrl}
+                    values={receiptUrls}
+                    onChange={(url) => handleReceiptsUpdated(url ? [url] : [])}
+                    onValuesChange={(urls) => handleReceiptsUpdated(urls)}
+                  />
+                </div>
+
+                {submitError && (
+                  <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-[11px] font-bold">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{submitError}</span>
+                  </div>
                 )}
-              </button>
-            </form>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting || (!referenceTag.trim() && receiptUrls.length === 0)}
+                  className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Submitting Payment Verification...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      I Have Sent Payment - Proceed Now
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
 
             {session?.messages && session.messages.length > 0 && (
               <div className="p-4 bg-zinc-950 border border-sky-500/25 rounded-2xl space-y-2.5">

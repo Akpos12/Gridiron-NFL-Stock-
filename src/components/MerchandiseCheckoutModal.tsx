@@ -759,6 +759,8 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                         customerPhone={customerPhone}
                         itemTitle={product.name || "Patriots Signed Merchandise"}
                         itemType="merchandise"
+                        hideReceiptSection={true}
+                        onReferenceChange={(ref) => setPaymentRef(ref)}
                         onCustomerDetailsChange={({ name, email, phone }) => {
                           if (name) setCustomerName(name);
                           if (email) setCustomerEmail(email);
@@ -800,9 +802,9 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                         onChange={setReceiptImage}
                         onValuesChange={setReceiptImages}
                         required={false}
-                        label={`Attach ${paymentMethod.toUpperCase()} Transfer Screenshot / Confirmation`}
-                        subtitle={`Upload transaction screenshot confirming payment sent to the assigned ${paymentMethod.toUpperCase()} destination.`}
-                        maxFiles={3}
+                        label={`Attach ${paymentMethod === "onramp" ? "Card / Apple Pay" : paymentMethod.toUpperCase()} Receipt Screenshot (1 Image)`}
+                        subtitle="Attach 1 clear screenshot confirming your payment."
+                        maxFiles={1}
                       />
                     </div>
                   )}

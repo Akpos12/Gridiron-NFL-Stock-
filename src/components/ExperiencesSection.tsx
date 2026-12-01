@@ -2777,6 +2777,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               customerPhone={buyerPhone}
                               itemTitle={selectedExp.title}
                               itemType="experience"
+                              hideReceiptSection={true}
+                              onReferenceChange={(ref) => setPaymentRef(ref)}
                               onCustomerDetailsChange={({ name, email, phone }) => {
                                 if (name) setSenderName(name);
                                 if (email) setBuyerEmail(email);
@@ -2808,8 +2810,9 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             <div className="pt-1">
                               <PaymentReceiptUploader
                                 required={true}
-                                label="Upload Proof of Payment / Receipt (Mandatory)"
-                                subtitle="Attach a clear payment screenshot or receipt photo. Required before submitting your booking."
+                                maxFiles={1}
+                                label="Upload Proof of Payment / Receipt (1 Image Required)"
+                                subtitle="Attach 1 clear payment screenshot or receipt photo before submitting your booking."
                                 value={receiptImageUrl}
                                 values={receiptImageUrls}
                                 onChange={(dataUrl) => {
@@ -3228,6 +3231,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             customerPhone={buyerPhone}
                             itemTitle={selectedExp.title}
                             itemType="experience"
+                            hideReceiptSection={true}
+                            onReferenceChange={(ref) => setPaymentRef(ref)}
                             onCustomerDetailsChange={({ name, email, phone }) => {
                               if (name) setSenderName(name);
                               if (email) setBuyerEmail(email);
@@ -3259,6 +3264,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           <div className="pt-1">
                             <PaymentReceiptUploader
                               required={true}
+                              maxFiles={1}
                               value={receiptImageUrl}
                               values={receiptImageUrls}
                               onChange={(dataUrl) => {
@@ -3269,8 +3275,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                                 setReceiptImageUrls(dataUrls);
                                 setReceiptImageUrl(dataUrls[0] || "");
                               }}
-                              label="Upload Proof of Payment / Receipt (Mandatory)"
-                              description="Attach a screenshot or photo of your payment confirmation. Required before submitting your booking."
+                              label="Upload Proof of Payment / Receipt (1 Image Required)"
+                              description="Attach 1 screenshot or photo of your payment confirmation before submitting your booking."
                             />
                           </div>
 

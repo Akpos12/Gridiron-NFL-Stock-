@@ -1796,6 +1796,8 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                       customerPhone={buyerPhone}
                       itemTitle={`${game.homeTeam} vs ${game.awayTeam} (${selectedTier.toUpperCase()} Ticket)`}
                       itemType="ticket"
+                      hideReceiptSection={true}
+                      onReferenceChange={(ref) => setPaymentRef(ref)}
                       onCustomerDetailsChange={({ name, email, phone }) => {
                         if (name) setBuyerName(name);
                         if (email) setBuyerEmail(email);
@@ -1834,6 +1836,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                 <div className="space-y-3">
                   <div className="pt-2">
                     <PaymentReceiptUploader
+                      maxFiles={1}
                       value={paymentReceiptUrl}
                       values={paymentReceiptUrls}
                       onChange={(dataUrl) => {
@@ -1844,8 +1847,8 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                         setPaymentReceiptUrls(dataUrls);
                         setPaymentReceiptUrl(dataUrls[0] || "");
                       }}
-                      label="DROP SCREENSHOT OF PAYMENT OR RECEIPT (OPTIONAL BUT RECOMMENDED)"
-                      description="Select pictures from gallery or drop screenshots of confirmation for expedited clearance."
+                      label="ATTACH PAYMENT SCREENSHOT OR RECEIPT (1 IMAGE)"
+                      description="Attach 1 screenshot or confirmation photo for expedited clearance."
                       required={false}
                     />
                   </div>

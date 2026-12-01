@@ -606,8 +606,8 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
                   </div>
 
-                  {/* Live Firestore Slot Availability & Recent Fan Activity */}
-                  <CeeDeeLiveAvailabilityBar variant="full" />
+                  {/* Live Firestore Slot Availability & Countdown */}
+                  <CeeDeeLiveAvailabilityBar variant="compact" />
                 </div>
 
                 <div className="space-y-3 pt-1">
