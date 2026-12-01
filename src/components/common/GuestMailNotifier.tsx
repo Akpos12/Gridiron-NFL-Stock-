@@ -43,6 +43,9 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
 
   const chimePlayedRef = useRef<Set<string>>(new Set());
   const initialSnapshotIdsRef = useRef<Set<string>>(new Set());
+  const onUnreadCountChangeRef = useRef(onUnreadCountChange);
+  onUnreadCountChangeRef.current = onUnreadCountChange;
+  const lastUnreadCountRef = useRef<number | null>(null);
 
   // Sync saved guest sessions & read IDs across tabs/components
   useEffect(() => {
@@ -59,7 +62,13 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
     };
 
     const syncRead = () => {
-      setReadIds(getReadGuestMailIds());
+      const nextRead = getReadGuestMailIds();
+      setReadIds((prev) => {
+        if (prev.length === nextRead.length && prev.every((id, i) => id === nextRead[i])) {
+          return prev;
+        }
+        return nextRead;
+      });
     };
 
     window.addEventListener(SAVED_SESSIONS_EVENT, syncSaved);
@@ -84,7 +93,18 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
     const unsubs = trackedSessionIds.map((id) =>
       subscribeToPaymentSession(id, (session) => {
         if (!session) return;
-        setLiveSessions((prev) => ({ ...prev, [id]: session }));
+        setLiveSessions((prev) => {
+          const existing = prev[id];
+          if (
+            existing &&
+            existing.updatedAt === session.updatedAt &&
+            existing.status === session.status &&
+            (existing.messages?.length || 0) === (session.messages?.length || 0)
+          ) {
+            return prev;
+          }
+          return { ...prev, [id]: session };
+        });
       })
     );
 
@@ -165,15 +185,28 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
     });
 
     alerts.sort((a, b) => b.createdAt - a.createdAt);
-    onUnreadCountChange?.(alerts.length);
+    if (lastUnreadCountRef.current !== alerts.length) {
+      lastUnreadCountRef.current = alerts.length;
+      onUnreadCountChangeRef.current?.(alerts.length);
+    }
 
     if (alerts.length === 0) {
-      setActiveToast(null);
+      setActiveToast((prev) => (prev === null ? prev : null));
       return;
     }
 
     const newest = alerts[0];
-    setActiveToast(newest);
+    setActiveToast((prev) => {
+      if (
+        prev &&
+        prev.eventId === newest.eventId &&
+        prev.preview === newest.preview &&
+        prev.title === newest.title
+      ) {
+        return prev;
+      }
+      return newest;
+    });
 
     if (!chimePlayedRef.current.has(newest.eventId)) {
       chimePlayedRef.current.add(newest.eventId);
@@ -202,7 +235,7 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
     }
 
     initialSnapshotIdsRef.current.add(newest.sessionId);
-  }, [liveSessions, readIds, nowMs, onUnreadCountChange]);
+  }, [liveSessions, readIds, nowMs]);
 
   const handleDismiss = (eventId: string) => {
     markGuestMessagesAsRead([eventId]);

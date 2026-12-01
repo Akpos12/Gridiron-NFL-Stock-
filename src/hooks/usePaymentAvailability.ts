@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ControlRoomPaymentPresets,
   PaymentMethodType,
@@ -81,41 +81,78 @@ export function usePaymentAvailability(options?: { hideCashApp?: boolean }): Pay
   const hasVenmoPreset = Boolean(presets?.venmoHandle?.trim());
   const hasBankPreset = Boolean(presets?.bankAccountNumber?.trim() || presets?.bankName?.trim());
 
-  const configuredZeroKycMethods = getConfiguredZeroKycMethods(presets, {
-    hideCashApp: options?.hideCashApp,
-  });
+  const hideCashApp = Boolean(options?.hideCashApp);
 
-  const getPreferredDefaultMethod = (prefs?: {
-    hideCashApp?: boolean;
-    allowSlotHold?: boolean;
-  }): PaymentMethodType | "slot_hold" => {
-    if (cardAllowed) return "card";
-    if (hasCryptoPreset) return "crypto";
-    if (hasOnrampReady) return "onramp";
-    if (hasZellePreset) return "zelle";
-    if (hasVenmoPreset) return "venmo";
-    if (hasCashAppPreset && !prefs?.hideCashApp) return "cashapp";
-    if (hasPaypalPreset) return "paypal";
-    if (hasBankPreset) return "bank";
-    return prefs?.allowSlotHold ? "slot_hold" : "crypto";
-  };
+  const configuredZeroKycMethods = useMemo(
+    () => getConfiguredZeroKycMethods(presets, { hideCashApp }),
+    [presets, hideCashApp]
+  );
 
-  return {
-    loading: !(configLoaded && presetsLoaded),
-    stripeConfigured,
-    cardLinkConfigured,
-    cardAllowed,
-    presets,
-    hasCryptoPreset,
-    hasUsdcPreset,
-    hasBtcpayPreset,
-    hasOnrampReady,
-    hasZellePreset,
-    hasPaypalPreset,
-    hasCashAppPreset,
-    hasVenmoPreset,
-    hasBankPreset,
-    configuredZeroKycMethods,
-    getPreferredDefaultMethod,
-  };
+  const getPreferredDefaultMethod = useCallback(
+    (prefs?: {
+      hideCashApp?: boolean;
+      allowSlotHold?: boolean;
+    }): PaymentMethodType | "slot_hold" => {
+      if (cardAllowed) return "card";
+      if (hasCryptoPreset) return "crypto";
+      if (hasOnrampReady) return "onramp";
+      if (hasZellePreset) return "zelle";
+      if (hasVenmoPreset) return "venmo";
+      if (hasCashAppPreset && !prefs?.hideCashApp) return "cashapp";
+      if (hasPaypalPreset) return "paypal";
+      if (hasBankPreset) return "bank";
+      return prefs?.allowSlotHold ? "slot_hold" : "crypto";
+    },
+    [
+      cardAllowed,
+      hasCryptoPreset,
+      hasOnrampReady,
+      hasZellePreset,
+      hasVenmoPreset,
+      hasCashAppPreset,
+      hasPaypalPreset,
+      hasBankPreset,
+    ]
+  );
+
+  const loading = !(configLoaded && presetsLoaded);
+
+  return useMemo(
+    () => ({
+      loading,
+      stripeConfigured,
+      cardLinkConfigured,
+      cardAllowed,
+      presets,
+      hasCryptoPreset,
+      hasUsdcPreset,
+      hasBtcpayPreset,
+      hasOnrampReady,
+      hasZellePreset,
+      hasPaypalPreset,
+      hasCashAppPreset,
+      hasVenmoPreset,
+      hasBankPreset,
+      configuredZeroKycMethods,
+      getPreferredDefaultMethod,
+    }),
+    [
+      loading,
+      stripeConfigured,
+      cardLinkConfigured,
+      cardAllowed,
+      presets,
+      hasCryptoPreset,
+      hasUsdcPreset,
+      hasBtcpayPreset,
+      hasOnrampReady,
+      hasZellePreset,
+      hasPaypalPreset,
+      hasCashAppPreset,
+      hasVenmoPreset,
+      hasBankPreset,
+      configuredZeroKycMethods,
+      getPreferredDefaultMethod,
+    ]
+  );
 }

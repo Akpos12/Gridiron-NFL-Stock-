@@ -1303,6 +1303,19 @@ export function upsertSavedGuestSession(entry: SavedGuestSessionBookmark): void 
   if (!entry?.id) return;
   try {
     const existing = getSavedGuestSessions();
+    const first = existing[0];
+    if (
+      first &&
+      first.id === entry.id &&
+      first.status === entry.status &&
+      first.paymentMethod === entry.paymentMethod &&
+      first.amount === entry.amount &&
+      first.customerName === entry.customerName &&
+      first.customerEmail === entry.customerEmail &&
+      first.itemTitle === entry.itemTitle
+    ) {
+      return;
+    }
     const filtered = existing.filter((x) => x.id !== entry.id);
     const next = [{ ...entry, updatedAt: entry.updatedAt || Date.now() }, ...filtered].slice(0, 6);
     localStorage.setItem(SAVED_PAYMENT_SESSIONS_KEY, JSON.stringify(next));
@@ -1327,6 +1340,10 @@ export function markGuestMessagesAsRead(ids: string[]): void {
   if (valid.length === 0) return;
   try {
     const existing = getReadGuestMailIds();
+    const existingSet = new Set(existing);
+    if (valid.every((id) => existingSet.has(id))) {
+      return;
+    }
     const merged = Array.from(new Set([...valid, ...existing])).slice(0, 250);
     localStorage.setItem(GUEST_MAIL_READ_KEY, JSON.stringify(merged));
     window.dispatchEvent(new Event(READ_MAIL_EVENT));

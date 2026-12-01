@@ -73,23 +73,30 @@ export const PaymentReceiptUploader: React.FC<PaymentReceiptUploaderProps> = ({
 
   // Keep images state synced if props change externally
   useEffect(() => {
+    let nextImages: string[] | null = null;
     if (values !== undefined) {
-      setImages(values.filter(Boolean));
+      nextImages = values.filter(Boolean);
     } else if (value !== undefined) {
       if (!value) {
-        setImages([]);
+        nextImages = [];
       } else if (value.startsWith("[") && value.endsWith("]")) {
         try {
           const parsed = JSON.parse(value);
-          if (Array.isArray(parsed)) setImages(parsed.filter(Boolean));
-          else setImages([value]);
+          nextImages = Array.isArray(parsed) ? parsed.filter(Boolean) : [value];
         } catch {
-          setImages([value]);
+          nextImages = [value];
         }
       } else {
-        setImages([value]);
+        nextImages = [value];
       }
     }
+    if (nextImages === null) return;
+    setImages((prev) => {
+      if (prev.length === nextImages!.length && prev.every((item, idx) => item === nextImages![idx])) {
+        return prev;
+      }
+      return nextImages!;
+    });
   }, [value, values]);
 
   // Separate refs for standard device photo gallery / file selector vs live camera capture

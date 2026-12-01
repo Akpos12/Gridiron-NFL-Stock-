@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   ShieldCheck,
   Lock,
@@ -121,13 +121,17 @@ export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = (
   const [phase, setPhase] = useState<"ready" | "launching" | "receipt">("ready");
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [verifiedReceipt, setVerifiedReceipt] = useState<VerifiedStripePaymentReceipt | null>(null);
+  const onVerifiedSuccessRef = useRef(onVerifiedSuccess);
+  onVerifiedSuccessRef.current = onVerifiedSuccess;
+  const verifiedStripeSessionRef = useRef<string | null>(null);
 
   // Verify returning Stripe Hosted Checkout session
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paymentStatus = params.get("payment_status");
     const stripeSessionId = params.get("stripe_session_id");
-    if (paymentStatus === "success" && stripeSessionId) {
+    if (paymentStatus === "success" && stripeSessionId && verifiedStripeSessionRef.current !== stripeSessionId) {
+      verifiedStripeSessionRef.current = stripeSessionId;
       fetch(`/api/payments/verify-session?session_id=${encodeURIComponent(stripeSessionId)}`)
         .then((r) => r.json())
         .then((data) => {
@@ -144,12 +148,12 @@ export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = (
             };
             setVerifiedReceipt(receipt);
             setPhase("receipt");
-            onVerifiedSuccess?.(receipt);
+            onVerifiedSuccessRef.current?.(receipt);
           }
         })
         .catch(() => {});
     }
-  }, [amountUsd, customerEmail, customerName, itemName, onVerifiedSuccess]);
+  }, [amountUsd, customerEmail, customerName, itemName]);
 
   const handleLaunchHostedStripeCheckout = async () => {
     if (onCustomerDetailsNeeded && !onCustomerDetailsNeeded()) {

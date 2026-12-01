@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { 
   ShieldCheck, 
@@ -109,6 +109,16 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     }
     return "default";
   });
+
+  const activeSessionIdRef = useRef<string>(sessionId);
+  activeSessionIdRef.current = activeSessionId;
+  const receiptUrlsRef = useRef<string[]>([]);
+  receiptUrlsRef.current = receiptUrls;
+  const onReceiptsChangeRef = useRef(onReceiptsChange);
+  onReceiptsChangeRef.current = onReceiptsChange;
+  const syncedPreviousSessionRef = useRef<Set<string>>(new Set());
+  const initializedSessionKeyRef = useRef<Set<string>>(new Set());
+  const autoDispatchedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     const unsub = subscribeToControlRoomPaymentPresets((data) => {
@@ -222,7 +232,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
         const cacheMatchesMethod = !parsed?.method || parsed.method === selectedMethod;
         if (parsed && cacheMatchesMethod && (parsed.identifier || parsed.accountNumber || parsed.bankName)) {
           setSession({
-            id: sessionId || activeSessionId,
+            id: sessionId || activeSessionIdRef.current,
             orderId: orderReference || sessionId,
             customerName: effectiveName,
             customerEmail: effectiveEmail,
@@ -257,26 +267,30 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
         );
         if (previousSession && isMounted) {
           setSession(previousSession);
-          setActiveSessionId(previousSession.id);
+          setActiveSessionId((prev) => (prev === previousSession.id ? prev : previousSession.id));
           setRecoveredFromPrevious(true);
           if (previousSession.adminPaymentDetails) {
             localStorage.setItem(cacheKey, JSON.stringify(previousSession.adminPaymentDetails));
           }
-          // Also link current session ID in Firestore so both records reflect the dispatched details
+          // Also link current session ID in Firestore once so both records reflect the dispatched details
           if (sessionId && sessionId !== previousSession.id) {
-            createOrUpdatePaymentSession({
-              id: sessionId,
-              orderId: orderReference || sessionId,
-              customerName: effectiveName,
-              customerEmail: effectiveEmail,
-              customerPhone: effectivePhone,
-              itemType,
-              itemTitle,
-              amount,
-              paymentMethod: selectedMethod,
-              status: "details_provided",
-              adminPaymentDetails: previousSession.adminPaymentDetails
-            }).catch(err => console.warn("Sync existing details to new session error:", err));
+            const syncPairKey = `${sessionId}->${previousSession.id}:${selectedMethod}`;
+            if (!syncedPreviousSessionRef.current.has(syncPairKey)) {
+              syncedPreviousSessionRef.current.add(syncPairKey);
+              createOrUpdatePaymentSession({
+                id: sessionId,
+                orderId: orderReference || sessionId,
+                customerName: effectiveName,
+                customerEmail: effectiveEmail,
+                customerPhone: effectivePhone,
+                itemType,
+                itemTitle,
+                amount,
+                paymentMethod: selectedMethod,
+                status: "details_provided",
+                adminPaymentDetails: previousSession.adminPaymentDetails
+              }).catch(err => console.warn("Sync existing details to new session error:", err));
+            }
           }
         }
       } catch (err) {
@@ -292,8 +306,19 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       selectedMethod,
       (dispatchedSession) => {
         if (dispatchedSession && isMounted) {
-          setSession(dispatchedSession);
-          setActiveSessionId(dispatchedSession.id);
+          setSession((prev) => {
+            if (
+              prev &&
+              prev.id === dispatchedSession.id &&
+              prev.status === dispatchedSession.status &&
+              prev.updatedAt === dispatchedSession.updatedAt &&
+              prev.paymentMethod === dispatchedSession.paymentMethod
+            ) {
+              return prev;
+            }
+            return dispatchedSession;
+          });
+          setActiveSessionId((prev) => (prev === dispatchedSession.id ? prev : dispatchedSession.id));
           setRecoveredFromPrevious(true);
           if (dispatchedSession.adminPaymentDetails) {
             localStorage.setItem(cacheKey, JSON.stringify(dispatchedSession.adminPaymentDetails));
@@ -307,7 +332,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       isMounted = false;
       unsubCustomer();
     };
-  }, [effectiveName, selectedMethod, effectiveEmail, effectivePhone, sessionId, activeSessionId, amount, itemTitle, itemType, orderReference]);
+  }, [effectiveName, selectedMethod, effectiveEmail, effectivePhone, sessionId, amount, itemTitle, itemType, orderReference]);
 
   // Real-time listener and session creation: ONLY trigger if customer is identified!
   useEffect(() => {
@@ -317,8 +342,21 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
 
     const saveLocalBookmark = (statusVal: string) => {
       try {
-        const raw = localStorage.getItem("nfl_saved_payment_sessions");
+        const raw = localStorage.getItem(SAVED_PAYMENT_SESSIONS_KEY);
         const existing: any[] = raw ? JSON.parse(raw) : [];
+        const first = Array.isArray(existing) ? existing[0] : null;
+        if (
+          first &&
+          first.id === targetSessionId &&
+          first.status === statusVal &&
+          first.paymentMethod === selectedMethod &&
+          first.amount === amount &&
+          first.customerName === effectiveName &&
+          first.customerEmail === effectiveEmail &&
+          first.itemTitle === itemTitle
+        ) {
+          return;
+        }
         const entry = {
           id: targetSessionId,
           orderId: orderReference || targetSessionId,
@@ -343,19 +381,22 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       }
     };
 
-    saveLocalBookmark("awaiting_admin_details");
-
-    createOrUpdatePaymentSession({
-      id: targetSessionId,
-      orderId: orderReference || targetSessionId,
-      customerName: effectiveName,
-      customerEmail: effectiveEmail,
-      customerPhone: effectivePhone,
-      itemType,
-      itemTitle,
-      amount,
-      paymentMethod: selectedMethod
-    }).catch(err => console.warn("Init payment session failed:", err));
+    const initKey = `${targetSessionId}:${selectedMethod}:${effectiveName}:${effectiveEmail}:${effectivePhone}:${amount}:${itemTitle}`;
+    if (!initializedSessionKeyRef.current.has(initKey)) {
+      initializedSessionKeyRef.current.add(initKey);
+      saveLocalBookmark("awaiting_admin_details");
+      createOrUpdatePaymentSession({
+        id: targetSessionId,
+        orderId: orderReference || targetSessionId,
+        customerName: effectiveName,
+        customerEmail: effectiveEmail,
+        customerPhone: effectivePhone,
+        itemType,
+        itemTitle,
+        amount,
+        paymentMethod: selectedMethod
+      }).catch(err => console.warn("Init payment session failed:", err));
+    }
 
     const unsubscribe = subscribeToPaymentSession(targetSessionId, (updatedSession) => {
       if (updatedSession) {
@@ -372,7 +413,20 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               adminPaymentDetails: null,
               status: updatedSession.status === "payment_submitted" ? "payment_submitted" : "awaiting_admin_details"
             };
-        setSession(safeSession);
+        setSession((prev) => {
+          if (
+            prev &&
+            prev.id === safeSession.id &&
+            prev.status === safeSession.status &&
+            prev.updatedAt === safeSession.updatedAt &&
+            prev.paymentMethod === safeSession.paymentMethod &&
+            (prev.messages?.length || 0) === (safeSession.messages?.length || 0) &&
+            (prev.receiptImages?.length || 0) === (safeSession.receiptImages?.length || 0)
+          ) {
+            return prev;
+          }
+          return safeSession;
+        });
         saveLocalBookmark(safeSession.status || "awaiting_admin_details");
         if (safeSession.adminPaymentDetails && effectiveName) {
           const normName = effectiveName.trim().toLowerCase();
@@ -384,10 +438,11 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
           ...(safeSession.receiptUrl ? [safeSession.receiptUrl] : []),
           ...(safeSession.receiptImage ? [safeSession.receiptImage] : [])
         ].filter((u): u is string => typeof u === "string" && u.trim().length > 0)));
-        if (sessionImgs.length > 0 && receiptUrls.length === 0) {
+        if (sessionImgs.length > 0 && receiptUrlsRef.current.length === 0) {
+          receiptUrlsRef.current = sessionImgs;
           setReceiptUrls(sessionImgs);
           setReceiptUrl(sessionImgs[0]);
-          onReceiptsChange?.(sessionImgs[0], sessionImgs);
+          onReceiptsChangeRef.current?.(sessionImgs[0], sessionImgs);
         }
       }
     });
@@ -395,26 +450,34 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     return () => unsubscribe();
   }, [activeSessionId, sessionId, selectedMethod, amount, effectiveName, effectiveEmail, effectivePhone, itemTitle, itemType, orderReference, isIdentified]);
 
+  const hasSessionDetailsForMethod = Boolean(
+    session?.paymentMethod === selectedMethod &&
+      session?.adminPaymentDetails &&
+      (!session.adminPaymentDetails.method || session.adminPaymentDetails.method === selectedMethod) &&
+      (session.adminPaymentDetails.identifier ||
+        session.adminPaymentDetails.accountNumber ||
+        session.adminPaymentDetails.bankName)
+  );
+  const isSessionPaymentSubmitted = Boolean(
+    session?.paymentMethod === selectedMethod && session?.status === "payment_submitted"
+  );
+
   // Auto-dispatch saved Control Room presets in real time (e.g., saved USDC/BTC wallet or Onramp)
   useEffect(() => {
     if (!isIdentified) return;
     const targetSessionId = activeSessionId || sessionId;
     if (!targetSessionId) return;
 
-    const alreadyHasDetails = Boolean(
-      session?.paymentMethod === selectedMethod &&
-      session?.adminPaymentDetails &&
-        (!session.adminPaymentDetails.method || session.adminPaymentDetails.method === selectedMethod) &&
-        (session.adminPaymentDetails.identifier ||
-          session.adminPaymentDetails.accountNumber ||
-          session.adminPaymentDetails.bankName)
-    );
-    if (alreadyHasDetails || session?.status === "payment_submitted") return;
+    if (hasSessionDetailsForMethod || isSessionPaymentSubmitted) return;
 
     const unsubscribePresets = subscribeToControlRoomPaymentPresets((presets) => {
       if (!presets || presets.autoDispatchEnabled === false) return;
       const presetDetails = buildAdminDetailsFromPresets(selectedMethod, presets);
       if (!presetDetails) return;
+
+      const dispatchKey = `${targetSessionId}:${selectedMethod}:${presets.updatedAt || "default"}`;
+      if (autoDispatchedKeyRef.current === dispatchKey) return;
+      autoDispatchedKeyRef.current = dispatchKey;
 
       setSession((prev) => {
         const hasDetailsForCurrentMethod = Boolean(
@@ -454,8 +517,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     selectedMethod,
     activeSessionId,
     sessionId,
-    session?.adminPaymentDetails,
-    session?.status,
+    hasSessionDetailsForMethod,
+    isSessionPaymentSubmitted,
     orderReference,
     effectiveName,
     effectiveEmail,

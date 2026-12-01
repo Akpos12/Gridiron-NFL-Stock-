@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { 
   Compass, 
@@ -601,6 +601,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const normalizedExpIdsRef = useRef<Set<string>>(new Set());
+  const lastHandledDeepLinkRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!paymentAvail.loading && paymentTab === "card" && !paymentAvail.cardAllowed) {
@@ -649,16 +651,20 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       } else {
         const loaded: Experience[] = [];
         snap.forEach(d => {
-          const item = { id: d.id, ...d.data() } as Experience;
+          const rawData = d.data();
+          const item = { id: d.id, ...rawData } as Experience;
           const seedMatch = SEED_EXPERIENCES.find(s => s.id === item.id);
           item.features = Array.isArray(item.features) ? item.features : (seedMatch?.features || []);
           item.dates = Array.isArray(item.dates) ? item.dates : (seedMatch?.dates || []);
 
-          // If the Firestore document has outdated dates, refresh them with current upcoming dates
+          // If the Firestore document has outdated dates, refresh them with current upcoming dates (once per id)
           const hasPastDates = item.dates && item.dates.some(dt => dt < TODAY_ISO);
           if (hasPastDates && seedMatch) {
             item.dates = seedMatch.dates;
-            setDoc(doc(db, "experiences", item.id), { ...item, dates: seedMatch.dates }, { merge: true }).catch(console.error);
+            if (!normalizedExpIdsRef.current.has(`${item.id}:dates`)) {
+              normalizedExpIdsRef.current.add(`${item.id}:dates`);
+              setDoc(doc(db, "experiences", item.id), { dates: seedMatch.dates }, { merge: true }).catch(console.error);
+            }
           } else if (!item.dates || item.dates.length === 0) {
             if (seedMatch) item.dates = seedMatch.dates;
           }
@@ -700,15 +706,25 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
             if (seedMatch) {
               item.features = seedMatch.features;
             }
-            setDoc(doc(db, "experiences", item.id), {
-              title: "JALEN PITRE Private Experience",
-              category: "Private Experience",
-              imageUrl: "https://i.postimg.cc/655Vd9cd/IMG-0781.webp",
-              price: 1000,
-              vipPrice: 1000,
-              premiumPrice: 1000,
-              ...(seedMatch ? { features: seedMatch.features } : {})
-            }, { merge: true }).catch(console.error);
+            const needsSync =
+              rawData.title !== item.title ||
+              rawData.category !== item.category ||
+              rawData.imageUrl !== item.imageUrl ||
+              rawData.price !== item.price ||
+              rawData.vipPrice !== item.vipPrice ||
+              rawData.premiumPrice !== item.premiumPrice;
+            if (needsSync && !normalizedExpIdsRef.current.has(item.id)) {
+              normalizedExpIdsRef.current.add(item.id);
+              setDoc(doc(db, "experiences", item.id), {
+                title: "JALEN PITRE Private Experience",
+                category: "Private Experience",
+                imageUrl: "https://i.postimg.cc/655Vd9cd/IMG-0781.webp",
+                price: 1000,
+                vipPrice: 1000,
+                premiumPrice: 1000,
+                ...(seedMatch ? { features: seedMatch.features } : {})
+              }, { merge: true }).catch(console.error);
+            }
           } else if (item.id === "exp-bo-nix-meet") {
             item.title = "BO NIX Private Experience";
             item.category = "Private Experience";
@@ -718,14 +734,24 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
             item.premiumPrice = 2000;
             item.dates = ["Private experience date will be announced after confirmation"];
             item.timeSlots = ["Announced after confirmation"];
-            setDoc(doc(db, "experiences", item.id), {
-              title: "BO NIX Private Experience",
-              category: "Private Experience",
-              imageUrl: "https://i.postimg.cc/90bgpRVV/IMG-0622.jpg",
-              price: 2000,
-              vipPrice: 2000,
-              premiumPrice: 2000
-            }, { merge: true }).catch(console.error);
+            const needsSync =
+              rawData.title !== item.title ||
+              rawData.category !== item.category ||
+              rawData.imageUrl !== item.imageUrl ||
+              rawData.price !== item.price ||
+              rawData.vipPrice !== item.vipPrice ||
+              rawData.premiumPrice !== item.premiumPrice;
+            if (needsSync && !normalizedExpIdsRef.current.has(item.id)) {
+              normalizedExpIdsRef.current.add(item.id);
+              setDoc(doc(db, "experiences", item.id), {
+                title: "BO NIX Private Experience",
+                category: "Private Experience",
+                imageUrl: "https://i.postimg.cc/90bgpRVV/IMG-0622.jpg",
+                price: 2000,
+                vipPrice: 2000,
+                premiumPrice: 2000
+              }, { merge: true }).catch(console.error);
+            }
           } else if (item.id === "exp-brock-purdy-meet" || item.player?.toLowerCase().includes("purdy") || item.title?.toLowerCase().includes("purdy")) {
             item.title = "BROCK PURDY Private Experience";
             item.category = "Private Experience";
@@ -735,14 +761,24 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
             item.premiumPrice = 2000;
             item.dates = ["Private experience date will be announced after confirmation"];
             item.timeSlots = ["Announced after confirmation"];
-            setDoc(doc(db, "experiences", item.id), {
-              title: "BROCK PURDY Private Experience",
-              category: "Private Experience",
-              imageUrl: "https://i.postimg.cc/CM24tWsF/download-(4).jpg",
-              price: 2000,
-              vipPrice: 2000,
-              premiumPrice: 2000
-            }, { merge: true }).catch(console.error);
+            const needsSync =
+              rawData.title !== item.title ||
+              rawData.category !== item.category ||
+              rawData.imageUrl !== item.imageUrl ||
+              rawData.price !== item.price ||
+              rawData.vipPrice !== item.vipPrice ||
+              rawData.premiumPrice !== item.premiumPrice;
+            if (needsSync && !normalizedExpIdsRef.current.has(item.id)) {
+              normalizedExpIdsRef.current.add(item.id);
+              setDoc(doc(db, "experiences", item.id), {
+                title: "BROCK PURDY Private Experience",
+                category: "Private Experience",
+                imageUrl: "https://i.postimg.cc/CM24tWsF/download-(4).jpg",
+                price: 2000,
+                vipPrice: 2000,
+                premiumPrice: 2000
+              }, { merge: true }).catch(console.error);
+            }
           } else if (item.id === "exp-bo-nix-podcast") {
             item.title = "BO NIX Live Podcast Guest Session";
             item.category = "Live Podcast Session";
@@ -752,14 +788,24 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
             item.premiumPrice = 3500;
             item.dates = ["Live podcast date coordinated directly after booking confirmation"];
             item.timeSlots = ["Coordinated with Show Producer"];
-            setDoc(doc(db, "experiences", item.id), {
-              title: "BO NIX Live Podcast Guest Session",
-              category: "Live Podcast Session",
-              imageUrl: "https://i.postimg.cc/90bgpRVV/IMG-0622.jpg",
-              price: 1500,
-              vipPrice: 2500,
-              premiumPrice: 3500
-            }, { merge: true }).catch(console.error);
+            const needsSync =
+              rawData.title !== item.title ||
+              rawData.category !== item.category ||
+              rawData.imageUrl !== item.imageUrl ||
+              rawData.price !== item.price ||
+              rawData.vipPrice !== item.vipPrice ||
+              rawData.premiumPrice !== item.premiumPrice;
+            if (needsSync && !normalizedExpIdsRef.current.has(item.id)) {
+              normalizedExpIdsRef.current.add(item.id);
+              setDoc(doc(db, "experiences", item.id), {
+                title: "BO NIX Live Podcast Guest Session",
+                category: "Live Podcast Session",
+                imageUrl: "https://i.postimg.cc/90bgpRVV/IMG-0622.jpg",
+                price: 1500,
+                vipPrice: 2500,
+                premiumPrice: 3500
+              }, { merge: true }).catch(console.error);
+            }
           } else if (item.id === "exp-sea-training") {
             item.imageUrl = "/postimages/341007003061882166.jpg";
             item.price = (typeof item.price === "number" && !isNaN(item.price)) ? item.price : 250;
@@ -784,11 +830,14 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
           loaded.push(item);
         });
 
-        // Ensure all seed experiences exist in database
+        // Ensure all seed experiences exist in database (once per missing id)
         const existingIds = new Set(loaded.map(x => x.id));
         for (const exp of SEED_EXPERIENCES) {
           if (!existingIds.has(exp.id)) {
-            setDoc(doc(db, "experiences", exp.id), exp).catch(console.error);
+            if (!normalizedExpIdsRef.current.has(`${exp.id}:seed`)) {
+              normalizedExpIdsRef.current.add(`${exp.id}:seed`);
+              setDoc(doc(db, "experiences", exp.id), exp).catch(console.error);
+            }
             loaded.push(exp);
           }
         }
@@ -807,27 +856,80 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
   // Listen to deep link clicks from PromoSlider
   useEffect(() => {
-    if (initialTargetExperience) {
-      // Decode target link or filter
-      const targetId = initialTargetExperience.targetId;
-      if (targetId) {
-        const matched = experiences.find(e => e.id === targetId);
-        if (matched) {
-          openBookingModal(matched);
-        }
-      } else if (initialTargetExperience.id === "promo-1") {
-        setActiveType("meet_greet");
-      } else if (initialTargetExperience.id === "promo-2") {
-        setActiveType("stadium_tour");
-      } else if (initialTargetExperience.id === "promo-3") {
-        setActiveType("private_tour");
-      } else if (initialTargetExperience.id === "promo-brock-purdy") {
-        const purdy = experiences.find(e => e.id === "exp-brock-purdy-meet" || e.player?.toLowerCase().includes("purdy"));
-        if (purdy) openBookingModal(purdy);
-      } else if (initialTargetExperience.id === "promo-ceedee-dec26" || initialTargetExperience.id === "promo-ceedee-dec10") {
-        setInquiryInitialPlayer("CeeDee Lamb");
-        setInquiryInitialTeam("DAL");
-        setInquiryInitialObjective("Public Meet & Greet — December 26th ($100)");
+    if (!initialTargetExperience) {
+      lastHandledDeepLinkRef.current = null;
+      return;
+    }
+
+    const targetKey = JSON.stringify({
+      id: initialTargetExperience.id || "",
+      targetId: initialTargetExperience.targetId || "",
+      nonce: initialTargetExperience.nonce || "",
+      player: initialTargetExperience.prefill?.playerName || "",
+      sessionId: initialTargetExperience.prefill?.resumeSessionId || "",
+      mode: initialTargetExperience.prefill?.initialMode || ""
+    });
+    if (lastHandledDeepLinkRef.current === targetKey) {
+      return;
+    }
+
+    // Decode target link or filter
+    const targetId = initialTargetExperience.targetId;
+    if (targetId) {
+      const matched = experiences.find(e => e.id === targetId);
+      if (matched) {
+        lastHandledDeepLinkRef.current = targetKey;
+        openBookingModal(matched);
+      }
+    } else if (initialTargetExperience.id === "promo-1") {
+      lastHandledDeepLinkRef.current = targetKey;
+      setActiveType("meet_greet");
+    } else if (initialTargetExperience.id === "promo-2") {
+      lastHandledDeepLinkRef.current = targetKey;
+      setActiveType("stadium_tour");
+    } else if (initialTargetExperience.id === "promo-3") {
+      lastHandledDeepLinkRef.current = targetKey;
+      setActiveType("private_tour");
+    } else if (initialTargetExperience.id === "promo-brock-purdy") {
+      const purdy = experiences.find(e => e.id === "exp-brock-purdy-meet" || e.player?.toLowerCase().includes("purdy"));
+      if (purdy) {
+        lastHandledDeepLinkRef.current = targetKey;
+        openBookingModal(purdy);
+      }
+    } else if (initialTargetExperience.id === "promo-ceedee-dec26" || initialTargetExperience.id === "promo-ceedee-dec10") {
+      lastHandledDeepLinkRef.current = targetKey;
+      setInquiryInitialPlayer("CeeDee Lamb");
+      setInquiryInitialTeam("DAL");
+      setInquiryInitialObjective("Public Meet & Greet — December 26th ($100)");
+      setInquiryInitialFullName(undefined);
+      setInquiryInitialEmail(undefined);
+      setInquiryInitialMessagingPlatform(undefined);
+      setInquiryInitialMessagingDetails(undefined);
+      setInquiryInitialStep("details");
+      setInquiryInitialSessionId(undefined);
+      setInquiryInitialPaymentMethod(undefined);
+      setInquiryInitialMode("new");
+      setActiveType("player_inquiry");
+      setIsPlayerInquiryOpen(true);
+    } else if (initialTargetExperience.id === "promo-player-inquiry") {
+      lastHandledDeepLinkRef.current = targetKey;
+      const prefill = initialTargetExperience.prefill;
+      if (prefill) {
+        setInquiryInitialPlayer(prefill.playerName || "");
+        setInquiryInitialTeam(prefill.teamId || "KC");
+        setInquiryInitialObjective(prefill.objective);
+        setInquiryInitialFullName(prefill.fullName);
+        setInquiryInitialEmail(prefill.email);
+        setInquiryInitialMessagingPlatform(prefill.messagingPlatform);
+        setInquiryInitialMessagingDetails(prefill.messagingDetails);
+        setInquiryInitialStep(prefill.skipToPayment ? "payment" : "details");
+        setInquiryInitialSessionId(prefill.resumeSessionId);
+        setInquiryInitialPaymentMethod(prefill.resumePaymentMethod);
+        setInquiryInitialMode(prefill.initialMode);
+      } else {
+        setInquiryInitialPlayer("");
+        setInquiryInitialTeam("KC");
+        setInquiryInitialObjective(undefined);
         setInquiryInitialFullName(undefined);
         setInquiryInitialEmail(undefined);
         setInquiryInitialMessagingPlatform(undefined);
@@ -835,39 +937,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
         setInquiryInitialStep("details");
         setInquiryInitialSessionId(undefined);
         setInquiryInitialPaymentMethod(undefined);
-        setInquiryInitialMode("new");
-        setActiveType("player_inquiry");
-        setIsPlayerInquiryOpen(true);
-      } else if (initialTargetExperience.id === "promo-player-inquiry") {
-        const prefill = initialTargetExperience.prefill;
-        if (prefill) {
-          setInquiryInitialPlayer(prefill.playerName || "");
-          setInquiryInitialTeam(prefill.teamId || "KC");
-          setInquiryInitialObjective(prefill.objective);
-          setInquiryInitialFullName(prefill.fullName);
-          setInquiryInitialEmail(prefill.email);
-          setInquiryInitialMessagingPlatform(prefill.messagingPlatform);
-          setInquiryInitialMessagingDetails(prefill.messagingDetails);
-          setInquiryInitialStep(prefill.skipToPayment ? "payment" : "details");
-          setInquiryInitialSessionId(prefill.resumeSessionId);
-          setInquiryInitialPaymentMethod(prefill.resumePaymentMethod);
-          setInquiryInitialMode(prefill.initialMode);
-        } else {
-          setInquiryInitialPlayer("");
-          setInquiryInitialTeam("KC");
-          setInquiryInitialObjective(undefined);
-          setInquiryInitialFullName(undefined);
-          setInquiryInitialEmail(undefined);
-          setInquiryInitialMessagingPlatform(undefined);
-          setInquiryInitialMessagingDetails(undefined);
-          setInquiryInitialStep("details");
-          setInquiryInitialSessionId(undefined);
-          setInquiryInitialPaymentMethod(undefined);
-          setInquiryInitialMode(undefined);
-        }
-        setActiveType("player_inquiry");
-        setIsPlayerInquiryOpen(true);
+        setInquiryInitialMode(undefined);
       }
+      setActiveType("player_inquiry");
+      setIsPlayerInquiryOpen(true);
     }
   }, [initialTargetExperience, experiences]);
 

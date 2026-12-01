@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -30,6 +30,8 @@ export const ConnectionStatusPanel: React.FC<ConnectionStatusPanelProps> = ({
   const [dbLatency, setDbLatency] = useState<number | null>(null);
   const [lastChecked, setLastChecked] = useState<string>("");
   const [message, setMessage] = useState<string>("Verifying secure platform connection...");
+  const onStatusChangeRef = useRef(onStatusChange);
+  onStatusChangeRef.current = onStatusChange;
 
   const verifyConnection = useCallback(async () => {
     setStatus("checking");
@@ -38,7 +40,7 @@ export const ConnectionStatusPanel: React.FC<ConnectionStatusPanelProps> = ({
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       setStatus("offline");
       setMessage("Your device appears to be offline. Reconnect to the internet and retry.");
-      onStatusChange?.(false);
+      onStatusChangeRef.current?.(false);
       return;
     }
 
@@ -60,21 +62,21 @@ export const ConnectionStatusPanel: React.FC<ConnectionStatusPanelProps> = ({
     if (apiOk && dbCheck.ok) {
       setStatus("connected");
       setMessage("Encrypted connection active. Booking & verification records are synchronized.");
-      onStatusChange?.(true);
+      onStatusChangeRef.current?.(true);
     } else if (apiOk || dbCheck.ok) {
       setStatus("degraded");
       setMessage(
         "Primary connection is active with elevated latency. Your saved inquiry details remain secure."
       );
-      onStatusChange?.(true);
+      onStatusChangeRef.current?.(true);
     } else {
       setStatus("offline");
       setMessage(
         "Unable to reach verification servers. Please check your network connection and retry."
       );
-      onStatusChange?.(false);
+      onStatusChangeRef.current?.(false);
     }
-  }, [onStatusChange]);
+  }, []);
 
   useEffect(() => {
     verifyConnection();
@@ -82,7 +84,7 @@ export const ConnectionStatusPanel: React.FC<ConnectionStatusPanelProps> = ({
     const handleOffline = () => {
       setStatus("offline");
       setMessage("Network connection interrupted. Reconnect and select Retry.");
-      onStatusChange?.(false);
+      onStatusChangeRef.current?.(false);
     };
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
@@ -90,7 +92,7 @@ export const ConnectionStatusPanel: React.FC<ConnectionStatusPanelProps> = ({
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [verifyConnection, onStatusChange]);
+  }, [verifyConnection]);
 
   if (compact) {
     return (
