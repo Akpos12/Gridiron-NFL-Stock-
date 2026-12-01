@@ -368,7 +368,7 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
                       Authorized Net Total
                     </span>
                     <span className="text-[9px] text-emerald-400 font-bold uppercase">
-                      Save 5% with USDC / Bitcoin, Apple Pay Onramp, or P2P
+                      Save 5% with USDC / Bitcoin, Card / Apple Pay, or P2P
                     </span>
                   </div>
                   <div className="text-right">
@@ -392,7 +392,7 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
 
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-200 pt-1">
                   <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-emerald-500/30 text-emerald-300">USDC / Bitcoin</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-amber-500/30 text-amber-300">Apple Pay Onramp</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-amber-500/30 text-amber-300">Card / Apple Pay</span>
                   <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-emerald-500/30 text-emerald-300">Cash App</span>
                   <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-white/10">Zelle · Venmo · PayPal</span>
                 </div>
@@ -416,7 +416,7 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
                 <span>•</span>
                 <span>Requires Address & Receipt</span>
                 <span>•</span>
-                <span>USDC / BTC · Apple Pay Onramp · Cash App · Zelle</span>
+                <span>USDC / BTC · Card / Apple Pay · Cash App · Zelle</span>
               </div>
             </div>
           </div>

@@ -307,7 +307,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               </h2>
 
               <p className="text-xs sm:text-sm text-[#CBD5E1] max-w-xl mx-auto leading-relaxed">
-                Save 5% automatically with USDC or Bitcoin checkout — or pay directly using Apple Pay / Debit Onramp, Zelle, or Venmo and add a signed CeeDee Lamb #88 jersey.
+                Save 5% automatically with USDC or Bitcoin checkout — or pay directly using Card / Apple Pay, Zelle, or Venmo and add a signed CeeDee Lamb #88 jersey.
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-0.5 text-[11px] font-semibold text-[#94A3B8]">
@@ -361,7 +361,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   </div>
 
                   <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    Scan an instant USDC / Bitcoin QR code at checkout to lock the $95.00 fan rate, or use Apple Pay / Debit Onramp, Zelle, or Venmo at regular price.
+                    Scan an instant USDC / Bitcoin QR code at checkout to lock the $95.00 fan rate, or use Card / Apple Pay, Zelle, or Venmo at regular price.
                   </p>
                 </div>
 
@@ -579,7 +579,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     Instant Zero-KYC Checkout Channels
                   </p>
                   <p className="text-[11px] text-[#94A3B8] mt-0.5">
-                    Pick the checkout flow that works best for you — instant QR code crypto (5% discount), Apple Pay / Debit Card to USDC onramp, or 1-tap Zelle / Venmo / PayPal.
+                    Pick the checkout flow that works best for you — instant QR code crypto (5% discount), Debit / Credit Card &amp; Apple Pay, or 1-tap Zelle / Venmo / PayPal.
                   </p>
                 </div>
               </div>
@@ -599,11 +599,11 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                 <div className="rounded-xl bg-[#030816]/90 border border-sky-500/30 p-3 space-y-1">
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono font-bold text-[10px]">
                     <CreditCard className="w-3 h-3" />
-                    APPLE PAY / CARD
+                    CARD / APPLE PAY
                   </span>
-                  <p className="font-bold text-white">Ramp Network / Transak USDC</p>
+                  <p className="font-bold text-white">Debit, Credit Card &amp; Apple Pay</p>
                   <p className="text-[#94A3B8] leading-snug">
-                    Pay with Apple Pay or Debit Card via our pre-filled fiat-to-USDC onramp partner.
+                    Pay securely with Visa, Mastercard, Debit Card, or Apple Pay at checkout.
                   </p>
                 </div>
 
@@ -638,7 +638,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   onClick={() => handleSelectOtherMethods("other_methods")}
                   className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#091C3E] hover:bg-[#0E2756] border border-[#7DD3FC]/45 text-xs font-bold uppercase tracking-wider text-white transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
                 >
-                  <span>PAY VIA APPLE PAY ONRAMP, ZELLE OR VENMO (${regularTotal.toFixed(2)})</span>
+                  <span>PAY VIA CARD / APPLE PAY, ZELLE OR VENMO (${regularTotal.toFixed(2)})</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </button>
               </div>

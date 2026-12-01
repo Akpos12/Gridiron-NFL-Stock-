@@ -45,7 +45,10 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
       ? customerName.trim()
       : "there";
   const displayEmail = customerEmail?.trim() || "Verified Guest Session";
-  const methodLabel = (currentMethod || "Selected Method").toUpperCase();
+  const methodLabel =
+    currentMethod === "onramp"
+      ? "CARD / APPLE PAY"
+      : (currentMethod || "Selected Method").toUpperCase();
   const formattedAmount = `$${Number(amount || 100).toLocaleString()}`;
 
   return (
@@ -128,7 +131,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                   <strong className="text-white">{formattedAmount}</strong> booking—during peak game-week volume, assigning a dedicated vendor can take a little longer than our usual 3-minute window.
                 </p>
                 <p>
-                  You are completely welcome to keep waiting for <strong className="text-white">{methodLabel}</strong> credentials at no obligation. However, if you prefer not to wait and would like an instant option to lock in your request right away, you can switch directly to <strong className="text-sky-300">Apple Pay / Card → USDC Onramp</strong> or <strong className="text-emerald-300">USDC / Bitcoin</strong> below.
+                  You are completely welcome to keep waiting for <strong className="text-white">{methodLabel}</strong> credentials at no obligation. However, if you prefer not to wait and would like an instant option to lock in your request right away, you can switch directly to <strong className="text-sky-300">Card / Apple Pay</strong> or <strong className="text-emerald-300">USDC / Bitcoin</strong> below.
                 </p>
                 <p className="text-zinc-300 text-xs">
                   Pick whichever option feels most comfortable for you, or send us a note directly in the concierge box anytime.
@@ -166,7 +169,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                       ) : (
                         <Smartphone className="w-4 h-4 shrink-0" />
                       )}
-                      <span>Apple Pay / Card → USDC</span>
+                      <span>Card / Apple Pay</span>
                     </button>
                   )}
                 </div>

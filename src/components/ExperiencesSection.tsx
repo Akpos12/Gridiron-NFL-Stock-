@@ -431,7 +431,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private experience date will be announced after confirmation",
       "Digital Platinum ticket card issued upon purchase",
       "Flexible installment options: Pay in Full ($1,000), 2 Payments ($550 × 2), or 3 Payments ($400 × 3)",
-      "Accepted Payment Options: USDC / Bitcoin (5% off), Apple Pay Onramp, Zelle, Venmo & Cash App",
+      "Accepted Payment Options: USDC / Bitcoin (5% off), Card / Apple Pay, Zelle, Venmo & Cash App",
       "Exclusive 5% instant discount applied for all Crypto (USDC, BTC, ETH, USDT) payments"
     ],
     rating: 5.0,
@@ -2451,7 +2451,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                     const finalInvoiceTotal = pitrePricing.dueTodayTotal - cryptoDiscount;
                     const pitrePaymentMethods = [
                       { id: "crypto", label: "USDC / Bitcoin", icon: Bitcoin, badge: "SAVE 5%", subtext: "QR wallet & 5% instant discount" },
-                      { id: "onramp", label: "Apple Pay / Card", icon: Smartphone, badge: "NO KYC", subtext: "Buy via Ramp / Transak" },
+                      { id: "onramp", label: "Card / Apple Pay", icon: CreditCard, badge: "INSTANT", subtext: "Visa, Mastercard & Apple Pay" },
                       { id: "cashapp", label: "Cash App", icon: Smartphone, badge: "ACTIVE", subtext: "Instant P2P transfer" },
                       { id: "zelle", label: "Zelle", icon: Building2, badge: "NO FEE", subtext: "Instant bank transfer" },
                       { id: "venmo", label: "Venmo", icon: Smartphone, badge: "1-TAP", subtext: "Deep-link P2P transfer" },
@@ -3136,7 +3136,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               <span className="text-[9px] bg-emerald-500 text-black px-1.5 py-0.5 rounded font-black">INSTANT</span>
                             </div>
                             <p className="text-[10px] text-zinc-400 font-medium">
-                              Pay via <strong className="text-white">USDC / Bitcoin, Apple Pay Onramp, Cash App, Zelle, Venmo, or PayPal</strong> to instantly receive 5% off at checkout.
+                              Pay via <strong className="text-white">USDC / Bitcoin, Card / Apple Pay, Cash App, Zelle, Venmo, or PayPal</strong> to instantly receive 5% off at checkout.
                             </p>
                           </div>
                         </div>
@@ -3156,7 +3156,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                         {[
                           { id: "crypto", label: "USDC / BTC", badge: "SAVE 5%", icon: Bitcoin },
-                          { id: "onramp", label: "Apple Pay / Card", badge: "NO KYC", icon: Smartphone },
+                          { id: "onramp", label: "Card / Apple Pay", badge: "INSTANT", icon: CreditCard },
                           { id: "cashapp", label: "Cash App", badge: "SAVE 5%", icon: Smartphone },
                           { id: "zelle", label: "Zelle", badge: "SAVE 5%", icon: Building2 },
                           { id: "venmo", label: "Venmo", badge: "SAVE 5%", icon: Smartphone },

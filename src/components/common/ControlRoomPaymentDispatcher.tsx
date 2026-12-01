@@ -114,7 +114,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     ethAddress: "",
     usdtAddress: "",
     btcpayUrl: "",
-    onrampProvider: "ramp",
+    onrampProvider: "moonpay",
     rampHostApiKey: "",
     onrampCustomUrl: "",
     cardOnrampEnabled: true,
@@ -140,10 +140,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
       if (data) {
         const normalized: ControlRoomPaymentPresets = {
           ...data,
-          onrampProvider:
-            (data.onrampProvider as string) === "moonpay"
-              ? "ramp"
-              : data.onrampProvider || "ramp",
+          onrampProvider: data.onrampProvider || "moonpay",
         };
         setPresets(normalized);
         setPresetForm(normalized);
@@ -331,9 +328,13 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     } else if (m === "onramp") {
       const built = buildAdminDetailsFromPresets("onramp", p);
       setIdentifier(built?.identifier || "");
-      setRecipientName(built?.recipientName || "Ramp Network (Apple Pay / Debit Card)");
-      setMode(built?.mode || "Apple Pay / Card -> USDC (Zero-KYC)");
-      setInstructions(built?.instructions || p.defaultInstructions || "Complete Apple Pay / Debit Card onramp checkout straight to our USDC wallet and upload receipt.");
+      setRecipientName(built?.recipientName || "Debit / Credit Card & Apple Pay");
+      setMode(built?.mode || "Instant Card & Apple Pay Checkout");
+      setInstructions(
+        built?.instructions ||
+          p.defaultInstructions ||
+          "Pay securely using your Debit Card, Credit Card, or Apple Pay via our verified card checkout portal and upload your confirmation receipt."
+      );
     } else if (m === "card") {
       setIdentifier(p.cardPaymentLink || "");
       setMode(p.cardLabel || "Secure Credit / Debit Card Portal");
@@ -1325,7 +1326,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                     {method === "paypal" && "PayPal Recipient Email or PayPal.me Handle *"}
                     {method === "venmo" && "Venmo Handle * (e.g. @YourHandle)"}
                     {method === "crypto" && "USDC / Crypto Deposit Address (or BTCPay Link) *"}
-                    {method === "onramp" && "Apple Pay / Card -> USDC Onramp URL *"}
+                    {method === "onramp" && "Card / Apple Pay Checkout URL (MoonPay / Ramp) *"}
                     {method === "card" && "Credit / Debit Card Checkout Link or Instructions *"}
                   </label>
                   <input
@@ -1336,7 +1337,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       method === "zelle" ? "pay@example.com / (555) 000-0000" :
                       method === "paypal" ? "paypal@domain.com" :
                       method === "venmo" ? "@Username" :
-                      method === "onramp" ? "https://app.rampnetwork.com/landing?..." :
+                      method === "onramp" ? "https://buy.moonpay.com/?..." :
                       method === "card" ? "https://checkout.domain.com/... or Invoice Portal ID" : "0x... / bc1..."
                     }
                     value={identifier}
@@ -1652,10 +1653,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                 </div>
               </div>
 
-              {/* Method 2: Apple Pay / Debit Card -> USDC Onramp */}
+              {/* Method 2: Card / Apple Pay Checkout (MoonPay Backend) */}
               <div className="p-3 bg-zinc-950 rounded-xl border border-sky-500/25 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-black uppercase text-sky-400">Method 2: Apple Pay / Card → USDC Onramp</span>
+                  <span className="text-[10px] font-black uppercase text-sky-400">Method 2: Card &amp; Apple Pay (MoonPay Backend)</span>
                   <label className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1663,18 +1664,19 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       onChange={(e) => setPresetForm({ ...presetForm, cardOnrampEnabled: e.target.checked })}
                       className="w-3.5 h-3.5 accent-sky-400"
                     />
-                    <span>Enable Onramp Tab</span>
+                    <span>Enable Card / Apple Pay Tab</span>
                   </label>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                   <select
-                    value={(presetForm.onrampProvider as string) === "moonpay" ? "ramp" : (presetForm.onrampProvider || "ramp")}
-                    onChange={(e) => setPresetForm({ ...presetForm, onrampProvider: e.target.value as "ramp" | "transak" | "custom" })}
+                    value={presetForm.onrampProvider || "moonpay"}
+                    onChange={(e) => setPresetForm({ ...presetForm, onrampProvider: e.target.value as "moonpay" | "ramp" | "transak" | "custom" })}
                     className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-[11px] font-bold"
                   >
+                    <option value="moonpay">MoonPay (Default · Auto Wallet)</option>
                     <option value="ramp">Ramp Network (Auto Wallet)</option>
                     <option value="transak">Transak (Auto Wallet)</option>
-                    <option value="custom">Custom Onramp URL</option>
+                    <option value="custom">Custom Card Checkout URL</option>
                   </select>
                   <input
                     type="url"
@@ -1684,7 +1686,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                     className="sm:col-span-2 bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
                   />
                 </div>
-                {(presetForm.onrampProvider || "ramp") !== "transak" && (
+                {(presetForm.onrampProvider || "moonpay") === "ramp" && (
                   <input
                     type="text"
                     placeholder="Optional Ramp Partner hostApiKey (leave blank for live Ramp checkout)"
@@ -1694,7 +1696,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                   />
                 )}
                 <p className="text-[10px] text-zinc-400 leading-snug">
-                  Links directly to Ramp Network with USD &amp; USDC/BTC pre-selected. Leave Partner Key blank for instant checkout, or add your Ramp Partner <code className="text-sky-300">hostApiKey</code> to lock your receiving wallet automatically.
+                  Uses MoonPay by default with your receiving wallet &amp; USD amount pre-filled automatically. Customers only see a clean Debit / Credit Card &amp; Apple Pay checkout button without provider branding.
                 </p>
               </div>
 
@@ -1842,14 +1844,14 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
             body: `Hi ${guestName}, quick update from our billing desk: your ${methodUpper} vendor credentials are actively being confirmed right now and will appear directly on your screen shortly.`
           },
           {
-            label: "3-Min Follow-Up (USDC / Onramp)",
+            label: "3-Min Follow-Up (USDC / Card)",
             subject: `Quick update on your ${liveSession.itemTitle || "NFL experience booking"}`,
-            body: `Hi ${guestName},\n\nThank you for checking back on your reservation. First, please be assured that $0.00 has been charged—your spot remains safely held while our billing desk finalizes a fresh verified ${methodUpper} destination (this can occasionally take longer than 3 minutes during busy game-week traffic).\n\nYou're welcome to continue waiting for ${methodUpper}, or—if you'd prefer an instant option to lock in your $${Number(liveSession.amount || 100).toLocaleString()} request right away—you can switch to USDC / Bitcoin (5% off) or Apple Pay / Card → USDC Onramp anytime directly on your checkout screen.`
+            body: `Hi ${guestName},\n\nThank you for checking back on your reservation. First, please be assured that $0.00 has been charged—your spot remains safely held while our billing desk finalizes a fresh verified ${methodUpper} destination (this can occasionally take longer than 3 minutes during busy game-week traffic).\n\nYou're welcome to continue waiting for ${methodUpper}, or—if you'd prefer an instant option to lock in your $${Number(liveSession.amount || 100).toLocaleString()} request right away—you can switch to USDC / Bitcoin (5% off) or Card / Apple Pay anytime directly on your checkout screen.`
           },
           {
             label: "Faster Option Available",
             subject: "Instant Payment Alternative",
-            body: `Hi ${guestName}, our ${methodUpper} vendor desk has high volume right now. For instant turnaround, you can switch to Apple Pay / Card → USDC Onramp, Zelle, Venmo, or USDC / Bitcoin (5% off) directly in your checkout window without losing your reservation.`
+            body: `Hi ${guestName}, our ${methodUpper} vendor desk has high volume right now. For instant turnaround, you can switch to Card / Apple Pay, Zelle, Venmo, or USDC / Bitcoin (5% off) directly in your checkout window without losing your reservation.`
           }
         ];
 

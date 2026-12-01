@@ -681,7 +681,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                           : []),
                         { id: "crypto", label: "USDC / BITCOIN", discount: "SAVE 5%", icon: Bitcoin, color: "text-amber-400" },
                         ...(paymentAvail.hasOnrampReady
-                          ? [{ id: "onramp", label: "APPLE PAY / CARD", discount: "ONRAMP", icon: CreditCard, color: "text-sky-400" }]
+                          ? [{ id: "onramp", label: "CARD / APPLE PAY", discount: "INSTANT", icon: CreditCard, color: "text-sky-400" }]
                           : []),
                         { id: "cashapp", label: "CASH APP", discount: "SAVE 5%", icon: Smartphone, color: "text-emerald-400" },
                         ...(paymentAvail.hasZellePreset

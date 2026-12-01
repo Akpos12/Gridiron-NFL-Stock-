@@ -1659,7 +1659,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                           </span>
                         </div>
                         <p className="text-[11px] text-zinc-300 font-medium mt-0.5">
-                          Pay via <strong className="text-white">USDC / Bitcoin, Apple Pay Onramp, Cash App, or Zero-KYC P2P</strong> to instantly receive 5% off at checkout.
+                          Pay via <strong className="text-white">USDC / Bitcoin, Card / Apple Pay, Cash App, or Zero-KYC P2P</strong> to instantly receive 5% off at checkout.
                         </p>
                       </div>
                     </div>
@@ -1694,8 +1694,8 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                     ...(paymentAvail.hasOnrampReady
                       ? [{
                           id: "onramp",
-                          label: "APPLE PAY / CARD",
-                          discount: "ONRAMP",
+                          label: "CARD / APPLE PAY",
+                          discount: "INSTANT",
                           icon: CreditCard,
                           color: "text-sky-400",
                         }]

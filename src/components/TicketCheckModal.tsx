@@ -1070,7 +1070,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   onClick={() => setShowTenMinutePopup(true)}
                                   className="px-4 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
                                 >
-                                  <Bitcoin className="w-3.5 h-3.5" /> Switch to USDC / Bitcoin or Apple Pay Onramp
+                                  <Bitcoin className="w-3.5 h-3.5" /> Switch to USDC / Bitcoin or Card / Apple Pay
                                 </button>
                               )}
                             {onOpenLiveChat && (

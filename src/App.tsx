@@ -1911,7 +1911,7 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
                           <div className="flex justify-between items-center">
                             <span className="text-zinc-500 font-bold uppercase tracking-wider">Payment Rails</span>
                             <span className="text-emerald-400 font-black uppercase tracking-wider text-[9px] bg-emerald-600/10 px-2 py-0.5 rounded">
-                              USDC / BTC · Apple Pay Onramp · Cash App · Zelle
+                              USDC / BTC · Card / Apple Pay · Cash App · Zelle
                             </span>
                           </div>
                         </div>

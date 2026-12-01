@@ -1632,11 +1632,11 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         <p className="text-zinc-300 mt-0.5 leading-snug">
                           {paymentAvail.cardAllowed
                             ? isCeeDeeMeetGreet
-                              ? "Pay via Card, USDC / Bitcoin (5% off), Apple Pay Onramp, Zelle/Venmo, or a 4–5 Day Slot Hold."
-                              : "Pay via Card, USDC / Bitcoin (5% off), Apple Pay Onramp, Cash App, or Zelle."
+                              ? "Pay via Card / Apple Pay, USDC / Bitcoin (5% off), Zelle/Venmo, or a 4–5 Day Slot Hold."
+                              : "Pay via Card / Apple Pay, USDC / Bitcoin (5% off), Cash App, or Zelle."
                             : isCeeDeeMeetGreet
-                            ? "Zero-KYC checkout via USDC / Bitcoin (5% off), Apple Pay / Debit Onramp, Zelle/Venmo, or 4–5 Day Slot Hold."
-                            : "Zero-KYC checkout via USDC / Bitcoin (5% off), Apple Pay / Debit Onramp, Cash App, Zelle, or Venmo."}
+                            ? "Zero-KYC checkout via Card / Apple Pay, USDC / Bitcoin (5% off), Zelle/Venmo, or 4–5 Day Slot Hold."
+                            : "Zero-KYC checkout via Card / Apple Pay, USDC / Bitcoin (5% off), Cash App, Zelle, or Venmo."}
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
@@ -1644,7 +1644,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         <p className="text-zinc-300 mt-0.5 leading-snug">
                           {paymentAvail.cardAllowed
                             ? "Card payments confirm automatically; manual transfers require genuine receipt upload before verification."
-                            : "USDC/Crypto, Apple Pay Onramp, and 1-tap P2P transfers require zero personal ID — upload your receipt or TxID for rapid confirmation."}
+                            : "USDC/Crypto, Card / Apple Pay, and 1-tap P2P transfers require zero personal ID — upload your receipt or payment reference for rapid confirmation."}
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
@@ -1794,8 +1794,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                   ...(paymentAvail.hasOnrampReady
                     ? [{
                         id: "onramp",
-                        name: "Apple Pay / Card",
-                        badge: "INSTANT ONRAMP",
+                        name: "Card / Apple Pay",
+                        badge: "VISA / APPLE PAY",
                         icon: CreditCard,
                       }]
                     : []),
@@ -1979,7 +1979,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                               }}
                               className="min-h-[44px] px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
                             >
-                              Pay via Apple Pay / Card → USDC
+                              Pay via Card / Apple Pay
                             </button>
                           )}
                           {paymentAvail.cardAllowed ? (
@@ -2296,7 +2296,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                           setReceiptImageUrl(urls[0] || "");
                         }}
                         label="Upload Proof of Payment Receipt (Mandatory)"
-                        subtitle="Upload a clear screenshot or receipt photo confirming your payment or onramp TxID. Required before submitting."
+                        subtitle="Upload a clear screenshot or receipt photo confirming your payment or confirmation reference. Required before submitting."
                       />
                     </div>
                   </div>

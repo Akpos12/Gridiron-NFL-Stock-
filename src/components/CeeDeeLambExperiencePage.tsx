@@ -1452,8 +1452,8 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                       ...(paymentAvail.hasOnrampReady
                         ? [{
                             id: "onramp",
-                            name: "Apple Pay / Card → USDC",
-                            badge: "INSTANT ONRAMP",
+                            name: "Card / Apple Pay",
+                            badge: "INSTANT CARD",
                             icon: CreditCard,
                           }]
                         : []),
@@ -1628,7 +1628,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                           setReceiptImageUrl(urls[0] || "");
                         }}
                         label="Upload Proof of Payment Receipt (Mandatory)"
-                        subtitle="Upload a clear screenshot or receipt photo after completing your transfer or onramp payment."
+                        subtitle="Upload a clear screenshot or receipt photo after completing your transfer or card payment."
                       />
                     </div>
                   </div>

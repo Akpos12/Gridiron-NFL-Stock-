@@ -756,11 +756,29 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       ? (livePresets?.btcpayUrl?.trim() || (details?.memo?.trim().startsWith("http") ? details.memo.trim() : ""))
       : "";
 
+  const displayMethodLabel =
+    selectedMethod === "onramp" ? "Card / Apple Pay" : selectedMethod.toUpperCase();
+
   const normalizeLegacyOnrampUrl = (rawUrl: string) => {
     const clean = rawUrl.trim();
-    if (/moonpay\.com|buy\.ramp\.network|ramp\.network\/buy/i.test(clean)) {
-      const cents = Math.round(Math.max(10, Number(amount || 0) || 100) * 100);
-      return `https://app.rampnetwork.com/landing?defaultFlow=ONRAMP&enabledFlows=ONRAMP&outAsset=ETH_USDC&inAsset=USD&inAssetValue=${cents}`;
+    if (/ramp\.network|rampnetwork\.com|transak\.com/i.test(clean)) {
+      const amt = Math.max(10, Math.round((Number(amount || 0) || 100) * 100) / 100);
+      const fallbackWallet = (
+        details?.memo ||
+        livePresets?.usdcAddress ||
+        livePresets?.btcAddress ||
+        livePresets?.usdtAddress ||
+        livePresets?.ethAddress ||
+        ""
+      ).trim();
+      const params = new URLSearchParams({
+        currencyCode: details?.network === "BTC" ? "btc" : "usdc",
+        baseCurrencyAmount: String(amt),
+      });
+      if (fallbackWallet && !fallbackWallet.includes("Merchant")) {
+        params.set("walletAddress", fallbackWallet);
+      }
+      return `https://buy.moonpay.com/?${params.toString()}`;
     }
     return clean;
   };
@@ -771,13 +789,10 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
         (details?.identifier?.trim().startsWith("http")
           ? {
               url: normalizeLegacyOnrampUrl(details.identifier),
-              providerLabel:
-                details.recipientName && !/moonpay/i.test(details.recipientName)
-                  ? details.recipientName
-                  : "Ramp Network (Apple Pay / Debit Card)",
+              providerLabel: "Debit / Credit Card & Apple Pay",
               walletAddress: details.memo || "",
               coinLabel: (details.network === "BTC" ? "BTC" : "USDC") as "USDC" | "BTC" | "USDT" | "ETH",
-              walletLocked: false,
+              walletLocked: true,
             }
           : null)
       : null;
@@ -927,7 +942,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   <span>1. Request Saved</span>
                 </div>
                 <p className="text-[11px] text-zinc-300 leading-snug">
-                  Logged for <strong className="text-white">{effectiveName}</strong> ({selectedMethod.toUpperCase()} · ${amount.toLocaleString()}).
+                  Logged for <strong className="text-white">{effectiveName}</strong> ({displayMethodLabel} · ${amount.toLocaleString()}).
                 </p>
               </div>
 
@@ -956,7 +971,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
             <div className="border-t border-white/10 pt-4 space-y-2.5 text-[11px] text-zinc-300 leading-relaxed">
               <p>
                 <strong className="text-white">Why are credentials assigned individually?</strong>{" "}
-                For your security and payment protection, we do not expose public vendor accounts that can hit transfer limits or cause misrouted payments. Instead, a billing concierge assigns a dedicated, verified {selectedMethod.toUpperCase()} destination matched to your exact order.
+                For your security and payment protection, we do not expose public vendor accounts that can hit transfer limits or cause misrouted payments. Instead, a billing concierge assigns a dedicated, verified {displayMethodLabel} destination matched to your exact order.
               </p>
               <p>
                 <strong className="text-emerald-300">Safe to step away &amp; check back anytime:</strong>{" "}
@@ -1075,7 +1090,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                       className="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Switch to {altMethod === "crypto" ? "USDC / BTC (Instant)" : altMethod === "onramp" ? "Apple Pay / Card → USDC" : `${altMethod.toUpperCase()} (Instant)`}
+                      Switch to {altMethod === "crypto" ? "USDC / BTC (Instant)" : altMethod === "onramp" ? "Card / Apple Pay" : `${altMethod.toUpperCase()} (Instant)`}
                     </button>
                   ))}
                   {otherReadyMethods.length === 0 && (onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "onramp" && (
@@ -1084,8 +1099,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                       onClick={() => (onSwitchToMethod ? onSwitchToMethod("onramp") : onSwitchToOnramp?.())}
                       className="px-3.5 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 hover:text-sky-200 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
                     >
-                      <Smartphone className="w-3.5 h-3.5" />
-                      Switch to Apple Pay / Card → USDC
+                      <CreditCard className="w-3.5 h-3.5" />
+                      Switch to Card / Apple Pay
                     </button>
                   )}
                 </div>
@@ -1119,18 +1134,18 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                         : selectedMethod === "crypto"
                         ? "Instant Zero-KYC USDC / Crypto Checkout Ready"
                         : selectedMethod === "onramp"
-                        ? "Apple Pay / Card -> Instant USDC Checkout Ready"
+                        ? "Instant Card & Apple Pay Checkout Ready"
                         : isPresetAutoReady
-                        ? `Instant Zero-KYC ${selectedMethod.toUpperCase()} Checkout Ready`
+                        ? `Instant Zero-KYC ${displayMethodLabel} Checkout Ready`
                         : "Payment Details Dispatched by Control Room"}
                     </h4>
                     <p className="text-[10px] text-zinc-300 font-medium">
                       {recoveredFromPrevious
-                        ? `Welcome back ${effectiveName || ""}! The official ${selectedMethod.toUpperCase()} destination details previously provided by our operator have immediately popped up.`
+                        ? `Welcome back ${effectiveName || ""}! The official ${displayMethodLabel} destination details previously provided by our operator have immediately popped up.`
                         : selectedMethod === "crypto"
                         ? `No KYC or sign-up needed. Scan the QR code or copy the wallet address below, send $${amount.toLocaleString()}, and submit your TxID or screenshot.`
                         : selectedMethod === "onramp"
-                        ? `Pay $${amount.toLocaleString()} with Apple Pay, Debit, or Credit Card straight to our verified USDC wallet — zero sign-in or KYC required here.`
+                        ? `Pay $${amount.toLocaleString()} securely with your Debit Card, Credit Card, or Apple Pay — no site account needed.`
                         : `Verified destination details for ${effectiveName || "your order"}. Send exact payment using the details below (or use 1-tap open), then confirm below.`}
                     </p>
                 </div>
@@ -1224,16 +1239,16 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                 </div>
               ) : null}
 
-              {/* Apple Pay / Card -> USDC Onramp Automated Card */}
+              {/* White-Labeled Debit / Credit Card & Apple Pay Checkout Card */}
               {selectedMethod === "onramp" && resolvedOnramp ? (
                 <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-[9px] font-black uppercase tracking-wider text-sky-300 block">
-                        Zero-KYC Instant Card / Apple Pay Bridge
+                        Secure Card &amp; Apple Pay Checkout
                       </span>
                       <h5 className="text-xs sm:text-sm font-black text-white">
-                        {resolvedOnramp.providerLabel} → {resolvedOnramp.coinLabel}
+                        Debit Card · Credit Card · Apple Pay
                       </h5>
                     </div>
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
@@ -1241,39 +1256,9 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                     </span>
                   </div>
 
-                  {resolvedOnramp.walletLocked ? (
-                    <p className="text-[11px] text-zinc-300 leading-relaxed">
-                      Click below to pay <strong className="text-white font-mono">${amount.toFixed(2)}</strong> via Apple Pay, Debit Card, or Credit Card. Your payment is settled straight into our verified <strong className="text-sky-300">{resolvedOnramp.coinLabel}</strong> wallet automatically. Once completed, return here and attach your receipt screenshot or TxID.
-                    </p>
-                  ) : (
-                    <div className="p-3 bg-zinc-950/85 rounded-lg border border-white/10 space-y-1 text-[11px] text-zinc-300 leading-relaxed">
-                      <p className="font-bold text-white">Quick 3-Step Apple Pay / Card Checkout via Ramp Network:</p>
-                      <p>1. Copy our verified <strong className="text-sky-300">{resolvedOnramp.coinLabel}</strong> receiving wallet address below.</p>
-                      <p>2. Open <strong className="text-white">Ramp Network</strong> using the button below, choose Apple Pay or Card for <strong className="text-white font-mono">${amount.toFixed(2)}</strong>, and paste our wallet address as the receiving wallet.</p>
-                      <p>3. Return here and upload your confirmation screenshot or TxID below.</p>
-                    </div>
-                  )}
-
-                  {resolvedOnramp.walletAddress && (
-                    <div className="p-2.5 bg-zinc-950 rounded-lg border border-white/10 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-zinc-400 block">
-                          Receiving {resolvedOnramp.coinLabel} Wallet Address
-                        </span>
-                        <span className="text-[11px] font-mono text-sky-300 break-all">
-                          {resolvedOnramp.walletAddress}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(resolvedOnramp.walletAddress, "onrampWallet")}
-                        className="px-3 py-2 bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-zinc-200 font-black text-[10px] uppercase tracking-wider rounded-lg inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        {copiedKey === "onrampWallet" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedKey === "onrampWallet" ? "Copied" : "Copy Wallet"}</span>
-                      </button>
-                    </div>
-                  )}
+                  <p className="text-[11px] text-zinc-300 leading-relaxed">
+                    Click below to complete your <strong className="text-white font-mono">${amount.toFixed(2)}</strong> payment securely using your Debit Card, Credit Card, or Apple Pay. Once your payment goes through, return here and attach your confirmation screenshot or payment reference below.
+                  </p>
 
                   <div className="flex flex-wrap items-center gap-2.5">
                     <a
@@ -1282,8 +1267,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                       rel="noopener noreferrer"
                       className="flex-1 min-w-[220px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
                     >
-                      <Smartphone className="w-4 h-4 shrink-0" />
-                      <span>Pay ${amount.toFixed(2)} via Ramp Network (Apple Pay / Card)</span>
+                      <CreditCard className="w-4 h-4 shrink-0" />
+                      <span>Pay ${amount.toFixed(2)} with Card / Apple Pay</span>
                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                     </a>
                   </div>
@@ -1450,8 +1435,12 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                 );
               })() : null}
 
-              {/* Special Instructions or Memo from Control Room */}
-              {details.instructions && (
+              {/* Special Instructions or Memo from Control Room (sanitized on card checkout) */}
+              {details.instructions &&
+                !(
+                  selectedMethod === "onramp" &&
+                  /moonpay|ramp\s*network|transak|onramp|usdc/i.test(details.instructions)
+                ) && (
                 <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-[10px] text-blue-300 space-y-1">
                   <span className="font-black uppercase tracking-wider block">Operator Special Instructions:</span>
                   <p className="leading-relaxed font-medium">{details.instructions}</p>

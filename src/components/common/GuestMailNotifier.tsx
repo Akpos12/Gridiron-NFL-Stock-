@@ -153,13 +153,16 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
       ) {
         const followUpId = `thirty_sec_followup:${session.id}`;
         if (!readSet.has(followUpId)) {
-          const methodUpper = String(session.paymentMethod || "selected").toUpperCase();
+          const methodUpper =
+            session.paymentMethod === "onramp"
+              ? "CARD / APPLE PAY"
+              : String(session.paymentMethod || "selected").toUpperCase();
           alerts.push({
             eventId: followUpId,
             sessionId: session.id,
             kind: "admin_message",
             title: "Quick update on your NFL experience booking",
-            preview: `$0 charged yet — ${methodUpper} verification is taking a little over 30s. View instant USDC / Bitcoin or Apple Pay Onramp options or continue waiting.`,
+            preview: `$0 charged yet — ${methodUpper} verification is taking a little over 30s. View instant USDC / Bitcoin or Card / Apple Pay options or continue waiting.`,
             method: session.paymentMethod,
             createdAt: new Date(session.createdAt).getTime() + 30 * 1000
           });
@@ -171,12 +174,16 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
           session.adminPaymentDetails.updatedAt || session.paymentMethod
         }`;
         if (!readSet.has(detailsEventId)) {
+          const methodDisplay =
+            session.paymentMethod === "onramp"
+              ? "CARD / APPLE PAY"
+              : String(session.paymentMethod || "").toUpperCase();
           alerts.push({
             eventId: detailsEventId,
             sessionId: session.id,
             kind: "details_ready",
             title: "Verified Vendor Payment Details Ready",
-            preview: `Your ${String(session.paymentMethod || "").toUpperCase()} payment details for ${session.itemTitle} are now ready to view.`,
+            preview: `Your ${methodDisplay} payment details for ${session.itemTitle} are now ready to view.`,
             method: session.paymentMethod,
             createdAt: session.adminPaymentDetails.updatedAt || session.updatedAt || Date.now()
           });

@@ -114,7 +114,7 @@ export interface ControlRoomPaymentPresets {
   ethAddress?: string;
   usdtAddress?: string;
   btcpayUrl?: string;
-  onrampProvider?: "ramp" | "transak" | "custom";
+  onrampProvider?: "moonpay" | "ramp" | "transak" | "custom";
   rampHostApiKey?: string;
   onrampCustomUrl?: string;
   cardOnrampEnabled?: boolean;
@@ -168,6 +168,25 @@ function resolveRampOutAsset(
   return "ETH_USDC";
 }
 
+function resolveMoonPayCurrencyCode(
+  presets: ControlRoomPaymentPresets,
+  wallet: string,
+  coinLabel: "USDC" | "BTC" | "USDT" | "ETH"
+): string {
+  if (coinLabel === "BTC") return "btc";
+  if (coinLabel === "ETH") return "eth";
+  if (coinLabel === "USDT") return "usdt";
+  const net = (presets.usdcNetwork || "").toLowerCase();
+  const isEvm = /^0x[a-fA-F0-9]{40}$/.test(wallet);
+  if (net.includes("solana") || (!isEvm && wallet.length >= 32 && wallet.length <= 44)) {
+    return "usdc_sol";
+  }
+  if (net.includes("base") && !net.includes("erc")) {
+    return "usdc_base";
+  }
+  return "usdc";
+}
+
 export function buildOnrampCheckoutUrl(
   presets: ControlRoomPaymentPresets | null | undefined,
   amountUsd: number
@@ -191,80 +210,100 @@ export function buildOnrampCheckoutUrl(
     ? "USDT"
     : "ETH";
 
+  const customerFacingLabel = "Debit / Credit Card & Apple Pay";
+
   if (customUrl) {
     const resolvedUrl = customUrl.includes("{amount}")
       ? customUrl.replace(/\{amount\}/g, String(amt))
       : customUrl;
     return {
       url: resolvedUrl,
-      providerLabel: "Apple Pay / Card Onramp",
+      providerLabel: customerFacingLabel,
       walletAddress: wallet || "Merchant Verified Wallet",
       coinLabel,
+      walletLocked: true,
     };
   }
 
   if (!wallet) return null;
-  const rawProvider = (presets.onrampProvider as string | undefined) || "ramp";
-  const provider = rawProvider === "moonpay" ? "ramp" : rawProvider;
+  const provider = (presets.onrampProvider as string | undefined) || "moonpay";
 
   if (provider === "transak") {
     return {
       url: `https://global.transak.com/?cryptoCurrencyCode=${coinLabel}&fiatCurrency=USD&fiatAmount=${amt}&walletAddress=${encodeURIComponent(wallet)}`,
-      providerLabel: "Transak (Apple Pay / Debit Card)",
+      providerLabel: customerFacingLabel,
       walletAddress: wallet,
       coinLabel,
       walletLocked: true,
     };
   }
 
-  const outAsset = resolveRampOutAsset(presets, wallet, coinLabel);
-  const envRampKey =
-    typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_RAMP_HOST_API_KEY
-      ? String((import.meta as any).env.VITE_RAMP_HOST_API_KEY).trim()
-      : "";
-  const hostApiKey = (presets.rampHostApiKey || envRampKey || "").trim();
+  if (provider === "ramp") {
+    const outAsset = resolveRampOutAsset(presets, wallet, coinLabel);
+    const envRampKey =
+      typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_RAMP_HOST_API_KEY
+        ? String((import.meta as any).env.VITE_RAMP_HOST_API_KEY).trim()
+        : "";
+    const hostApiKey = (presets.rampHostApiKey || envRampKey || "").trim();
 
-  if (hostApiKey) {
-    const params = new URLSearchParams({
-      hostApiKey,
-      hostAppName: "NFL Gridiron Experience",
+    if (hostApiKey) {
+      const params = new URLSearchParams({
+        hostApiKey,
+        hostAppName: "NFL Gridiron Experience",
+        defaultFlow: "ONRAMP",
+        enabledFlows: "ONRAMP",
+        inAsset: "USD",
+        inAssetValue: String(cents),
+        outAsset,
+        enabledCryptoAssets: outAsset,
+        userAddress: wallet,
+      });
+      if (typeof window !== "undefined" && window.location.origin.startsWith("https://")) {
+        params.set("hostLogoUrl", `${window.location.origin}/postimages/341007003061882166.jpg`);
+        params.set("finalUrl", window.location.href);
+      }
+      return {
+        url: `https://app.rampnetwork.com/?${params.toString()}`,
+        providerLabel: customerFacingLabel,
+        walletAddress: wallet,
+        coinLabel,
+        outAsset,
+        walletLocked: true,
+      };
+    }
+
+    const landingParams = new URLSearchParams({
       defaultFlow: "ONRAMP",
       enabledFlows: "ONRAMP",
+      outAsset,
       inAsset: "USD",
       inAssetValue: String(cents),
-      outAsset,
-      enabledCryptoAssets: outAsset,
-      userAddress: wallet,
     });
-    if (typeof window !== "undefined" && window.location.origin.startsWith("https://")) {
-      params.set("hostLogoUrl", `${window.location.origin}/postimages/341007003061882166.jpg`);
-      params.set("finalUrl", window.location.href);
-    }
+
     return {
-      url: `https://app.rampnetwork.com/?${params.toString()}`,
-      providerLabel: "Ramp Network (Apple Pay / Debit Card)",
+      url: `https://app.rampnetwork.com/landing?${landingParams.toString()}`,
+      providerLabel: customerFacingLabel,
       walletAddress: wallet,
       coinLabel,
       outAsset,
-      walletLocked: true,
+      walletLocked: false,
     };
   }
 
-  const landingParams = new URLSearchParams({
-    defaultFlow: "ONRAMP",
-    enabledFlows: "ONRAMP",
-    outAsset,
-    inAsset: "USD",
-    inAssetValue: String(cents),
+  // Default: MoonPay with merchant receiving wallet & USD amount pre-filled
+  const currencyCode = resolveMoonPayCurrencyCode(presets, wallet, coinLabel);
+  const moonpayParams = new URLSearchParams({
+    currencyCode,
+    baseCurrencyAmount: String(amt),
+    walletAddress: wallet,
   });
 
   return {
-    url: `https://app.rampnetwork.com/landing?${landingParams.toString()}`,
-    providerLabel: "Ramp Network (Apple Pay / Debit Card)",
+    url: `https://buy.moonpay.com/?${moonpayParams.toString()}`,
+    providerLabel: customerFacingLabel,
     walletAddress: wallet,
     coinLabel,
-    outAsset,
-    walletLocked: false,
+    walletLocked: true,
   };
 }
 
@@ -330,13 +369,13 @@ export function buildAdminDetailsFromPresets(
     return {
       method: "onramp",
       identifier: onramp.url,
-      recipientName: onramp.providerLabel,
+      recipientName: "Debit / Credit Card & Apple Pay",
       network: onramp.coinLabel,
       memo: onramp.walletAddress,
-      mode: `Apple Pay / Card -> ${onramp.coinLabel} (Zero-KYC)`,
+      mode: "Instant Card & Apple Pay Checkout",
       instructions:
         defaultNote ||
-        `Pay instantly with Apple Pay, Debit, or Credit Card via ${onramp.providerLabel} straight to our verified ${onramp.coinLabel} wallet. Upload your receipt or TxID once done.`,
+        "Pay securely using your Debit Card, Credit Card, or Apple Pay via our verified card checkout portal. Upload your confirmation receipt or payment reference once completed.",
       updatedAt: now,
     };
   }
