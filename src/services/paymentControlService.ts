@@ -180,7 +180,7 @@ export function buildOnrampCheckoutUrl(
   }
 
   return {
-    url: `https://app.ramp.network/?swapAsset=${coinLabel}&fiatValue=${amt}&fiatCurrency=USD&userAddress=${encodeURIComponent(wallet)}`,
+    url: `https://ramp.network/buy`,
     providerLabel: "Ramp Network (Apple Pay / Debit Card)",
     walletAddress: wallet,
     coinLabel,
