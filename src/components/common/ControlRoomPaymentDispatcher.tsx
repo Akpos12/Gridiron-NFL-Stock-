@@ -115,6 +115,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     usdtAddress: "",
     btcpayUrl: "",
     onrampProvider: "ramp",
+    rampHostApiKey: "",
     onrampCustomUrl: "",
     cardOnrampEnabled: true,
     cardPaymentLink: "",
@@ -137,8 +138,15 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
   useEffect(() => {
     const unsub = subscribeToControlRoomPaymentPresets((data) => {
       if (data) {
-        setPresets(data);
-        setPresetForm(data);
+        const normalized: ControlRoomPaymentPresets = {
+          ...data,
+          onrampProvider:
+            (data.onrampProvider as string) === "moonpay"
+              ? "ramp"
+              : data.onrampProvider || "ramp",
+        };
+        setPresets(normalized);
+        setPresetForm(normalized);
       }
     });
     return () => unsub();
@@ -1328,7 +1336,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       method === "zelle" ? "pay@example.com / (555) 000-0000" :
                       method === "paypal" ? "paypal@domain.com" :
                       method === "venmo" ? "@Username" :
-                      method === "onramp" ? "https://buy.ramp.network/..." :
+                      method === "onramp" ? "https://app.rampnetwork.com/landing?..." :
                       method === "card" ? "https://checkout.domain.com/... or Invoice Portal ID" : "0x... / bc1..."
                     }
                     value={identifier}
@@ -1660,7 +1668,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                   <select
-                    value={presetForm.onrampProvider || "ramp"}
+                    value={(presetForm.onrampProvider as string) === "moonpay" ? "ramp" : (presetForm.onrampProvider || "ramp")}
                     onChange={(e) => setPresetForm({ ...presetForm, onrampProvider: e.target.value as "ramp" | "transak" | "custom" })}
                     className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-[11px] font-bold"
                   >
@@ -1676,8 +1684,17 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                     className="sm:col-span-2 bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
                   />
                 </div>
+                {(presetForm.onrampProvider || "ramp") !== "transak" && (
+                  <input
+                    type="text"
+                    placeholder="Optional Ramp Partner hostApiKey (leave blank for live Ramp checkout)"
+                    value={presetForm.rampHostApiKey || ""}
+                    onChange={(e) => setPresetForm({ ...presetForm, rampHostApiKey: e.target.value })}
+                    className="w-full bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
+                  />
+                )}
                 <p className="text-[10px] text-zinc-400 leading-snug">
-                  Uses your USDC (or BTC) address automatically so fans pay with Apple Pay or Debit Card without merchant KYC.
+                  Links directly to Ramp Network with USD &amp; USDC/BTC pre-selected. Leave Partner Key blank for instant checkout, or add your Ramp Partner <code className="text-sky-300">hostApiKey</code> to lock your receiving wallet automatically.
                 </p>
               </div>
 

@@ -756,15 +756,28 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       ? (livePresets?.btcpayUrl?.trim() || (details?.memo?.trim().startsWith("http") ? details.memo.trim() : ""))
       : "";
 
+  const normalizeLegacyOnrampUrl = (rawUrl: string) => {
+    const clean = rawUrl.trim();
+    if (/moonpay\.com|buy\.ramp\.network|ramp\.network\/buy/i.test(clean)) {
+      const cents = Math.round(Math.max(10, Number(amount || 0) || 100) * 100);
+      return `https://app.rampnetwork.com/landing?defaultFlow=ONRAMP&enabledFlows=ONRAMP&outAsset=ETH_USDC&inAsset=USD&inAssetValue=${cents}`;
+    }
+    return clean;
+  };
+
   const resolvedOnramp =
     selectedMethod === "onramp"
       ? buildOnrampCheckoutUrl(livePresets, amount) ||
         (details?.identifier?.trim().startsWith("http")
           ? {
-              url: details.identifier.trim(),
-              providerLabel: details.recipientName || "Apple Pay / Card Onramp",
+              url: normalizeLegacyOnrampUrl(details.identifier),
+              providerLabel:
+                details.recipientName && !/moonpay/i.test(details.recipientName)
+                  ? details.recipientName
+                  : "Ramp Network (Apple Pay / Debit Card)",
               walletAddress: details.memo || "",
-              coinLabel: (details.network === "BTC" ? "BTC" : "USDC") as "USDC" | "BTC",
+              coinLabel: (details.network === "BTC" ? "BTC" : "USDC") as "USDC" | "BTC" | "USDT" | "ETH",
+              walletLocked: false,
             }
           : null)
       : null;
@@ -1228,9 +1241,39 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    Click below to pay <strong className="text-white font-mono">${amount.toFixed(2)}</strong> via Apple Pay, Debit Card, or Credit Card. Your payment is settled straight into our verified <strong className="text-sky-300">{resolvedOnramp.coinLabel}</strong> wallet automatically. Once completed, return here and attach your receipt screenshot or TxID.
-                  </p>
+                  {resolvedOnramp.walletLocked ? (
+                    <p className="text-[11px] text-zinc-300 leading-relaxed">
+                      Click below to pay <strong className="text-white font-mono">${amount.toFixed(2)}</strong> via Apple Pay, Debit Card, or Credit Card. Your payment is settled straight into our verified <strong className="text-sky-300">{resolvedOnramp.coinLabel}</strong> wallet automatically. Once completed, return here and attach your receipt screenshot or TxID.
+                    </p>
+                  ) : (
+                    <div className="p-3 bg-zinc-950/85 rounded-lg border border-white/10 space-y-1 text-[11px] text-zinc-300 leading-relaxed">
+                      <p className="font-bold text-white">Quick 3-Step Apple Pay / Card Checkout via Ramp Network:</p>
+                      <p>1. Copy our verified <strong className="text-sky-300">{resolvedOnramp.coinLabel}</strong> receiving wallet address below.</p>
+                      <p>2. Open <strong className="text-white">Ramp Network</strong> using the button below, choose Apple Pay or Card for <strong className="text-white font-mono">${amount.toFixed(2)}</strong>, and paste our wallet address as the receiving wallet.</p>
+                      <p>3. Return here and upload your confirmation screenshot or TxID below.</p>
+                    </div>
+                  )}
+
+                  {resolvedOnramp.walletAddress && (
+                    <div className="p-2.5 bg-zinc-950 rounded-lg border border-white/10 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-zinc-400 block">
+                          Receiving {resolvedOnramp.coinLabel} Wallet Address
+                        </span>
+                        <span className="text-[11px] font-mono text-sky-300 break-all">
+                          {resolvedOnramp.walletAddress}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(resolvedOnramp.walletAddress, "onrampWallet")}
+                        className="px-3 py-2 bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-zinc-200 font-black text-[10px] uppercase tracking-wider rounded-lg inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        {copiedKey === "onrampWallet" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedKey === "onrampWallet" ? "Copied" : "Copy Wallet"}</span>
+                      </button>
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-2.5">
                     <a
@@ -1240,20 +1283,9 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                       className="flex-1 min-w-[220px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
                     >
                       <Smartphone className="w-4 h-4 shrink-0" />
-                      <span>Pay ${amount.toFixed(2)} via Apple Pay / Card</span>
+                      <span>Pay ${amount.toFixed(2)} via Ramp Network (Apple Pay / Card)</span>
                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                     </a>
-
-                    {resolvedOnramp.walletAddress && (
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(resolvedOnramp.walletAddress, "onrampWallet")}
-                        className="min-h-[46px] px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-zinc-200 font-black text-[10px] uppercase tracking-wider rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        {copiedKey === "onrampWallet" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedKey === "onrampWallet" ? "Wallet Copied" : `Copy ${resolvedOnramp.coinLabel} Wallet`}</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               ) : selectedMethod === "crypto" && (resolvedCryptoAddress || btcpayCheckoutUrl) ? (

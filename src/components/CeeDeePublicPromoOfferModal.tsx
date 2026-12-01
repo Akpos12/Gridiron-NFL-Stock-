@@ -601,7 +601,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     <CreditCard className="w-3 h-3" />
                     APPLE PAY / CARD
                   </span>
-                  <p className="font-bold text-white">MoonPay / Transak USDC</p>
+                  <p className="font-bold text-white">Ramp Network / Transak USDC</p>
                   <p className="text-[#94A3B8] leading-snug">
                     Pay with Apple Pay or Debit Card via our pre-filled fiat-to-USDC onramp partner.
                   </p>

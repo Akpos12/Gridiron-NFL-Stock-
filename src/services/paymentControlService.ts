@@ -115,6 +115,7 @@ export interface ControlRoomPaymentPresets {
   usdtAddress?: string;
   btcpayUrl?: string;
   onrampProvider?: "ramp" | "transak" | "custom";
+  rampHostApiKey?: string;
   onrampCustomUrl?: string;
   cardOnrampEnabled?: boolean;
   cardPaymentLink?: string;
@@ -143,7 +144,28 @@ export interface OnrampCheckoutConfig {
   url: string;
   providerLabel: string;
   walletAddress: string;
-  coinLabel: "USDC" | "BTC";
+  coinLabel: "USDC" | "BTC" | "USDT" | "ETH";
+  outAsset?: string;
+  walletLocked?: boolean;
+}
+
+function resolveRampOutAsset(
+  presets: ControlRoomPaymentPresets,
+  wallet: string,
+  coinLabel: "USDC" | "BTC" | "USDT" | "ETH"
+): string {
+  if (coinLabel === "BTC") return "BTC_BTC";
+  if (coinLabel === "ETH") return "ETH_ETH";
+  if (coinLabel === "USDT") return "ETH_USDT";
+  const net = (presets.usdcNetwork || "").toLowerCase();
+  const isEvm = /^0x[a-fA-F0-9]{40}$/.test(wallet);
+  if (net.includes("solana") || (!isEvm && wallet.length >= 32 && wallet.length <= 44)) {
+    return "SOLANA_USDC";
+  }
+  if (net.includes("base") && !net.includes("erc")) {
+    return "BASE_USDC";
+  }
+  return "ETH_USDC";
 }
 
 export function buildOnrampCheckoutUrl(
@@ -151,10 +173,23 @@ export function buildOnrampCheckoutUrl(
   amountUsd: number
 ): OnrampCheckoutConfig | null {
   if (!presets || presets.cardOnrampEnabled === false) return null;
-  const wallet = (presets.usdcAddress || presets.btcAddress || "").trim();
+  const wallet = (
+    presets.usdcAddress ||
+    presets.btcAddress ||
+    presets.usdtAddress ||
+    presets.ethAddress ||
+    ""
+  ).trim();
   const customUrl = presets.onrampCustomUrl?.trim();
   const amt = Math.max(10, Math.round((Number(amountUsd || 0) || 100) * 100) / 100);
-  const coinLabel: "USDC" | "BTC" = presets.usdcAddress?.trim() ? "USDC" : "BTC";
+  const cents = Math.round(amt * 100);
+  const coinLabel: "USDC" | "BTC" | "USDT" | "ETH" = presets.usdcAddress?.trim()
+    ? "USDC"
+    : presets.btcAddress?.trim()
+    ? "BTC"
+    : presets.usdtAddress?.trim()
+    ? "USDT"
+    : "ETH";
 
   if (customUrl) {
     const resolvedUrl = customUrl.includes("{amount}")
@@ -169,21 +204,67 @@ export function buildOnrampCheckoutUrl(
   }
 
   if (!wallet) return null;
-  const provider = presets.onrampProvider || "ramp";
+  const rawProvider = (presets.onrampProvider as string | undefined) || "ramp";
+  const provider = rawProvider === "moonpay" ? "ramp" : rawProvider;
+
   if (provider === "transak") {
     return {
       url: `https://global.transak.com/?cryptoCurrencyCode=${coinLabel}&fiatCurrency=USD&fiatAmount=${amt}&walletAddress=${encodeURIComponent(wallet)}`,
       providerLabel: "Transak (Apple Pay / Debit Card)",
       walletAddress: wallet,
       coinLabel,
+      walletLocked: true,
     };
   }
 
+  const outAsset = resolveRampOutAsset(presets, wallet, coinLabel);
+  const envRampKey =
+    typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_RAMP_HOST_API_KEY
+      ? String((import.meta as any).env.VITE_RAMP_HOST_API_KEY).trim()
+      : "";
+  const hostApiKey = (presets.rampHostApiKey || envRampKey || "").trim();
+
+  if (hostApiKey) {
+    const params = new URLSearchParams({
+      hostApiKey,
+      hostAppName: "NFL Gridiron Experience",
+      defaultFlow: "ONRAMP",
+      enabledFlows: "ONRAMP",
+      inAsset: "USD",
+      inAssetValue: String(cents),
+      outAsset,
+      enabledCryptoAssets: outAsset,
+      userAddress: wallet,
+    });
+    if (typeof window !== "undefined" && window.location.origin.startsWith("https://")) {
+      params.set("hostLogoUrl", `${window.location.origin}/postimages/341007003061882166.jpg`);
+      params.set("finalUrl", window.location.href);
+    }
+    return {
+      url: `https://app.rampnetwork.com/?${params.toString()}`,
+      providerLabel: "Ramp Network (Apple Pay / Debit Card)",
+      walletAddress: wallet,
+      coinLabel,
+      outAsset,
+      walletLocked: true,
+    };
+  }
+
+  const landingParams = new URLSearchParams({
+    defaultFlow: "ONRAMP",
+    enabledFlows: "ONRAMP",
+    outAsset,
+    inAsset: "USD",
+    inAssetValue: String(cents),
+  });
+
   return {
-    url: `https://ramp.network/buy`,
+    url: `https://app.rampnetwork.com/landing?${landingParams.toString()}`,
     providerLabel: "Ramp Network (Apple Pay / Debit Card)",
     walletAddress: wallet,
     coinLabel,
+    outAsset,
+    walletLocked: false,
   };
 }
 
