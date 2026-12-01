@@ -7247,7 +7247,6 @@ export default function App() {
                           onChange={(e) => setSelectedInquiryCategory(e.target.value)}
                           className="w-full bg-zinc-950 border border-white/10 rounded-2xl px-5 py-3.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-600 font-bold uppercase transition-all disabled:opacity-50 text-white"
                         >
-                          <option value="podcast">🎙️ Player Podcast Reservation & Studio Session</option>
                           <option value="player_experience">🏈 Player Private Experience & Custom Booking</option>
                           <option value="general">General Support & Customer Care</option>
                           <option value="passes">VIP Experiences & Match Passes</option>
