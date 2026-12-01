@@ -114,7 +114,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     ethAddress: "",
     usdtAddress: "",
     btcpayUrl: "",
-    onrampProvider: "moonpay",
+    onrampProvider: "ramp",
     onrampCustomUrl: "",
     cardOnrampEnabled: true,
     cardPaymentLink: "",
@@ -323,7 +323,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     } else if (m === "onramp") {
       const built = buildAdminDetailsFromPresets("onramp", p);
       setIdentifier(built?.identifier || "");
-      setRecipientName(built?.recipientName || "MoonPay (Apple Pay / Debit Card)");
+      setRecipientName(built?.recipientName || "Ramp Network (Apple Pay / Debit Card)");
       setMode(built?.mode || "Apple Pay / Card -> USDC (Zero-KYC)");
       setInstructions(built?.instructions || p.defaultInstructions || "Complete Apple Pay / Debit Card onramp checkout straight to our USDC wallet and upload receipt.");
     } else if (m === "card") {
@@ -1328,7 +1328,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       method === "zelle" ? "pay@example.com / (555) 000-0000" :
                       method === "paypal" ? "paypal@domain.com" :
                       method === "venmo" ? "@Username" :
-                      method === "onramp" ? "https://buy.moonpay.com/..." :
+                      method === "onramp" ? "https://buy.ramp.network/..." :
                       method === "card" ? "https://checkout.domain.com/... or Invoice Portal ID" : "0x... / bc1..."
                     }
                     value={identifier}
@@ -1660,11 +1660,11 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                   <select
-                    value={presetForm.onrampProvider || "moonpay"}
-                    onChange={(e) => setPresetForm({ ...presetForm, onrampProvider: e.target.value as "moonpay" | "transak" | "custom" })}
+                    value={presetForm.onrampProvider || "ramp"}
+                    onChange={(e) => setPresetForm({ ...presetForm, onrampProvider: e.target.value as "ramp" | "transak" | "custom" })}
                     className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-[11px] font-bold"
                   >
-                    <option value="moonpay">MoonPay (Auto Wallet)</option>
+                    <option value="ramp">Ramp Network (Auto Wallet)</option>
                     <option value="transak">Transak (Auto Wallet)</option>
                     <option value="custom">Custom Onramp URL</option>
                   </select>

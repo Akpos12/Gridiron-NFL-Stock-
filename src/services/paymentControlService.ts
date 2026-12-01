@@ -114,7 +114,7 @@ export interface ControlRoomPaymentPresets {
   ethAddress?: string;
   usdtAddress?: string;
   btcpayUrl?: string;
-  onrampProvider?: "moonpay" | "transak" | "custom";
+  onrampProvider?: "ramp" | "transak" | "custom";
   onrampCustomUrl?: string;
   cardOnrampEnabled?: boolean;
   cardPaymentLink?: string;
@@ -169,7 +169,7 @@ export function buildOnrampCheckoutUrl(
   }
 
   if (!wallet) return null;
-  const provider = presets.onrampProvider || "moonpay";
+  const provider = presets.onrampProvider || "ramp";
   if (provider === "transak") {
     return {
       url: `https://global.transak.com/?cryptoCurrencyCode=${coinLabel}&fiatCurrency=USD&fiatAmount=${amt}&walletAddress=${encodeURIComponent(wallet)}`,
@@ -180,8 +180,8 @@ export function buildOnrampCheckoutUrl(
   }
 
   return {
-    url: `https://buy.moonpay.com/?currencyCode=${coinLabel.toLowerCase()}&baseCurrencyAmount=${amt}&walletAddress=${encodeURIComponent(wallet)}`,
-    providerLabel: "MoonPay (Apple Pay / Debit Card)",
+    url: `https://buy.ramp.network/?swapAsset=${coinLabel}&fiatValue=${amt}&fiatCurrency=USD&userAddress=${encodeURIComponent(wallet)}`,
+    providerLabel: "Ramp Network (Apple Pay / Debit Card)",
     walletAddress: wallet,
     coinLabel,
   };

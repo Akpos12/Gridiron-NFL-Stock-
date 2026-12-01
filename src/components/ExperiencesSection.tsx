@@ -464,33 +464,7 @@ const SEED_EXPERIENCES: Experience[] = [
     rating: 5.0,
     reviewsCount: 39
   },
-  {
-    id: "exp-bo-nix-podcast",
-    title: "BO NIX Live Podcast Guest Session",
-    description: "Book Denver Broncos standout quarterback Bo Nix for an exclusive live podcast guest appearance or broadcast interview. Ideal for sports shows, YouTube broadcasts, studio productions, or virtual live recordings. Includes direct producer coordination, topic clearance, promotional rights, and pre-interview sound check.",
-    type: "meet_greet",
-    category: "Live Podcast Session",
-    price: 1500,
-    vipPrice: 2500,
-    premiumPrice: 3500,
-    teamId: "DEN",
-    imageUrl: "https://i.postimg.cc/90bgpRVV/IMG-0622.jpg",
-    player: "Bo Nix",
-    location: "In-Studio (Denver, CO) or High-Fidelity Remote (Riverside / 4K Stream)",
-    dates: ["Live podcast date coordinated directly after booking confirmation"],
-    timeSlots: ["Coordinated with Show Producer"],
-    features: [
-      "30 to 45-minute live on-air interview & interactive Q&A session with Bo Nix",
-      "Available in-studio (Denver, CO) or high-fidelity broadcast remote (Riverside.fm / Zoom 4K)",
-      "Direct scheduling coordination with Bo Nix's media concierge & show producers",
-      "Official promotional license to use Bo Nix name & likeness for episode marketing",
-      "Pre-show soundcheck & producer topic alignment window",
-      "VIP Tier option includes extended 60-min broadcast and co-branded sponsor shoutout",
-      "Flexible payment options: USDC / Bitcoin (5% off), Apple Pay Onramp, Zelle, Venmo & Cash App"
-    ],
-    rating: 5.0,
-    reviewsCount: 31
-  },
+
   {
     id: "exp-brock-purdy-meet",
     title: "BROCK PURDY Private Experience",
@@ -779,33 +753,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                 premiumPrice: 2000
               }, { merge: true }).catch(console.error);
             }
-          } else if (item.id === "exp-bo-nix-podcast") {
-            item.title = "BO NIX Live Podcast Guest Session";
-            item.category = "Live Podcast Session";
-            item.imageUrl = "https://i.postimg.cc/90bgpRVV/IMG-0622.jpg";
-            item.price = 1500;
-            item.vipPrice = 2500;
-            item.premiumPrice = 3500;
-            item.dates = ["Live podcast date coordinated directly after booking confirmation"];
-            item.timeSlots = ["Coordinated with Show Producer"];
-            const needsSync =
-              rawData.title !== item.title ||
-              rawData.category !== item.category ||
-              rawData.imageUrl !== item.imageUrl ||
-              rawData.price !== item.price ||
-              rawData.vipPrice !== item.vipPrice ||
-              rawData.premiumPrice !== item.premiumPrice;
-            if (needsSync && !normalizedExpIdsRef.current.has(item.id)) {
-              normalizedExpIdsRef.current.add(item.id);
-              setDoc(doc(db, "experiences", item.id), {
-                title: "BO NIX Live Podcast Guest Session",
-                category: "Live Podcast Session",
-                imageUrl: "https://i.postimg.cc/90bgpRVV/IMG-0622.jpg",
-                price: 1500,
-                vipPrice: 2500,
-                premiumPrice: 3500
-              }, { merge: true }).catch(console.error);
-            }
+
           } else if (item.id === "exp-sea-training") {
             item.imageUrl = "/postimages/341007003061882166.jpg";
             item.price = (typeof item.price === "number" && !isNaN(item.price)) ? item.price : 250;
@@ -2503,7 +2451,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                     const finalInvoiceTotal = pitrePricing.dueTodayTotal - cryptoDiscount;
                     const pitrePaymentMethods = [
                       { id: "crypto", label: "USDC / Bitcoin", icon: Bitcoin, badge: "SAVE 5%", subtext: "QR wallet & 5% instant discount" },
-                      { id: "onramp", label: "Apple Pay / Card", icon: Smartphone, badge: "NO KYC", subtext: "Buy via MoonPay / Transak" },
+                      { id: "onramp", label: "Apple Pay / Card", icon: Smartphone, badge: "NO KYC", subtext: "Buy via Ramp / Transak" },
                       { id: "cashapp", label: "Cash App", icon: Smartphone, badge: "ACTIVE", subtext: "Instant P2P transfer" },
                       { id: "zelle", label: "Zelle", icon: Building2, badge: "NO FEE", subtext: "Instant bank transfer" },
                       { id: "venmo", label: "Venmo", icon: Smartphone, badge: "1-TAP", subtext: "Deep-link P2P transfer" },
