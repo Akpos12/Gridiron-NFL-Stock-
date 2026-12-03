@@ -47,7 +47,7 @@ import { NFLImage } from "../utils/nflImages";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
-import { PaymentMethodType } from "../services/paymentControlService";
+import { PaymentMethodType, isP2PMethod } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
@@ -431,8 +431,8 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private experience date will be announced after confirmation",
       "Digital Platinum ticket card issued upon purchase",
       "Flexible installment options: Pay in Full ($1,000), 2 Payments ($550 × 2), or 3 Payments ($400 × 3)",
-      "Accepted Payment Options: USDC / Bitcoin (5% off), Card / Apple Pay, Zelle, Venmo & Cash App",
-      "Exclusive 5% instant discount applied for all Crypto (USDC, BTC, ETH, USDT) payments"
+      "Accepted Payment Options: Zelle & Cash App P2P (3% off), Venmo, PayPal & USDC / Bitcoin (5% off)",
+      "Instant 3% discount on P2P (Zelle, Cash App, Venmo, PayPal) or 5% discount on Crypto (USDC, BTC, ETH, USDT)"
     ],
     rating: 5.0,
     reviewsCount: 48
@@ -557,8 +557,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
   const paymentAvail = usePaymentAvailability();
 
-  // Official Payment Form State
-  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("crypto");
+  // Official Payment Form State (P2P First)
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("zelle");
   const [selectedCrypto, setSelectedCrypto] = useState<"btc" | "eth" | "usdt">("btc");
   const [senderName, setSenderName] = useState(() => localStorage.getItem("nfl_guest_sender_name") || "");
   const [buyerEmail, setBuyerEmail] = useState(() => localStorage.getItem("nfl_guest_buyer_email") || "");
@@ -581,7 +581,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
   useEffect(() => {
     if (!paymentAvail.loading && paymentTab === "card" && !paymentAvail.cardAllowed) {
       const preferred = paymentAvail.getPreferredDefaultMethod();
-      setPaymentTab(preferred === "slot_hold" ? "crypto" : preferred);
+      setPaymentTab(preferred === "slot_hold" ? "zelle" : preferred);
     }
   }, [paymentAvail.loading, paymentAvail.cardAllowed, paymentTab]);
 
@@ -1562,12 +1562,12 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       <span className="text-zinc-400">Req: Valid Photo ID · Age 18+ / Adult Supervision</span>
                       <span className="text-emerald-400 font-mono truncate">
                         {exp.id === "exp-jalen-pitre-meet" || exp.player?.toLowerCase().includes("pitre") || exp.title?.toLowerCase().includes("pitre")
-                          ? "USDC / BTC (5% OFF) · Apple Pay · Cash App · Zelle"
+                          ? "Zelle · Cash App (3% OFF) · USDC / BTC (5% OFF)"
                           : exp.id === "exp-bo-nix-meet" || exp.id === "exp-brock-purdy-meet" || ((exp.title?.toLowerCase().includes("bo nix") || exp.title?.toLowerCase().includes("brock purdy")) && (exp.title?.toLowerCase().includes("private") || exp.category?.toLowerCase().includes("private")))
-                            ? "USDC / BTC (5% OFF) · Apple Pay · Cash App · Zelle"
+                            ? "Zelle · Cash App (3% OFF) · USDC / BTC (5% OFF)"
                             : exp.id === "exp-bo-nix-podcast" || exp.title?.toLowerCase().includes("podcast")
-                              ? "Remote / Studio · USDC / BTC · Apple Pay · P2P"
-                              : "USDC / BTC · Apple Pay · Zelle · Venmo · Cash App"}
+                              ? "Remote / Studio · P2P (3% OFF) · USDC / BTC (5% OFF)"
+                              : "Zelle · Cash App (3% OFF) · Venmo · USDC / BTC (5% OFF)"}
                       </span>
                     </div>
                   </div>
@@ -2447,15 +2447,25 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                   if (isJalenPitreSelected) {
                     const pitrePricing = getJalenPitrePricing();
                     const isCrypto = paymentTab === "crypto";
-                    const cryptoDiscount = isCrypto ? Math.round(pitrePricing.dueTodayTotal * 0.05) : 0;
+                    const isP2P = isP2PMethod(paymentTab);
+                    const discountPercent = isCrypto ? 5 : isP2P ? 3 : 0;
+                    const cryptoDiscount = discountPercent > 0 ? Math.round(pitrePricing.dueTodayTotal * (discountPercent / 100)) : 0;
                     const finalInvoiceTotal = pitrePricing.dueTodayTotal - cryptoDiscount;
                     const pitrePaymentMethods = [
+                      ...(paymentAvail.hasZellePreset
+                        ? [{ id: "zelle", label: "Zelle", icon: Building2, badge: "FIRST · 3% OFF", subtext: "Instant P2P · 3% discount" }]
+                        : []),
+                      { id: "cashapp", label: "Cash App", icon: Smartphone, badge: "SAVE 3%", subtext: "Instant P2P · 3% discount" },
+                      ...(paymentAvail.hasVenmoPreset
+                        ? [{ id: "venmo", label: "Venmo", icon: Smartphone, badge: "SAVE 3%", subtext: "1-Tap P2P · 3% discount" }]
+                        : []),
+                      ...(paymentAvail.hasPaypalPreset
+                        ? [{ id: "paypal", label: "PayPal", icon: Wallet, badge: "SAVE 3%", subtext: "Direct P2P · 3% discount" }]
+                        : []),
                       { id: "crypto", label: "USDC / Bitcoin", icon: Bitcoin, badge: "SAVE 5%", subtext: "QR wallet & 5% instant discount" },
-                      { id: "onramp", label: "Card / Apple Pay", icon: CreditCard, badge: "INSTANT", subtext: "Visa, Mastercard & Apple Pay" },
-                      { id: "cashapp", label: "Cash App", icon: Smartphone, badge: "ACTIVE", subtext: "Instant P2P transfer" },
-                      { id: "zelle", label: "Zelle", icon: Building2, badge: "NO FEE", subtext: "Instant bank transfer" },
-                      { id: "venmo", label: "Venmo", icon: Smartphone, badge: "1-TAP", subtext: "Deep-link P2P transfer" },
-                      { id: "paypal", label: "PayPal", icon: Wallet, badge: "ACTIVE", subtext: "Instant PayPal.me transfer" },
+                      ...(paymentAvail.hasOnrampReady
+                        ? [{ id: "onramp", label: "Card / Apple Pay", icon: CreditCard, badge: "INSTANT", subtext: "Visa, Mastercard & Apple Pay" }]
+                        : []),
                       ...(paymentAvail.cardAllowed
                         ? [{ id: "card", label: "Card Checkout", icon: CreditCard, badge: "CARD", subtext: "Visa & Mastercard checkout" }]
                         : [])
@@ -2505,11 +2515,11 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           </div>
                         )}
 
-                        {isCrypto && cryptoDiscount > 0 && (
+                        {discountPercent > 0 && cryptoDiscount > 0 && (
                           <div className="flex justify-between items-center text-xs font-bold uppercase tracking-wider text-emerald-400 bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-500/20">
                             <span className="flex items-center gap-1.5">
                               <Percent className="w-3.5 h-3.5 text-emerald-400" />
-                              Crypto Payment Discount (5%)
+                              {isCrypto ? "Crypto Payment Discount (5%)" : "P2P Instant Discount (3%)"}
                             </span>
                             <span className="font-mono font-black">-${cryptoDiscount.toLocaleString()} USD</span>
                           </div>
@@ -2525,7 +2535,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             </span>
                           </div>
                           <div className="text-right">
-                            {isCrypto && cryptoDiscount > 0 && (
+                            {discountPercent > 0 && cryptoDiscount > 0 && (
                               <span className="text-xs font-mono text-zinc-500 line-through block">
                                 ${pitrePricing.dueTodayTotal.toLocaleString()} USD
                               </span>
@@ -2684,7 +2694,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             <span>All Payment Channels Active — Choose Any Preferred Option</span>
                           </div>
                           <span className="text-[9px] font-mono font-bold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded uppercase">
-                            5% Off With Crypto
+                            3% Off P2P · 5% Off Crypto
                           </span>
                         </div>
 
@@ -2723,8 +2733,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           })}
                         </div>
 
-                        {/* Bitcoin 5% Exclusive Discount Banner */}
-                        {isCrypto && (
+                        {/* P2P 3% / Crypto 5% Instant Discount Banner */}
+                        {(isCrypto || isP2P) && cryptoDiscount > 0 && (
                           <div className="p-3.5 bg-emerald-950/40 border border-emerald-500/30 rounded-2xl flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
                               <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
@@ -2732,13 +2742,13 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               </div>
                               <div>
                                 <p className="text-[11px] font-black uppercase text-white tracking-wide flex items-center gap-1.5">
-                                  5% Bitcoin Payment Discount Applied
+                                  {discountPercent}% {isCrypto ? "Crypto" : "P2P"} Payment Discount Applied
                                   <span className="text-[8px] px-1.5 py-0.5 bg-emerald-500 text-black font-black rounded">
                                     SAVE ${cryptoDiscount} USD
                                   </span>
                                 </p>
                                 <p className="text-[9px] text-zinc-400 font-medium">
-                                  Attached exclusively to Bitcoin (BTC) payments for {selectedExp.title}.
+                                  Applied directly to your {paymentTab.toUpperCase()} booking for {selectedExp.title}.
                                 </p>
                               </div>
                             </div>
@@ -2757,8 +2767,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               customerPhone={buyerPhone}
                               playerName={selectedExp.player}
                               onCustomerDetailsNeeded={validateExperienceFieldsForStripe}
-                              onReturnToOptions={() => setPaymentTab("crypto")}
-                              onSwitchToOnramp={() => setPaymentTab("onramp")}
+                              onReturnToOptions={() => setPaymentTab("zelle")}
+                              onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
                               onSwitchToBitcoin={() => setPaymentTab("crypto")}
                               onContactSupport={() => setSelectedExp(null)}
                               onVerifiedSuccess={handleStripeExperienceVerified}
@@ -2890,8 +2900,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                   const originalGross = origRate * guestsNum;
                   const grossTotal = effRate * guestsNum;
                   const promoSavings = originalGross - grossTotal;
-                  const isDirectPay = paymentTab !== "card";
-                  const directSavings = isDirectPay ? Math.round(grossTotal * 0.05) : 0;
+                  const directDiscountPercent =
+                    paymentTab === "crypto" ? 5 : isP2PMethod(paymentTab) ? 3 : 0;
+                  const isDirectPay = directDiscountPercent > 0;
+                  const directSavings = isDirectPay ? Math.round(grossTotal * (directDiscountPercent / 100)) : 0;
                   const finalInvoiceTotal = grossTotal - directSavings;
 
                   return (
@@ -2940,7 +2952,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 p-2.5 rounded-xl border border-emerald-500/20">
                           <span className="flex items-center gap-1.5">
                             <Percent className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Direct-Pay Discount (5% OFF)</span>
+                            <span>Direct-Pay Discount ({directDiscountPercent}% OFF)</span>
                           </span>
                           <span className="font-mono font-black">-${directSavings.toLocaleString()} USD</span>
                         </div>
@@ -2957,7 +2969,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             )}
                             {isDirectPay && (
                               <span className="text-[9px] text-emerald-400 font-bold uppercase block">
-                                5% Instant Discount Applied ({paymentTab.toUpperCase()})
+                                {directDiscountPercent}% Instant Discount Applied ({paymentTab.toUpperCase()})
                               </span>
                             )}
                           </div>
@@ -3127,7 +3139,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
                     {/* STEP 2: OFFICIAL PAYMENT CHANNELS */}
                     <div className="space-y-4 pt-2">
-                      {/* 5% Direct-Pay Promo Banner */}
+                      {/* P2P 3% & Crypto 5% Direct-Pay Promo Banner */}
                       <div className="p-3 bg-gradient-to-r from-emerald-950/80 via-emerald-900/40 to-zinc-950 border border-emerald-500/30 rounded-2xl flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
@@ -3135,11 +3147,11 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           </div>
                           <div>
                             <div className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                              <span>SAVE 5% OFF YOUR ENTIRE ORDER</span>
+                              <span>SAVE 3% WITH P2P · 5% WITH CRYPTO</span>
                               <span className="text-[9px] bg-emerald-500 text-black px-1.5 py-0.5 rounded font-black">INSTANT</span>
                             </div>
                             <p className="text-[10px] text-zinc-400 font-medium">
-                              Pay via <strong className="text-white">USDC / Bitcoin, Card / Apple Pay, Cash App, Zelle, Venmo, or PayPal</strong> to instantly receive 5% off at checkout.
+                              Pay via <strong className="text-white">Zelle, Cash App, Venmo, or PayPal</strong> for 3% off instantly, or <strong className="text-white">USDC / Bitcoin</strong> for 5% off.
                             </p>
                           </div>
                         </div>
@@ -3155,15 +3167,23 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         </span>
                       </div>
 
-                      {/* Payment Method Selector Tabs */}
+                      {/* Payment Method Selector Tabs (P2P First) */}
                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                         {[
+                          ...(paymentAvail.hasZellePreset
+                            ? [{ id: "zelle", label: "Zelle", badge: "FIRST · 3% OFF", icon: Building2 }]
+                            : []),
+                          { id: "cashapp", label: "Cash App", badge: "SAVE 3%", icon: Smartphone },
+                          ...(paymentAvail.hasVenmoPreset
+                            ? [{ id: "venmo", label: "Venmo", badge: "SAVE 3%", icon: Smartphone }]
+                            : []),
+                          ...(paymentAvail.hasPaypalPreset
+                            ? [{ id: "paypal", label: "PayPal", badge: "SAVE 3%", icon: Wallet }]
+                            : []),
                           { id: "crypto", label: "USDC / BTC", badge: "SAVE 5%", icon: Bitcoin },
-                          { id: "onramp", label: "Card / Apple Pay", badge: "INSTANT", icon: CreditCard },
-                          { id: "cashapp", label: "Cash App", badge: "SAVE 5%", icon: Smartphone },
-                          { id: "zelle", label: "Zelle", badge: "SAVE 5%", icon: Building2 },
-                          { id: "venmo", label: "Venmo", badge: "SAVE 5%", icon: Smartphone },
-                          { id: "paypal", label: "PayPal", badge: "SAVE 5%", icon: Wallet },
+                          ...(paymentAvail.hasOnrampReady
+                            ? [{ id: "onramp", label: "Card / Apple Pay", badge: "INSTANT", icon: CreditCard }]
+                            : []),
                           ...(paymentAvail.cardAllowed
                             ? [{ id: "card", label: "Card Checkout", badge: "", icon: CreditCard }]
                             : [])
@@ -3211,8 +3231,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             customerPhone={buyerPhone}
                             playerName={selectedExp.player}
                             onCustomerDetailsNeeded={validateExperienceFieldsForStripe}
-                            onReturnToOptions={() => setPaymentTab("crypto")}
-                            onSwitchToOnramp={() => setPaymentTab("onramp")}
+                            onReturnToOptions={() => setPaymentTab("zelle")}
+                            onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
                             onSwitchToBitcoin={() => setPaymentTab("crypto")}
                             onContactSupport={() => setSelectedExp(null)}
                             onVerifiedSuccess={handleStripeExperienceVerified}

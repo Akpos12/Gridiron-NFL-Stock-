@@ -5,6 +5,7 @@ import {
   buildOnrampCheckoutUrl,
   fetchPaymentGatewayStatus,
   getConfiguredZeroKycMethods,
+  mergeDefaultControlRoomPresets,
   subscribeToControlRoomPaymentPresets,
 } from "../services/paymentControlService";
 
@@ -33,7 +34,9 @@ export interface PaymentAvailabilityState {
 export function usePaymentAvailability(options?: { hideCashApp?: boolean }): PaymentAvailabilityState {
   const [stripeConfigured, setStripeConfigured] = useState(false);
   const [configLoaded, setConfigLoaded] = useState(false);
-  const [presets, setPresets] = useState<ControlRoomPaymentPresets | null>(null);
+  const [presets, setPresets] = useState<ControlRoomPaymentPresets | null>(() =>
+    mergeDefaultControlRoomPresets(null)
+  );
   const [presetsLoaded, setPresetsLoaded] = useState(false);
 
   useEffect(() => {
@@ -52,7 +55,7 @@ export function usePaymentAvailability(options?: { hideCashApp?: boolean }): Pay
 
     const unsub = subscribeToControlRoomPaymentPresets((data) => {
       if (!active) return;
-      setPresets(data);
+      setPresets(data || mergeDefaultControlRoomPresets(null));
       setPresetsLoaded(true);
     });
 
@@ -93,25 +96,25 @@ export function usePaymentAvailability(options?: { hideCashApp?: boolean }): Pay
       hideCashApp?: boolean;
       allowSlotHold?: boolean;
     }): PaymentMethodType | "slot_hold" => {
-      if (cardAllowed) return "card";
-      if (hasCryptoPreset) return "crypto";
-      if (hasOnrampReady) return "onramp";
       if (hasZellePreset) return "zelle";
-      if (hasVenmoPreset) return "venmo";
       if (hasCashAppPreset && !prefs?.hideCashApp) return "cashapp";
+      if (hasVenmoPreset) return "venmo";
       if (hasPaypalPreset) return "paypal";
+      if (hasCryptoPreset) return "crypto";
       if (hasBankPreset) return "bank";
-      return prefs?.allowSlotHold ? "slot_hold" : "crypto";
+      if (cardAllowed) return "card";
+      if (hasOnrampReady) return "onramp";
+      return prefs?.allowSlotHold ? "slot_hold" : "zelle";
     },
     [
       cardAllowed,
-      hasCryptoPreset,
-      hasOnrampReady,
       hasZellePreset,
-      hasVenmoPreset,
       hasCashAppPreset,
+      hasVenmoPreset,
       hasPaypalPreset,
+      hasCryptoPreset,
       hasBankPreset,
+      hasOnrampReady,
     ]
   );
 

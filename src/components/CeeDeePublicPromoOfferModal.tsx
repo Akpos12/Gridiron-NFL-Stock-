@@ -18,11 +18,13 @@ import {
   QrCode,
 } from "lucide-react";
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
-import { recordCeeDeeSlotHold } from "../services/paymentControlService";
+import { recordCeeDeeSlotHold, DEFAULT_ZELLE_EMAIL, DEFAULT_CASHAPP_TAG } from "../services/paymentControlService";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
 import { cn } from "../lib/utils";
 
 export const CEEDEE_REGULAR_TICKET_USD = 100;
+export const CEEDEE_P2P_DISCOUNT_USD = 3;
+export const CEEDEE_P2P_TICKET_USD = 97;
 export const CEEDEE_CRYPTO_DISCOUNT_USD = 5;
 export const CEEDEE_DISCOUNTED_TICKET_USD = 95;
 export const CEEDEE_SIGNED_JERSEY_ADDON_USD = 195;
@@ -31,7 +33,7 @@ export interface CeeDeePromoSelection {
   includeJersey: boolean;
   totalUsd: number;
   discountUsd: number;
-  paymentPreference: "crypto" | "regular" | "other_methods";
+  paymentPreference: "p2p" | "crypto" | "regular" | "other_methods";
   customerName?: string;
   customerEmail?: string;
 }
@@ -116,6 +118,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
   const hasValidForm = trimmedName.length >= 2 && isValidEmail;
 
   const jerseyAddonTotal = includeJersey ? CEEDEE_SIGNED_JERSEY_ADDON_USD : 0;
+  const p2pTotal = CEEDEE_P2P_TICKET_USD + jerseyAddonTotal;
   const discountedTotal = CEEDEE_DISCOUNTED_TICKET_USD + jerseyAddonTotal;
   const regularTotal = CEEDEE_REGULAR_TICKET_USD + jerseyAddonTotal;
 
@@ -154,6 +157,22 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     onCustomerDetailsChange?.(trimmedName, trimmedEmail);
   };
 
+  const handleClaimP2POffer = () => {
+    if (!hasValidForm) {
+      handleValidationFailure();
+      return;
+    }
+    persistLocalCustomerDetails();
+    onSelectOffer({
+      includeJersey,
+      totalUsd: p2pTotal,
+      discountUsd: CEEDEE_P2P_DISCOUNT_USD,
+      paymentPreference: "p2p",
+      customerName: trimmedName,
+      customerEmail: trimmedEmail,
+    });
+  };
+
   const handleClaimCryptoOffer = () => {
     if (!hasValidForm) {
       handleValidationFailure();
@@ -178,8 +197,8 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     persistLocalCustomerDetails();
     onSelectOffer({
       includeJersey,
-      totalUsd: regularTotal,
-      discountUsd: 0,
+      totalUsd: p2pTotal,
+      discountUsd: CEEDEE_P2P_DISCOUNT_USD,
       paymentPreference: pref,
       customerName: trimmedName,
       customerEmail: trimmedEmail,
@@ -285,7 +304,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   CEEDÉE LAMB PUBLIC MEET &amp; GREET
                 </h2>
                 <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1.5 leading-relaxed max-w-2xl">
-                  In-person Cowboys fan event at AT&amp;T Stadium. Save <strong className="text-white">5% ($95)</strong> with instant USDC or Bitcoin checkout, or pay <strong className="text-white">$100</strong> with Card / Apple Pay, Zelle, or Venmo.
+                  In-person Cowboys fan event at AT&amp;T Stadium. Save <strong className="text-white">3% ($97)</strong> with instant P2P checkout via <strong className="text-white">Zelle</strong> ({DEFAULT_ZELLE_EMAIL}) or <strong className="text-white">Cash App</strong> ({DEFAULT_CASHAPP_TAG}), or save <strong className="text-white">5% ($95)</strong> with USDC / Bitcoin.
                 </p>
               </div>
 
@@ -294,28 +313,28 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
 
             {/* 2. Pass Rate & Optional Signed Jersey Add-On */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-              {/* Left: Admission Details & 5% Crypto Breakdown */}
+              {/* Left: Admission Details & 3% P2P Breakdown */}
               <div className="md:col-span-5 rounded-2xl border border-[#7DD3FC]/30 bg-gradient-to-br from-[#07142E] to-[#030917] p-4 sm:p-5 flex flex-col justify-between gap-4">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD]">
                       Event Admission
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#003594] border border-[#7DD3FC]/40 text-[10px] font-black uppercase text-white">
-                      5% Off Crypto
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black uppercase text-emerald-300">
+                      3% Off P2P
                     </span>
                   </div>
 
                   <div className="flex items-baseline gap-2.5 pt-1">
                     <span className="font-mono font-black text-white text-4xl leading-none tabular-nums">
-                      $95.00
+                      $97.00
                     </span>
                     <span className="font-mono text-sm text-[#94A3B8] line-through tabular-nums">
                       $100.00
                     </span>
                   </div>
                   <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
-                    Includes confirmed December 26th meet &amp; greet entry at AT&amp;T Stadium. Card / Apple Pay, Zelle, and Venmo check out at the standard $100.00 rate.
+                    Includes confirmed December 26th meet &amp; greet entry at AT&amp;T Stadium. Instant P2P via <strong className="text-white">Zelle</strong> or <strong className="text-white">Cash App</strong> is 3% off ($97.00); USDC / Bitcoin is 5% off ($95.00).
                   </p>
                 </div>
 
@@ -425,9 +444,9 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     ${regularTotal.toFixed(2)}
                   </span>
                   <span className="text-lg font-mono font-black text-white tabular-nums">
-                    ${discountedTotal.toFixed(2)}
+                    ${p2pTotal.toFixed(2)}
                   </span>
-                  <span className="text-[10px] font-bold uppercase text-[#7DD3FC]">w/ Crypto</span>
+                  <span className="text-[10px] font-bold uppercase text-emerald-300">w/ P2P (3% Off)</span>
                 </div>
               </div>
 
@@ -488,20 +507,20 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={handleClaimCryptoOffer}
+                  onClick={handleClaimP2POffer}
                   className="min-h-[52px] px-5 py-3.5 rounded-xl bg-gradient-to-r from-white via-[#E2E8F0] to-white hover:brightness-105 text-[#040B1A] font-black text-xs sm:text-sm uppercase tracking-wider shadow-[0_12px_28px_-8px_rgba(226,232,240,0.4)] border border-white flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
-                  <QrCode className="w-4 h-4 shrink-0 text-[#003594]" />
-                  <span>USDC / BTC (5% Off) — ${discountedTotal.toFixed(2)}</span>
+                  <ShieldCheck className="w-4 h-4 shrink-0 text-[#003594]" />
+                  <span>Zelle / Cash App P2P (3% Off) — ${p2pTotal.toFixed(2)}</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => handleSelectOtherMethods("other_methods")}
+                  onClick={handleClaimCryptoOffer}
                   className="min-h-[52px] px-5 py-3.5 rounded-xl bg-[#003594] hover:bg-[#1D4ED8] border border-[#7DD3FC]/45 text-xs sm:text-sm font-black uppercase tracking-wider text-white transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
-                  <CreditCard className="w-4 h-4 shrink-0 text-[#93C5FD]" />
-                  <span>Card / Apple Pay, Zelle · ${regularTotal.toFixed(2)}</span>
+                  <QrCode className="w-4 h-4 shrink-0 text-[#93C5FD]" />
+                  <span>USDC / BTC (5% Off) — ${discountedTotal.toFixed(2)}</span>
                 </button>
               </div>
 
@@ -563,16 +582,16 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                       onClick={() =>
                         onSelectOffer({
                           includeJersey,
-                          totalUsd: holdConfirmed.amount,
-                          discountUsd: 0,
-                          paymentPreference: "other_methods",
+                          totalUsd: p2pTotal,
+                          discountUsd: CEEDEE_P2P_DISCOUNT_USD,
+                          paymentPreference: "p2p",
                           customerName: trimmedName,
                           customerEmail: trimmedEmail,
                         })
                       }
                       className="min-h-[42px] px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#030816] font-black text-xs uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <span>Pay Now Instead (${holdConfirmed.amount.toFixed(2)})</span>
+                      <span>Pay Now via P2P (${p2pTotal.toFixed(2)} · 3% Off)</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     <button

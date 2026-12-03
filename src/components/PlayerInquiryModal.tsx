@@ -56,7 +56,8 @@ import {
   DAY_MS,
   PaymentSession,
   PaymentMethodType,
-  SAVED_SESSIONS_EVENT
+  SAVED_SESSIONS_EVENT,
+  isP2PMethod
 } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import {
@@ -158,8 +159,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   const [inquiryObjective, setInquiryObjective] = useState<string>(initialObjective || INQUIRY_OBJECTIVES[0]);
   const [specialNotes, setSpecialNotes] = useState(initialSpecialNotes || "");
 
-  // Payment State (Zero-KYC channels prioritized when Card is disabled)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType | "slot_hold" | null>("crypto");
+  // Payment State (P2P prioritized first with 3% off)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType | "slot_hold" | null>("zelle");
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
@@ -210,13 +211,14 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       (s.itemTitle || "").toLowerCase().includes("ceedee");
     const allowedMethods: string[] = [
       ...(paymentAvail.cardAllowed ? ["card"] : []),
-      "crypto",
-      "onramp",
       "zelle",
-      "paypal",
+      "cashapp",
       "venmo",
+      "paypal",
+      "crypto",
       "bank",
-      ...(isSessionCeeDee ? ["slot_hold"] : ["cashapp"]),
+      ...(paymentAvail.hasOnrampReady ? ["onramp"] : []),
+      ...(isSessionCeeDee ? ["slot_hold"] : []),
     ];
     if (s.status === "slot_reserved") {
       setPaymentMethod("slot_hold");
@@ -232,7 +234,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
     } else {
       setPaymentMethod(
         paymentAvail.getPreferredDefaultMethod({
-          hideCashApp: isSessionCeeDee,
+          hideCashApp: false,
           allowSlotHold: isSessionCeeDee,
         })
       );
@@ -251,7 +253,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         isCeeDee && inquiryObjective.toLowerCase().includes("public meet");
       setPaymentMethod(
         paymentAvail.getPreferredDefaultMethod({
-          hideCashApp: isCeeDee,
+          hideCashApp: false,
           allowSlotHold: isPublicCeeDee,
         })
       );
@@ -309,7 +311,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       isInitialCeeDee &&
       (initialObjective || "").toLowerCase().includes("public meet");
     const preferredDefault = paymentAvail.getPreferredDefaultMethod({
-      hideCashApp: isInitialCeeDee,
+      hideCashApp: false,
       allowSlotHold: isInitialPublicCeeDee,
     });
 
@@ -317,13 +319,14 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       setCheckoutSessionId(initialSessionId);
       const allowedInitial: string[] = [
         ...(paymentAvail.cardAllowed ? ["card"] : []),
-        "crypto",
-        "onramp",
         "zelle",
-        "paypal",
+        "cashapp",
         "venmo",
+        "paypal",
+        "crypto",
         "bank",
-        ...(isInitialCeeDee ? ["slot_hold"] : ["cashapp"]),
+        ...(paymentAvail.hasOnrampReady ? ["onramp"] : []),
+        ...(isInitialCeeDee ? ["slot_hold"] : []),
       ];
       setPaymentMethod(
         initialPaymentMethod && allowedInitial.includes(initialPaymentMethod)
@@ -438,10 +441,11 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   const effectiveVenue = isPublicCeeDeeMeetGreet ? "AT&T Stadium · Arlington, Texas" : "Hospitality Concierge Scheduling Queue";
 
   // Calculate price dynamically:
-  // - Standard: $100 ($95 w/ USDC / Bitcoin 5% off)
-  // - CeeDee Public Meet & Greet Promo: $95 w/ USDC / Bitcoin 5% off + optional $195 Signed Jersey add-on
+  // - Standard: $100 ($97 w/ P2P 3% off, $95 w/ USDC / Bitcoin 5% off)
+  // - CeeDee Public Meet & Greet Promo: optional $195 Signed Jersey add-on
   const isCrypto = paymentMethod === "crypto";
-  const ticketBasePrice = isCrypto ? 95 : 100;
+  const isP2P = isP2PMethod(paymentMethod);
+  const ticketBasePrice = isCrypto ? 95 : isP2P ? 97 : 100;
   const signedJerseyAddonPrice =
     isPublicCeeDeeMeetGreet && includeSignedJersey ? CEEDEE_SIGNED_JERSEY_ADDON_USD : 0;
   const finalPrice = ticketBasePrice + signedJerseyAddonPrice;
@@ -464,14 +468,16 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       // ignore storage errors
     }
 
-    if (selection.paymentPreference === "crypto") {
+    if (selection.paymentPreference === "p2p") {
+      setPaymentMethod("zelle");
+    } else if (selection.paymentPreference === "crypto") {
       setPaymentMethod("crypto");
     } else if (selection.paymentPreference === "other_methods") {
-      setPaymentMethod(paymentAvail.hasOnrampReady ? "onramp" : null);
+      setPaymentMethod(paymentAvail.hasOnrampReady ? "onramp" : "zelle");
     } else {
       setPaymentMethod(
         paymentAvail.getPreferredDefaultMethod({
-          hideCashApp: isCeeDeeMeetGreet,
+          hideCashApp: false,
           allowSlotHold: isPublicCeeDeeMeetGreet,
         })
       );
@@ -588,7 +594,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
     } else if (!paymentMethod || (paymentMethod === "card" && !paymentAvail.cardAllowed)) {
       setPaymentMethod(
         paymentAvail.getPreferredDefaultMethod({
-          hideCashApp: isCeeDeeMeetGreet,
+          hideCashApp: false,
           allowSlotHold: isPublicCeeDeeMeetGreet,
         })
       );
@@ -1607,21 +1613,17 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
                         <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 1 · Select Payment</span>
                         <p className="text-zinc-300 mt-0.5 leading-snug">
-                          {paymentAvail.cardAllowed
-                            ? isCeeDeeMeetGreet
-                              ? "Pay via Card / Apple Pay, USDC / Bitcoin (5% off), Zelle/Venmo, or a 4–5 Day Slot Hold."
-                              : "Pay via Card / Apple Pay, USDC / Bitcoin (5% off), Cash App, or Zelle."
-                            : isCeeDeeMeetGreet
-                            ? "Zero-KYC checkout via Card / Apple Pay, USDC / Bitcoin (5% off), Zelle/Venmo, or 4–5 Day Slot Hold."
-                            : "Zero-KYC checkout via Card / Apple Pay, USDC / Bitcoin (5% off), Cash App, Zelle, or Venmo."}
+                          {isCeeDeeMeetGreet
+                            ? "Pay via Zelle or Cash App P2P (3% off · $97), USDC / Bitcoin (5% off · $95), Venmo/PayPal, or a 4–5 Day Slot Hold."
+                            : "Pay via Zelle or Cash App P2P (3% off · $97), USDC / Bitcoin (5% off · $95), Venmo, or PayPal."}
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
                         <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 2 · Verify Transaction</span>
                         <p className="text-zinc-300 mt-0.5 leading-snug">
                           {paymentAvail.cardAllowed
-                            ? "Card payments confirm automatically; manual transfers require genuine receipt upload before verification."
-                            : "USDC/Crypto, Card / Apple Pay, and 1-tap P2P transfers require zero personal ID — upload your receipt or payment reference for rapid confirmation."}
+                            ? "Card payments confirm automatically; P2P & Crypto transfers confirm rapidly once you upload 1 receipt."
+                            : "Zelle, Cash App P2P (3% off), and USDC/Crypto require zero personal ID — upload 1 receipt or payment reference for rapid confirmation."}
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
@@ -1750,11 +1752,26 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 </>
               )}
 
-              {/* Payment Methods Tabs */}
+              {/* Payment Methods Tabs (P2P First · 3% Off) */}
               {(() => {
                 const channelTabs = [
                   ...(paymentAvail.cardAllowed
                     ? [{ id: "card", name: "Stripe (Card)", badge: "DEBIT / CREDIT", icon: CreditCard }]
+                    : []),
+                  ...(paymentAvail.hasZellePreset
+                    ? [{ id: "zelle", name: "Zelle", badge: "FIRST CHOICE · 3% OFF", icon: DollarSign }]
+                    : []),
+                  {
+                    id: "cashapp",
+                    name: "Cash App",
+                    badge: "INSTANT P2P · 3% OFF",
+                    icon: Smartphone,
+                  },
+                  ...(paymentAvail.hasVenmoPreset
+                    ? [{ id: "venmo", name: "Venmo", badge: "INSTANT P2P · 3% OFF", icon: Smartphone }]
+                    : []),
+                  ...(paymentAvail.hasPaypalPreset
+                    ? [{ id: "paypal", name: "PayPal", badge: "DIRECT P2P · 3% OFF", icon: Send }]
                     : []),
                   {
                     id: "crypto",
@@ -1762,6 +1779,9 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     badge: paymentAvail.hasCryptoPreset ? "INSTANT · 5% OFF" : "QR · 5% OFF",
                     icon: QrCode,
                   },
+                  ...(paymentAvail.hasBankPreset
+                    ? [{ id: "bank", name: "Bank Wire", badge: "DIRECT ACH", icon: Building2 }]
+                    : []),
                   ...(paymentAvail.hasOnrampReady
                     ? [{
                         id: "onramp",
@@ -1769,26 +1789,6 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         badge: "VISA / APPLE PAY",
                         icon: CreditCard,
                       }]
-                    : []),
-                  ...(paymentAvail.hasZellePreset
-                    ? [{ id: "zelle", name: "Zelle", badge: "INSTANT · 0 FEE", icon: DollarSign }]
-                    : []),
-                  ...(paymentAvail.hasPaypalPreset
-                    ? [{ id: "paypal", name: "PayPal", badge: "DIRECT P2P", icon: Send }]
-                    : []),
-                  ...(!isCeeDeeMeetGreet
-                    ? [{
-                        id: "cashapp",
-                        name: "Cash App",
-                        badge: paymentAvail.hasCashAppPreset ? "INSTANT P2P" : "DIRECT P2P",
-                        icon: Smartphone,
-                      }]
-                    : []),
-                  ...(paymentAvail.hasVenmoPreset
-                    ? [{ id: "venmo", name: "Venmo", badge: "INSTANT P2P", icon: Smartphone }]
-                    : []),
-                  ...(paymentAvail.hasBankPreset
-                    ? [{ id: "bank", name: "Bank Wire", badge: "DIRECT ACH", icon: Building2 }]
                     : []),
                   ...(isPublicCeeDeeMeetGreet
                     ? [{ id: "slot_hold", name: "Reserve Spot", badge: "PAY IN 4–5 DAYS", icon: Clock }]
@@ -1798,11 +1798,11 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 return (
                   <div className="space-y-3">
                     <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 flex items-center justify-between gap-2">
-                      <span>Select Payment Channel (Zero-KYC Ready)</span>
+                      <span>Select Payment Channel (P2P Priority)</span>
                       <span className="text-[9px] font-mono text-emerald-400">
                         {isPublicCeeDeeMeetGreet && includeSignedJersey
                           ? `TOTAL DUE: $${finalPrice}.00`
-                          : "5% OFF WITH USDC / BITCOIN ($95)"}
+                          : "3% OFF P2P ($97) · 5% OFF CRYPTO ($95)"}
                       </span>
                     </label>
 
@@ -1935,53 +1935,32 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                             type="button"
                             onClick={() => {
                               setCheckoutSessionId(activeHoldConfirmation.sessionId);
-                              setPaymentMethod("crypto");
+                              setPaymentMethod("zelle");
+                            }}
+                            className="min-h-[44px] px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
+                          >
+                            Pay via Zelle (3% Off)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCheckoutSessionId(activeHoldConfirmation.sessionId);
+                              setPaymentMethod("cashapp");
                             }}
                             className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
                           >
-                            Pay via USDC / Bitcoin (5% Off)
+                            Pay via Cash App (3% Off)
                           </button>
-                          {paymentAvail.hasOnrampReady && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCheckoutSessionId(activeHoldConfirmation.sessionId);
-                                setPaymentMethod("onramp");
-                              }}
-                              className="min-h-[44px] px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
-                            >
-                              Pay via Card / Apple Pay
-                            </button>
-                          )}
-                          {paymentAvail.cardAllowed ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCheckoutSessionId(activeHoldConfirmation.sessionId);
-                                setPaymentMethod("card");
-                              }}
-                              className="min-h-[44px] px-3 py-2 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/40 text-blue-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
-                            >
-                              Pay via Stripe Card
-                            </button>
-                          ) : (paymentAvail.hasZellePreset || paymentAvail.hasPaypalPreset || paymentAvail.hasVenmoPreset) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCheckoutSessionId(activeHoldConfirmation.sessionId);
-                                setPaymentMethod(
-                                  paymentAvail.hasZellePreset
-                                    ? "zelle"
-                                    : paymentAvail.hasPaypalPreset
-                                    ? "paypal"
-                                    : "venmo"
-                                );
-                              }}
-                              className="min-h-[44px] px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
-                            >
-                              Pay via {paymentAvail.hasZellePreset ? "Zelle" : paymentAvail.hasPaypalPreset ? "PayPal" : "Venmo"}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCheckoutSessionId(activeHoldConfirmation.sessionId);
+                              setPaymentMethod("crypto");
+                            }}
+                            className="min-h-[44px] px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
+                          >
+                            Pay via USDC / BTC (5% Off)
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -2099,10 +2078,10 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                   preferredWallet="card"
                   applePayDiscountApplied={false}
                   signedJerseyIncluded={isPublicCeeDeeMeetGreet && includeSignedJersey}
-                  hideCashApp={isCeeDeeMeetGreet}
-                  onReturnToOptions={() => setPaymentMethod(paymentAvail.hasOnrampReady ? "onramp" : "crypto")}
+                  hideCashApp={false}
+                  onReturnToOptions={() => setPaymentMethod("zelle")}
                   onSwitchToBitcoin={() => setPaymentMethod("crypto")}
-                  onSwitchToOnramp={() => setPaymentMethod("onramp")}
+                  onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentMethod("onramp") : undefined}
                   onContactSupport={() => {
                     onClose();
                     if (onOpenSupport) {
@@ -2236,7 +2215,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       itemType="experience"
                       hideReceiptSection={true}
                       onReferenceChange={(ref) => setPaymentRef(ref)}
-                      onSwitchToOnramp={() => setPaymentMethod("onramp")}
+                      onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentMethod("onramp") : undefined}
                       onSwitchToMethod={(m) => setPaymentMethod(m as any)}
                       onReceiptsChange={(primary, all) => {
                         setReceiptImageUrl(primary);

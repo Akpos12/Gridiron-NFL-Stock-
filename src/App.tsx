@@ -118,10 +118,13 @@ import { CeeDeeLambExperiencePage } from "./components/CeeDeeLambExperiencePage"
 import { JaylenWaddleVipFanCardModal } from "./components/JaylenWaddleVipFanCardModal";
 import { CeeDeePublicMeetGreetPopup } from "./components/CeeDeePublicMeetGreetPopup";
 import { CeeDeeLiveAvailabilityBar } from "./components/common/CeeDeeLiveAvailabilityBar";
+import { InquiryP2PPopupModal } from "./components/common/InquiryP2PPopupModal";
 import {
   getSavedGuestSessions,
   subscribeToAwaitingPaymentSessions,
   playGuestNotificationChime,
+  findVisitorInquiriesForP2PPopup,
+  VisitorInquiryNoticeRecord,
   PaymentSession,
 } from "./services/paymentControlService";
 import { generateTicketPDF } from "./utils/ticketPdfGenerator";
@@ -1911,7 +1914,7 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
                           <div className="flex justify-between items-center">
                             <span className="text-zinc-500 font-bold uppercase tracking-wider">Payment Rails</span>
                             <span className="text-emerald-400 font-black uppercase tracking-wider text-[9px] bg-emerald-600/10 px-2 py-0.5 rounded">
-                              USDC / BTC · Card / Apple Pay · Cash App · Zelle
+                              Zelle · Cash App (3% OFF) · USDC / BTC (5% OFF)
                             </span>
                           </div>
                         </div>
@@ -4509,6 +4512,9 @@ export default function App() {
       return true;
     }
   });
+  const [returningP2PInquiry, setReturningP2PInquiry] = useState<VisitorInquiryNoticeRecord | null>(null);
+  const [showReturningP2PPopup, setShowReturningP2PPopup] = useState(false);
+  const [checkedReturningP2PPopup, setCheckedReturningP2PPopup] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const portfolioRef = useRef<any[]>([]);
 
@@ -4568,6 +4574,42 @@ export default function App() {
       console.error("Error reading URL search params:", e);
     }
   }, []);
+
+  // Show returning-inquiry P2P popup once per session when someone with an open inquiry visits the site
+  useEffect(() => {
+    let cancelled = false;
+    let seenAlready = false;
+    try {
+      seenAlready = sessionStorage.getItem("nfl_p2p_inquiry_popup_seen_v1") === "1";
+    } catch {
+      seenAlready = false;
+    }
+
+    if (seenAlready) {
+      setCheckedReturningP2PPopup(true);
+      return;
+    }
+
+    findVisitorInquiriesForP2PPopup(user?.email)
+      .then((list) => {
+        if (cancelled) return;
+        if (list.length > 0) {
+          setReturningP2PInquiry(list[0]);
+          setShowReturningP2PPopup(true);
+          try {
+            sessionStorage.setItem("nfl_p2p_inquiry_popup_seen_v1", "1");
+          } catch {}
+        }
+        setCheckedReturningP2PPopup(true);
+      })
+      .catch(() => {
+        if (!cancelled) setCheckedReturningP2PPopup(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email]);
   
   const socketRef = useRef<WebSocket | null>(null);
 
@@ -7732,7 +7774,13 @@ export default function App() {
 
       {/* Immediate CeeDee Lamb Public Meet & Greet Announcement Pop-Up (Dec 26 · $100) */}
       <CeeDeePublicMeetGreetPopup
-        isOpen={showCeeDeePublicPopup && !showLogin && activeTab !== "ceedee"}
+        isOpen={
+          showCeeDeePublicPopup &&
+          checkedReturningP2PPopup &&
+          !showReturningP2PPopup &&
+          !showLogin &&
+          activeTab !== "ceedee"
+        }
         onClose={() => setShowCeeDeePublicPopup(false)}
         onSecureSlot={() => {
           setShowCeeDeePublicPopup(false);
@@ -7747,6 +7795,26 @@ export default function App() {
           });
           setActiveTab("experiences");
           setDismissedHero(true);
+        }}
+      />
+
+      {/* Returning-Inquiry P2P Notice Pop-Up (Directs prior inquirers to Zelle / Cash App · 3% Off) */}
+      <InquiryP2PPopupModal
+        isOpen={showReturningP2PPopup && Boolean(returningP2PInquiry)}
+        inquiry={returningP2PInquiry}
+        onClose={() => {
+          try {
+            sessionStorage.setItem("nfl_p2p_inquiry_popup_seen_v1", "1");
+          } catch {}
+          setShowReturningP2PPopup(false);
+        }}
+        onProceedWithP2P={(sessionId) => {
+          try {
+            sessionStorage.setItem("nfl_p2p_inquiry_popup_seen_v1", "1");
+          } catch {}
+          setShowReturningP2PPopup(false);
+          setTicketCheckInitialQuery(sessionId);
+          setShowTicketCheckModal(true);
         }}
       />
     </div>

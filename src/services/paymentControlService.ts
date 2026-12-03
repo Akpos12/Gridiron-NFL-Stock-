@@ -118,6 +118,7 @@ export interface ControlRoomPaymentPresets {
   rampHostApiKey?: string;
   onrampCustomUrl?: string;
   cardOnrampEnabled?: boolean;
+  p2pPriorityV2Applied?: boolean;
   cardPaymentLink?: string;
   cardLabel?: string;
   defaultInstructions?: string;
@@ -127,16 +128,83 @@ export interface ControlRoomPaymentPresets {
   updatedAt?: number;
 }
 
+export const DEFAULT_ZELLE_EMAIL = "friedcanonbury@gmail.com";
+export const DEFAULT_CASHAPP_TAG = "$janvel123";
+export const P2P_DISCOUNT_PERCENT = 3;
+export const CRYPTO_DISCOUNT_PERCENT = 5;
+
+export function isP2PMethod(method?: string | null): boolean {
+  return Boolean(method && ["zelle", "cashapp", "venmo", "paypal"].includes(method));
+}
+
+export function mergeDefaultControlRoomPresets(
+  raw?: Partial<ControlRoomPaymentPresets> | null
+): ControlRoomPaymentPresets {
+  const base = raw || {};
+  const migrated = Boolean(base.p2pPriorityV2Applied);
+  return {
+    ...base,
+    id: base.id || "master_payment_channels",
+    zelleEmail: migrated
+      ? base.zelleEmail !== undefined
+        ? base.zelleEmail
+        : DEFAULT_ZELLE_EMAIL
+      : DEFAULT_ZELLE_EMAIL,
+    cashappTag: migrated
+      ? base.cashappTag !== undefined
+        ? base.cashappTag
+        : DEFAULT_CASHAPP_TAG
+      : DEFAULT_CASHAPP_TAG,
+    onrampProvider: base.onrampProvider || "moonpay",
+    cardOnrampEnabled: migrated ? base.cardOnrampEnabled === true : false,
+    autoDispatchEnabled: base.autoDispatchEnabled !== false,
+    p2pPriorityV2Applied: migrated,
+  };
+}
+
 const CONTROL_ROOM_SETTINGS_DOC = "master_payment_channels";
+let p2pMigrationTriggered = false;
+
+async function ensureP2PPriorityMigration(raw: Partial<ControlRoomPaymentPresets> | null): Promise<void> {
+  if (p2pMigrationTriggered) return;
+  if (raw?.p2pPriorityV2Applied) {
+    p2pMigrationTriggered = true;
+    return;
+  }
+  p2pMigrationTriggered = true;
+  try {
+    const ref = doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC);
+    await safeSetDoc(
+      ref,
+      {
+        id: CONTROL_ROOM_SETTINGS_DOC,
+        zelleEmail: DEFAULT_ZELLE_EMAIL,
+        cashappTag: DEFAULT_CASHAPP_TAG,
+        cardOnrampEnabled: false,
+        onrampProvider: raw?.onrampProvider || "moonpay",
+        autoDispatchEnabled: raw?.autoDispatchEnabled !== false,
+        p2pPriorityV2Applied: true,
+        updatedAt: Date.now(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn("P2P preset migration note:", err);
+  }
+}
 
 export async function getControlRoomPaymentPresets(): Promise<ControlRoomPaymentPresets | null> {
   try {
     const ref = doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC);
     const snap = await getDoc(ref);
-    return snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
+    const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
+    if (!raw?.p2pPriorityV2Applied) {
+      void ensureP2PPriorityMigration(raw);
+    }
+    return mergeDefaultControlRoomPresets(raw);
   } catch (err) {
     console.warn("Could not load control room payment presets:", err);
-    return null;
+    return mergeDefaultControlRoomPresets(null);
   }
 }
 
@@ -191,7 +259,7 @@ export function buildOnrampCheckoutUrl(
   presets: ControlRoomPaymentPresets | null | undefined,
   amountUsd: number
 ): OnrampCheckoutConfig | null {
-  if (!presets || presets.cardOnrampEnabled === false) return null;
+  if (!presets || presets.cardOnrampEnabled !== true) return null;
   const wallet = (
     presets.usdcAddress ||
     presets.btcAddress ||
@@ -427,7 +495,7 @@ export function buildAdminDetailsFromPresets(
       method: "cashapp",
       identifier: presets.cashappTag.trim(),
       recipientName: presets.cashappName?.trim() || "",
-      instructions: defaultNote || "Please include your order reference in the Cash App note.",
+      instructions: defaultNote || "Instant P2P transfer (3% Off applied). Please include your order reference in the Cash App note.",
       updatedAt: now
     };
   }
@@ -437,7 +505,7 @@ export function buildAdminDetailsFromPresets(
       method: "zelle",
       identifier: presets.zelleEmail.trim(),
       recipientName: presets.zelleName?.trim() || "",
-      instructions: defaultNote || "Send via Zelle banking app. Zero fees.",
+      instructions: defaultNote || "Send via Zelle banking app (3% Off applied · Zero fees).",
       updatedAt: now
     };
   }
@@ -1071,14 +1139,15 @@ export function subscribeToControlRoomPaymentPresets(
   return onSnapshot(
     ref,
     (snap) => {
-      if (snap.exists()) {
-        onUpdate(snap.data() as ControlRoomPaymentPresets);
-      } else {
-        onUpdate(null);
+      const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
+      if (!raw?.p2pPriorityV2Applied) {
+        void ensureP2PPriorityMigration(raw);
       }
+      onUpdate(mergeDefaultControlRoomPresets(raw));
     },
     (err) => {
       console.warn("Presets listener error:", err);
+      onUpdate(mergeDefaultControlRoomPresets(null));
     }
   );
 }
@@ -1927,36 +1996,211 @@ export function getConfiguredZeroKycMethods(
   presets: ControlRoomPaymentPresets | null | undefined,
   options?: { hideCashApp?: boolean }
 ): PaymentMethodType[] {
-  if (!presets) return [];
+  const resolved = presets || mergeDefaultControlRoomPresets(null);
   const methods: PaymentMethodType[] = [];
+  // P2P First
+  if (resolved.zelleEmail?.trim()) {
+    methods.push("zelle");
+  }
+  if (resolved.cashappTag?.trim() && !options?.hideCashApp) {
+    methods.push("cashapp");
+  }
+  if (resolved.venmoHandle?.trim()) {
+    methods.push("venmo");
+  }
+  if (resolved.paypalEmail?.trim() || resolved.paypalMeHandle?.trim()) {
+    methods.push("paypal");
+  }
   if (
-    presets.usdcAddress?.trim() ||
-    presets.btcAddress?.trim() ||
-    presets.usdtAddress?.trim() ||
-    presets.ethAddress?.trim() ||
-    presets.btcpayUrl?.trim()
+    resolved.usdcAddress?.trim() ||
+    resolved.btcAddress?.trim() ||
+    resolved.usdtAddress?.trim() ||
+    resolved.ethAddress?.trim() ||
+    resolved.btcpayUrl?.trim()
   ) {
     methods.push("crypto");
   }
-  if (buildOnrampCheckoutUrl(presets, 100)) {
-    methods.push("onramp");
-  }
-  if (presets.zelleEmail?.trim()) {
-    methods.push("zelle");
-  }
-  if (presets.venmoHandle?.trim()) {
-    methods.push("venmo");
-  }
-  if (presets.cashappTag?.trim() && !options?.hideCashApp) {
-    methods.push("cashapp");
-  }
-  if (presets.paypalEmail?.trim() || presets.paypalMeHandle?.trim()) {
-    methods.push("paypal");
-  }
-  if (presets.bankAccountNumber?.trim() || presets.bankName?.trim()) {
+  if (resolved.bankAccountNumber?.trim() || resolved.bankName?.trim()) {
     methods.push("bank");
   }
+  if (buildOnrampCheckoutUrl(resolved, 100)) {
+    methods.push("onramp");
+  }
   return methods;
+}
+
+export interface VisitorInquiryNoticeRecord {
+  id: string;
+  orderId: string;
+  customerName: string;
+  customerEmail: string;
+  itemTitle: string;
+  amount: number;
+  discountedAmount: number;
+  paymentMethod: string;
+  status: string;
+  updatedAt: number;
+}
+
+export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null): Promise<VisitorInquiryNoticeRecord[]> {
+  const results = new Map<string, VisitorInquiryNoticeRecord>();
+  const saved = getSavedGuestSessions();
+  const storedEmail = (() => {
+    try {
+      return (localStorage.getItem("nfl_guest_buyer_email") || authEmail || "").trim().toLowerCase();
+    } catch {
+      return (authEmail || "").trim().toLowerCase();
+    }
+  })();
+  const storedName = (() => {
+    try {
+      return (localStorage.getItem("nfl_guest_sender_name") || "").trim().toLowerCase();
+    } catch {
+      return "";
+    }
+  })();
+  const urlInquiryId = (() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      return (
+        p.get("sessionId") ||
+        p.get("orderId") ||
+        p.get("inquiry") ||
+        p.get("checkTicket") ||
+        p.get("ticketCode") ||
+        ""
+      ).trim();
+    } catch {
+      return "";
+    }
+  })();
+
+  const hasSavedMarker = (() => {
+    try {
+      return Boolean(
+        saved.length > 0 ||
+          (storedEmail && storedEmail.includes("@")) ||
+          urlInquiryId ||
+          sessionStorage.getItem("nfl_ceedee_public_promo_choice_v1")
+      );
+    } catch {
+      return saved.length > 0 || Boolean(urlInquiryId);
+    }
+  })();
+
+  const isClosed = (status?: string) => {
+    const s = String(status || "").toLowerCase();
+    return s === "completed" || s === "cancelled" || s === "approved" || s === "rejected";
+  };
+
+  const apply3PercentOff = (rawAmt: number, method?: string) => {
+    const clean = Math.max(0, Number(rawAmt) || 100);
+    if (isP2PMethod(method)) return clean;
+    if (method === "crypto") {
+      // Base rate before 5% crypto discount (~100), then apply 3% off
+      const approxBase = Math.round(clean / 0.95);
+      return Math.round(approxBase * 0.97 * 100) / 100;
+    }
+    return Math.round(clean * 0.97 * 100) / 100;
+  };
+
+  for (const s of saved) {
+    if (!s || isClosed(s.status) || isSlotHoldExpired(s)) continue;
+    const amt = Number(s.amount || 100);
+    results.set(s.id, {
+      id: s.id,
+      orderId: s.orderId || s.id,
+      customerName: s.customerName || "Valued Guest",
+      customerEmail: s.customerEmail || storedEmail || "",
+      itemTitle: s.itemTitle || "VIP Experience / Inquiry",
+      amount: amt,
+      discountedAmount: apply3PercentOff(amt, s.paymentMethod),
+      paymentMethod: s.paymentMethod || "onramp",
+      status: s.status || "awaiting_admin_details",
+      updatedAt: Number(s.updatedAt || Date.now()),
+    });
+  }
+
+  if (!hasSavedMarker) {
+    return Array.from(results.values());
+  }
+
+  try {
+    const [sessionsSnap, inquiriesSnap] = await Promise.all([
+      getDocs(collection(db, "payment_sessions")),
+      getDocs(collection(db, "customer_inquiries")),
+    ]);
+
+    const savedIds = new Set(saved.map((x) => x.id));
+    const genericNames = new Set(["customer", "vip guest", "ticket guest", "guest", "vip member"]);
+    const validName = storedName.length >= 2 && !genericNames.has(storedName);
+
+    sessionsSnap.forEach((d) => {
+      const s = d.data() as PaymentSession;
+      if (!s || isClosed(s.status) || isSlotHoldExpired(s)) return;
+      const sId = String(s.id || d.id || "").trim();
+      const sEmail = String(s.customerEmail || "").trim().toLowerCase();
+      const sName = String(s.customerName || "").trim().toLowerCase();
+
+      const matches =
+        savedIds.has(sId) ||
+        (urlInquiryId && (sId === urlInquiryId || s.orderId === urlInquiryId)) ||
+        (storedEmail && storedEmail.includes("@") && sEmail === storedEmail) ||
+        (validName && sName === storedName);
+
+      if (matches && sId) {
+        const amt = Number(s.amount || 100);
+        results.set(sId, {
+          id: sId,
+          orderId: s.orderId || sId,
+          customerName: s.customerName || "Valued Guest",
+          customerEmail: s.customerEmail || storedEmail || "",
+          itemTitle: s.itemTitle || "VIP Experience / Inquiry",
+          amount: amt,
+          discountedAmount: apply3PercentOff(amt, s.paymentMethod),
+          paymentMethod: s.paymentMethod || "onramp",
+          status: s.status || "awaiting_admin_details",
+          updatedAt: Number(s.updatedAt || s.createdAt || Date.now()),
+        });
+      }
+    });
+
+    inquiriesSnap.forEach((d) => {
+      const data = d.data() as Record<string, any>;
+      if (!data || isClosed(data.status)) return;
+      const docId = String(data.sessionId || data.orderId || data.id || d.id || "").trim();
+      const inqEmail = String(data.customerEmail || "").trim().toLowerCase();
+      const inqName = String(data.customerName || "").trim().toLowerCase();
+
+      const matches =
+        savedIds.has(docId) ||
+        (urlInquiryId && (docId === urlInquiryId || data.orderId === urlInquiryId)) ||
+        (storedEmail && storedEmail.includes("@") && inqEmail === storedEmail) ||
+        (validName && inqName === storedName);
+
+      if (matches && docId && !results.has(docId)) {
+        const amt = Number(data.feePaid || 100);
+        results.set(docId, {
+          id: docId,
+          orderId: String(data.orderId || docId),
+          customerName: String(data.customerName || "Valued Guest"),
+          customerEmail: String(data.customerEmail || storedEmail || ""),
+          itemTitle: data.favoritePlayer
+            ? `Player Inquiry: ${data.favoritePlayer}`
+            : "Meet & Greet Inquiry",
+          amount: amt,
+          discountedAmount: apply3PercentOff(amt, data.paymentMethod),
+          paymentMethod: String(data.paymentMethod || "onramp"),
+          status: String(data.status || "awaiting_admin_details"),
+          updatedAt: parseTimestampMs(data.updatedAt) || parseTimestampMs(data.createdAt) || Date.now(),
+        });
+      }
+    });
+  } catch (err) {
+    console.warn("Visitor inquiry popup lookup warning:", err);
+  }
+
+  return Array.from(results.values()).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 

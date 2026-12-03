@@ -881,13 +881,13 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               <p className="text-[10px] text-zinc-400">
                 Your details are used strictly to issue your payment reference and match your verification receipt.
               </p>
-              {(onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "crypto" && (
+              {(onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "zelle" && (
                 <button
                   type="button"
-                  onClick={() => (onSwitchToMethod ? onSwitchToMethod("crypto") : onSwitchToOnramp?.())}
+                  onClick={() => (onSwitchToMethod ? onSwitchToMethod("zelle") : onSwitchToOnramp?.())}
                   className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-black text-[9px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all self-start sm:self-auto cursor-pointer"
                 >
-                  <QrCode className="w-3 h-3" /> Instant USDC / Crypto (5% Off)
+                  <ShieldCheck className="w-3 h-3" /> Instant Zelle P2P (3% Off)
                 </button>
               )}
             </div>
@@ -1069,11 +1069,11 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               )}
             </div>
 
-            {/* Instant Zero-KYC Alternatives */}
-            {(onSwitchToOnramp || onSwitchToMethod || (session?.createdAt && nowMs - new Date(session.createdAt).getTime() >= 3 * 60 * 1000)) && (
+            {/* Instant Zero-KYC / P2P Alternatives */}
+            {(onSwitchToMethod || (livePresets?.cardOnrampEnabled === true && onSwitchToOnramp) || (session?.createdAt && nowMs - new Date(session.createdAt).getTime() >= 3 * 60 * 1000)) && (
               <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <span className="text-[11px] text-zinc-400">
-                  Need to finish right now without waiting a few minutes?
+                  Switch to instant P2P (3% off) or view other active options:
                 </span>
                 <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                   {session?.createdAt && nowMs - new Date(session.createdAt).getTime() >= 3 * 60 * 1000 && (
@@ -1083,7 +1083,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                       className="px-3.5 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
                     >
                       <Mail className="w-3.5 h-3.5" />
-                      View 3-Min Options
+                      View Instant Options
                     </button>
                   )}
                   {otherReadyMethods.length > 0 && onSwitchToMethod && otherReadyMethods.slice(0, 3).map((altMethod) => (
@@ -1094,10 +1094,16 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                       className="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Switch to {altMethod === "crypto" ? "USDC / BTC (Instant)" : altMethod === "onramp" ? "Card / Apple Pay" : `${altMethod.toUpperCase()} (Instant)`}
+                      {altMethod === "crypto"
+                        ? "USDC / BTC (5% Off)"
+                        : altMethod === "onramp"
+                        ? "Card / Apple Pay"
+                        : altMethod === "zelle" || altMethod === "cashapp" || altMethod === "venmo" || altMethod === "paypal"
+                        ? `${altMethod === "cashapp" ? "Cash App" : altMethod.toUpperCase()} (3% Off)`
+                        : `${altMethod.toUpperCase()} (Instant)`}
                     </button>
                   ))}
-                  {otherReadyMethods.length === 0 && (onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "onramp" && (
+                  {otherReadyMethods.length === 0 && livePresets?.cardOnrampEnabled === true && (onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "onramp" && (
                     <button
                       type="button"
                       onClick={() => (onSwitchToMethod ? onSwitchToMethod("onramp") : onSwitchToOnramp?.())}
@@ -1159,7 +1165,11 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   ? "text-blue-400 bg-blue-500/20 border border-blue-500/30" 
                   : "text-emerald-400 bg-emerald-500/20"
               }`}>
-                {recoveredFromPrevious ? "Immediate Response Restored" : "Instant · Ready"}
+                {recoveredFromPrevious
+                  ? "Immediate Response Restored"
+                  : ["zelle", "cashapp", "venmo", "paypal"].includes(selectedMethod)
+                  ? "P2P · 3% Off Applied"
+                  : "Instant · Ready"}
               </span>
             </div>
 
@@ -1611,8 +1621,16 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
             : 3
         }
         isSwitching={isSwitchingMethod}
+        onSwitchToP2P={(p2pMethod) => {
+          handleDismissTenMinutePopup();
+          onSwitchToMethod?.(p2pMethod);
+        }}
         onSwitchToBitcoin={handleTenMinSwitchToBitcoin}
-        onSwitchToOnramp={onSwitchToMethod || onSwitchToOnramp ? handleTenMinSwitchToOnramp : undefined}
+        onSwitchToOnramp={
+          livePresets?.cardOnrampEnabled === true && (onSwitchToMethod || onSwitchToOnramp)
+            ? handleTenMinSwitchToOnramp
+            : undefined
+        }
       />
     </div>
   );

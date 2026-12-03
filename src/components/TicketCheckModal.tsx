@@ -51,8 +51,15 @@ import {
   upsertSavedGuestSession,
   playGuestNotificationChime,
   createOrUpdatePaymentSession,
+  dispatchPaymentDetailsToSession,
+  buildAdminDetailsFromPresets,
+  getControlRoomPaymentPresets,
+  isP2PMethod,
+  DEFAULT_ZELLE_EMAIL,
+  DEFAULT_CASHAPP_TAG,
   PaymentMethodType
 } from "../services/paymentControlService";
+import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 
 interface TicketCheckModalProps {
   isOpen: boolean;
@@ -67,6 +74,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
   initialSearchQuery = "",
   onOpenLiveChat,
 }) => {
+  const paymentAvail = usePaymentAvailability();
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [isLoading, setIsLoading] = useState(false);
   const [tickets, setTickets] = useState<any[]>([]);
@@ -557,6 +565,21 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
     setIsSwitchingSessionMethod(true);
     setSessionPaymentFeedback(null);
     try {
+      const currentRawAmount = Number(selectedTicket.amount ?? selectedTicket.totalPrice ?? 100);
+      const prevMethod = String(selectedTicket.paymentMethod || "").toLowerCase();
+      const approxBaseAmount =
+        prevMethod === "crypto"
+          ? Math.round(currentRawAmount / 0.95)
+          : isP2PMethod(prevMethod)
+          ? Math.round(currentRawAmount / 0.97)
+          : currentRawAmount;
+      const nextAmount =
+        nextMethod === "crypto"
+          ? Math.round(approxBaseAmount * 0.95 * 100) / 100
+          : isP2PMethod(nextMethod)
+          ? Math.round(approxBaseAmount * 0.97 * 100) / 100
+          : approxBaseAmount;
+
       await createOrUpdatePaymentSession({
         id: selectedTicket.id,
         orderId: selectedTicket.orderId || selectedTicket.id,
@@ -565,17 +588,26 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         customerPhone: selectedTicket.customerPhone || "",
         itemType: selectedTicket.itemType || "experience",
         itemTitle: selectedTicket.itemTitle || selectedTicket.experienceTitle || "NFL Experience",
-        amount: Number(selectedTicket.amount ?? selectedTicket.totalPrice ?? 100),
+        amount: nextAmount,
         paymentMethod: nextMethod
       });
+
+      const presets = await getControlRoomPaymentPresets().catch(() => null);
+      const presetDetails = buildAdminDetailsFromPresets(nextMethod, presets);
+      if (presetDetails) {
+        await dispatchPaymentDetailsToSession(selectedTicket.id, presetDetails).catch(() => {});
+      }
+
       // Immediately reflect method switch locally while live listener catches up
       setSelectedTicket((prev: any) =>
         prev
           ? {
               ...prev,
+              amount: nextAmount,
+              totalPrice: nextAmount,
               paymentMethod: nextMethod,
-              adminPaymentDetails: null,
-              status: "awaiting_admin_details"
+              adminPaymentDetails: presetDetails || null,
+              status: presetDetails ? "details_provided" : "awaiting_admin_details"
             }
           : prev
       );
@@ -1002,26 +1034,26 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   <button
                                     type="button"
                                     disabled={isSwitchingSessionMethod}
-                                    onClick={() => handleSwitchSessionMethodInCheckModal("crypto")}
+                                    onClick={() => handleSwitchSessionMethodInCheckModal("zelle")}
+                                    className="min-h-[42px] px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
+                                  >
+                                    Zelle ({DEFAULT_ZELLE_EMAIL}) · 3% Off
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSwitchingSessionMethod}
+                                    onClick={() => handleSwitchSessionMethodInCheckModal("cashapp")}
                                     className="min-h-[42px] px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
                                   >
-                                    Pay via USDC / Bitcoin (5% Off)
+                                    Cash App ({DEFAULT_CASHAPP_TAG}) · 3% Off
                                   </button>
                                   <button
                                     type="button"
                                     disabled={isSwitchingSessionMethod}
-                                    onClick={() => handleSwitchSessionMethodInCheckModal("onramp")}
-                                    className="min-h-[42px] px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
+                                    onClick={() => handleSwitchSessionMethodInCheckModal("crypto")}
+                                    className="min-h-[42px] px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
                                   >
-                                    Apple Pay / Card Onramp
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isSwitchingSessionMethod}
-                                    onClick={() => handleSwitchSessionMethodInCheckModal("zelle")}
-                                    className="min-h-[42px] px-3 py-2 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/40 text-blue-200 font-black text-[10px] uppercase tracking-wider cursor-pointer"
-                                  >
-                                    Pay via Zelle / Venmo
+                                    USDC / Bitcoin (5% Off)
                                   </button>
                                 </div>
                               </div>
@@ -1044,7 +1076,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   Preparing Your Verified Vendor Credentials
                                 </h4>
                                 <p className="text-[11px] text-emerald-300 font-medium">
-                                  $0.00 charged yet · Your request is safely queued
+                                  $0.00 charged yet · Switch to P2P (3% Off) anytime
                                 </p>
                               </div>
                             </div>
@@ -1053,13 +1085,29 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             </span>
                           </div>
                           <p className="text-xs text-zinc-300 leading-relaxed">
-                            Our billing team assigns a dedicated, verified <strong className="text-white uppercase">{selectedTicket.paymentMethod}</strong> account for each individual order to prevent fraud and misrouted transfers (typically ready within <strong className="text-white">1–3 minutes</strong>). Keep this window open or refresh anytime—your payment details will appear right here as soon as they are issued.
+                            Our billing team assigns a dedicated, verified <strong className="text-white uppercase">{selectedTicket.paymentMethod}</strong> account for your order, or you can switch immediately to our verified <strong className="text-emerald-300">P2P options</strong> (Zelle <span className="font-mono text-white">{DEFAULT_ZELLE_EMAIL}</span> or Cash App <span className="font-mono text-white">{DEFAULT_CASHAPP_TAG}</span>) for <strong className="text-white">3% off</strong>.
                           </p>
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             <button
                               type="button"
+                              disabled={isSwitchingSessionMethod}
+                              onClick={() => handleSwitchSessionMethodInCheckModal("zelle")}
+                              className="px-4 py-2 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                            >
+                              <Sparkles className="w-3.5 h-3.5" /> Pay via Zelle (3% Off)
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSwitchingSessionMethod}
+                              onClick={() => handleSwitchSessionMethodInCheckModal("cashapp")}
+                              className="px-4 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                            >
+                              <Smartphone className="w-3.5 h-3.5" /> Pay via Cash App (3% Off)
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => performSearch(selectedTicket.id)}
-                              className="px-4 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                              className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-200 rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
                             >
                               <RefreshCw className="w-3.5 h-3.5" /> Check Again Now
                             </button>
@@ -1070,7 +1118,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   onClick={() => setShowTenMinutePopup(true)}
                                   className="px-4 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
                                 >
-                                  <Bitcoin className="w-3.5 h-3.5" /> Switch to USDC / Bitcoin or Card / Apple Pay
+                                  <Bitcoin className="w-3.5 h-3.5" /> View P2P / Crypto Options
                                 </button>
                               )}
                             {onOpenLiveChat && (
@@ -2069,8 +2117,9 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                 : 3
             }
             isSwitching={isSwitchingSessionMethod}
+            onSwitchToP2P={(p2pMethod) => handleSwitchSessionMethodInCheckModal(p2pMethod)}
             onSwitchToBitcoin={() => handleSwitchSessionMethodInCheckModal("crypto")}
-            onSwitchToOnramp={() => handleSwitchSessionMethodInCheckModal("onramp")}
+            onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => handleSwitchSessionMethodInCheckModal("onramp") : undefined}
           />
         )}
       </div>

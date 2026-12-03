@@ -42,7 +42,9 @@ import {
   notifyAdminEmailAlert,
   releaseSlotHold,
   fetchPaymentGatewayStatus,
-  getConfiguredZeroKycMethods
+  getConfiguredZeroKycMethods,
+  DEFAULT_ZELLE_EMAIL,
+  DEFAULT_CASHAPP_TAG
 } from "../../services/paymentControlService";
 import { approveControlRoomSession } from "../../utils/orderSync";
 
@@ -82,7 +84,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
   const [isSendingMsg, setIsSendingMsg] = useState(false);
 
   // Dispatch Form State
-  const [method, setMethod] = useState<string>("cashapp");
+  const [method, setMethod] = useState<string>("zelle");
   const [identifier, setIdentifier] = useState("");
   const [recipientName, setRecipientName] = useState("");
   const [bankName, setBankName] = useState("");
@@ -94,10 +96,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
 
   // Presets Form State
   const [presetForm, setPresetForm] = useState<Partial<ControlRoomPaymentPresets>>({
-    cashappTag: "",
+    cashappTag: DEFAULT_CASHAPP_TAG,
     cashappName: "",
     zelleName: "",
-    zelleEmail: "",
+    zelleEmail: DEFAULT_ZELLE_EMAIL,
     bankName: "",
     bankAccountName: "",
     bankAccountNumber: "",
@@ -117,13 +119,14 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     onrampProvider: "moonpay",
     rampHostApiKey: "",
     onrampCustomUrl: "",
-    cardOnrampEnabled: true,
+    cardOnrampEnabled: false,
     cardPaymentLink: "",
     cardLabel: "Credit / Debit Card Portal",
     defaultInstructions: "",
     autoDispatchEnabled: true,
     ceedeeTotalSlots: 100,
-    ceedeePriorClaimedSlots: 35
+    ceedeePriorClaimedSlots: 35,
+    p2pPriorityV2Applied: true
   });
 
   // Listen to active sessions
@@ -140,7 +143,11 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
       if (data) {
         const normalized: ControlRoomPaymentPresets = {
           ...data,
+          zelleEmail: data.zelleEmail || DEFAULT_ZELLE_EMAIL,
+          cashappTag: data.cashappTag || DEFAULT_CASHAPP_TAG,
+          cardOnrampEnabled: data.cardOnrampEnabled === true,
           onrampProvider: data.onrampProvider || "moonpay",
+          p2pPriorityV2Applied: true,
         };
         setPresets(normalized);
         setPresetForm(normalized);
@@ -379,6 +386,8 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     try {
       const normalizedPresets: Partial<ControlRoomPaymentPresets> = {
         ...presetForm,
+        cardOnrampEnabled: presetForm.cardOnrampEnabled === true,
+        p2pPriorityV2Applied: true,
         autoDispatchEnabled: presetForm.autoDispatchEnabled !== false,
         ceedeeTotalSlots: Math.max(10, Math.min(5000, Math.round(Number(presetForm.ceedeeTotalSlots) || 100))),
         ceedeePriorClaimedSlots: Math.max(0, Math.min(5000, Math.round(Number(presetForm.ceedeePriorClaimedSlots ?? 35))))
@@ -1653,18 +1662,25 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                 </div>
               </div>
 
-              {/* Method 2: Card / Apple Pay Checkout (MoonPay Backend) */}
+              {/* Method 2: Card / Apple Pay Checkout (MoonPay Backend — Kept Intact, Hidden by Default) */}
               <div className="p-3 bg-zinc-950 rounded-xl border border-sky-500/25 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-black uppercase text-sky-400">Method 2: Card &amp; Apple Pay (MoonPay Backend)</span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-black uppercase text-sky-400">Method 2: Card &amp; Apple Pay (MoonPay Backend)</span>
+                    {presetForm.cardOnrampEnabled !== true && (
+                      <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase text-amber-300">
+                        Hidden from Customers (P2P First)
+                      </span>
+                    )}
+                  </div>
                   <label className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={presetForm.cardOnrampEnabled !== false}
+                      checked={presetForm.cardOnrampEnabled === true}
                       onChange={(e) => setPresetForm({ ...presetForm, cardOnrampEnabled: e.target.checked })}
                       className="w-3.5 h-3.5 accent-sky-400"
                     />
-                    <span>Enable Card / Apple Pay Tab</span>
+                    <span>Enable Card / Apple Pay (MoonPay) Tab — Optional</span>
                   </label>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -1696,7 +1712,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                   />
                 )}
                 <p className="text-[10px] text-zinc-400 leading-snug">
-                  Uses MoonPay by default with your receiving wallet &amp; USD amount pre-filled automatically. Customers only see a clean Debit / Credit Card &amp; Apple Pay checkout button without provider branding.
+                  MoonPay configuration stays preserved here and is hidden from customer tabs while P2P (Zelle {DEFAULT_ZELLE_EMAIL} / Cash App {DEFAULT_CASHAPP_TAG} · 3% Off) serves as the primary checkout choice.
                 </p>
               </div>
 
@@ -1844,14 +1860,14 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
             body: `Hi ${guestName}, quick update from our billing desk: your ${methodUpper} vendor credentials are actively being confirmed right now and will appear directly on your screen shortly.`
           },
           {
-            label: "3-Min Follow-Up (USDC / Card)",
+            label: "3-Min Follow-Up (P2P 3% Off)",
             subject: `Quick update on your ${liveSession.itemTitle || "NFL experience booking"}`,
-            body: `Hi ${guestName},\n\nThank you for checking back on your reservation. First, please be assured that $0.00 has been charged—your spot remains safely held while our billing desk finalizes a fresh verified ${methodUpper} destination (this can occasionally take longer than 3 minutes during busy game-week traffic).\n\nYou're welcome to continue waiting for ${methodUpper}, or—if you'd prefer an instant option to lock in your $${Number(liveSession.amount || 100).toLocaleString()} request right away—you can switch to USDC / Bitcoin (5% off) or Card / Apple Pay anytime directly on your checkout screen.`
+            body: `Hi ${guestName},\n\nThank you for checking back on your reservation. First, please be assured that $0.00 has been charged—your spot remains safely held.\n\nTo complete immediately with 3% Off, please use our instant P2P options: Zelle (${DEFAULT_ZELLE_EMAIL}) or Cash App (${DEFAULT_CASHAPP_TAG}) directly on your checkout screen, or USDC / Bitcoin (5% off).`
           },
           {
-            label: "Faster Option Available",
-            subject: "Instant Payment Alternative",
-            body: `Hi ${guestName}, our ${methodUpper} vendor desk has high volume right now. For instant turnaround, you can switch to Card / Apple Pay, Zelle, Venmo, or USDC / Bitcoin (5% off) directly in your checkout window without losing your reservation.`
+            label: "Switch to P2P (3% Off)",
+            subject: "Instant P2P Option Available (3% Off)",
+            body: `Hi ${guestName}, for the fastest instant confirmation with 3% Off applied automatically, please use our verified P2P options directly on the site: Zelle (${DEFAULT_ZELLE_EMAIL}) or Cash App (${DEFAULT_CASHAPP_TAG}), or USDC / Bitcoin (5% off).`
           }
         ];
 

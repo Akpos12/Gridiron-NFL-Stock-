@@ -161,8 +161,8 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
             eventId: followUpId,
             sessionId: session.id,
             kind: "admin_message",
-            title: "Quick update on your NFL experience booking",
-            preview: `$0 charged yet — ${methodUpper} verification is taking a little over 30s. View instant USDC / Bitcoin or Card / Apple Pay options or continue waiting.`,
+            title: "Use P2P Options Instead (3% Off) · Reservation Update",
+            preview: `$0 charged yet — switch to Zelle or Cash App (3% off) or USDC / Bitcoin to complete immediately.`,
             method: session.paymentMethod,
             createdAt: new Date(session.createdAt).getTime() + 30 * 1000
           });

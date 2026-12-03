@@ -30,7 +30,7 @@ import {
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
-import { PaymentMethodType } from "../services/paymentControlService";
+import { PaymentMethodType, isP2PMethod } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import { safeSetDoc, db, auth } from "../lib/firebase";
 import { doc, serverTimestamp } from "firebase/firestore";
@@ -83,8 +83,8 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     initialPromoCode.trim() === "258025" ? "VIP Promo Applied: Slashed to $1,000.00!" : null
   );
 
-  // Active payment method (Zero-KYC prioritized when Card is disabled)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("crypto");
+  // Active payment method (P2P prioritized first with 3% off)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("zelle");
   const [checkoutSessionId] = useState(() => `PAY-MERCH-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
   const [paymentRef, setPaymentRef] = useState("");
 
@@ -130,8 +130,9 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     ? (is258025Active ? 1000 : 3500)
     : (is258025Active ? Math.min(product.price, 1000) : product.price);
 
-  const isDirectDiscountMethod = paymentMethod !== "card";
-  const directDiscountPercent = isDirectDiscountMethod ? 5 : 0;
+  const directDiscountPercent =
+    paymentMethod === "crypto" ? 5 : isP2PMethod(paymentMethod) ? 3 : 0;
+  const isDirectDiscountMethod = directDiscountPercent > 0;
   const discountAmount = Number(((subtotalBeforeDiscount * directDiscountPercent) / 100).toFixed(2));
   const finalTotal = Number((subtotalBeforeDiscount - discountAmount).toFixed(2));
 
@@ -509,10 +510,12 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                     </div>
                   )}
 
-                  <div className="flex justify-between items-center text-xs text-blue-400">
-                    <span className="font-bold">Payment Method Discount (5%):</span>
-                    <span className="font-mono font-black">-${discountAmount.toFixed(2)}</span>
-                  </div>
+                  {directDiscountPercent > 0 && (
+                    <div className="flex justify-between items-center text-xs text-blue-400">
+                      <span className="font-bold">Payment Method Discount ({directDiscountPercent}%):</span>
+                      <span className="font-mono font-black">-${discountAmount.toFixed(2)}</span>
+                    </div>
+                  )}
 
                   <div className="pt-2 border-t border-white/10 flex justify-between items-baseline">
                     <div>
@@ -669,32 +672,32 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                         </h4>
                       </div>
                       <span className="text-[9px] font-black uppercase text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">
-                        5% OFF ZERO-KYC CRYPTO &amp; P2P METHODS
+                        3% OFF P2P · 5% OFF CRYPTO
                       </span>
                     </div>
 
-                    {/* Method Selector Tabs */}
+                    {/* Method Selector Tabs (P2P First) */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {[
                         ...(paymentAvail.cardAllowed
                           ? [{ id: "card", label: "STRIPE (CARD)", discount: "", icon: CreditCard, color: "text-sky-400" }]
                           : []),
-                        { id: "crypto", label: "USDC / BITCOIN", discount: "SAVE 5%", icon: Bitcoin, color: "text-amber-400" },
-                        ...(paymentAvail.hasOnrampReady
-                          ? [{ id: "onramp", label: "CARD / APPLE PAY", discount: "INSTANT", icon: CreditCard, color: "text-sky-400" }]
-                          : []),
-                        { id: "cashapp", label: "CASH APP", discount: "SAVE 5%", icon: Smartphone, color: "text-emerald-400" },
                         ...(paymentAvail.hasZellePreset
-                          ? [{ id: "zelle", label: "ZELLE", discount: "SAVE 5%", icon: DollarSign, color: "text-purple-400" }]
+                          ? [{ id: "zelle", label: "ZELLE", discount: "FIRST · 3%", icon: DollarSign, color: "text-purple-400" }]
                           : []),
+                        { id: "cashapp", label: "CASH APP", discount: "SAVE 3%", icon: Smartphone, color: "text-emerald-400" },
                         ...(paymentAvail.hasVenmoPreset
-                          ? [{ id: "venmo", label: "VENMO", discount: "SAVE 5%", icon: Smartphone, color: "text-cyan-400" }]
+                          ? [{ id: "venmo", label: "VENMO", discount: "SAVE 3%", icon: Smartphone, color: "text-cyan-400" }]
                           : []),
                         ...(paymentAvail.hasPaypalPreset
-                          ? [{ id: "paypal", label: "PAYPAL", discount: "SAVE 5%", icon: Send, color: "text-sky-400" }]
+                          ? [{ id: "paypal", label: "PAYPAL", discount: "SAVE 3%", icon: Send, color: "text-sky-400" }]
                           : []),
+                        { id: "crypto", label: "USDC / BITCOIN", discount: "SAVE 5%", icon: Bitcoin, color: "text-amber-400" },
                         ...(paymentAvail.hasBankPreset
-                          ? [{ id: "bank", label: "BANK WIRE", discount: "SAVE 5%", icon: Building2, color: "text-zinc-300" }]
+                          ? [{ id: "bank", label: "BANK WIRE", discount: "ZERO-KYC", icon: Building2, color: "text-zinc-300" }]
+                          : []),
+                        ...(paymentAvail.hasOnrampReady
+                          ? [{ id: "onramp", label: "CARD / APPLE PAY", discount: "INSTANT", icon: CreditCard, color: "text-sky-400" }]
                           : []),
                       ].map(method => {
                         const isSelected = paymentMethod === method.id;
@@ -738,8 +741,8 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                         customerEmail={customerEmail}
                         customerPhone={customerPhone}
                         onCustomerDetailsNeeded={validateShippingFields}
-                        onReturnToOptions={() => setPaymentMethod(paymentAvail.hasOnrampReady ? "onramp" : "crypto")}
-                        onSwitchToOnramp={() => setPaymentMethod("onramp")}
+                        onReturnToOptions={() => setPaymentMethod("zelle")}
+                        onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentMethod("onramp") : undefined}
                         onSwitchToBitcoin={() => setPaymentMethod("crypto")}
                         onContactSupport={onClose}
                         onVerifiedSuccess={handleStripeVerifiedSuccess}
@@ -766,7 +769,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                           if (email) setCustomerEmail(email);
                           if (phone) setCustomerPhone(phone);
                         }}
-                        onSwitchToOnramp={() => setPaymentMethod("onramp")}
+                        onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentMethod("onramp") : undefined}
                         onSwitchToMethod={(m) => setPaymentMethod(m)}
                         onReceiptsChange={(primary, all) => {
                           setReceiptImage(primary);

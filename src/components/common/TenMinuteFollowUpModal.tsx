@@ -6,10 +6,12 @@ import {
   Clock,
   Bitcoin,
   Smartphone,
+  DollarSign,
   X,
   CheckCircle2,
   Loader2
 } from "lucide-react";
+import { DEFAULT_ZELLE_EMAIL, DEFAULT_CASHAPP_TAG } from "../../services/paymentControlService";
 
 interface TenMinuteFollowUpModalProps {
   isOpen: boolean;
@@ -22,6 +24,7 @@ interface TenMinuteFollowUpModalProps {
   currentMethod: string;
   elapsedMinutes?: number;
   isSwitching?: boolean;
+  onSwitchToP2P?: (method: "zelle" | "cashapp") => void;
   onSwitchToBitcoin?: () => void;
   onSwitchToOnramp?: () => void;
 }
@@ -37,6 +40,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
   currentMethod,
   elapsedMinutes = 3,
   isSwitching = false,
+  onSwitchToP2P,
   onSwitchToBitcoin,
   onSwitchToOnramp
 }) => {
@@ -47,7 +51,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
   const displayEmail = customerEmail?.trim() || "Verified Guest Session";
   const methodLabel =
     currentMethod === "onramp"
-      ? "CARD / APPLE PAY"
+      ? "CARD CHECKOUT"
       : (currentMethod || "Selected Method").toUpperCase();
   const formattedAmount = `$${Number(amount || 100).toLocaleString()}`;
 
@@ -62,7 +66,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
             className="relative w-full max-w-lg bg-[#080d22] border border-sky-400/35 rounded-3xl shadow-2xl shadow-sky-950/60 overflow-hidden my-auto"
           >
             {/* Top accent bar */}
-            <div className="h-1.5 w-full bg-gradient-to-r from-sky-400 via-blue-500 to-emerald-400" />
+            <div className="h-1.5 w-full bg-gradient-to-r from-emerald-400 via-sky-400 to-blue-600" />
 
             {/* Modal Header */}
             <div className="px-5 py-4 border-b border-white/10 bg-[#050816] flex items-center justify-between gap-3">
@@ -72,8 +76,8 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-sky-300">
-                      Concierge Queue Notice
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                      Instant P2P Available · 3% Off
                     </span>
                     <span className="text-[10px] font-mono text-zinc-400">
                       · {Math.max(3, elapsedMinutes)}m elapsed
@@ -108,7 +112,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                   Subject:
                 </span>
                 <span className="font-bold text-white">
-                  Quick update on your {itemTitle || "NFL experience booking"} ({sessionId})
+                  Use P2P Options Instead (3% Off) · {itemTitle || "NFL experience booking"} ({sessionId})
                 </span>
               </div>
             </div>
@@ -126,34 +130,69 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
               <div className="space-y-3 text-xs sm:text-[13px] text-zinc-200 leading-relaxed">
                 <p className="font-bold text-white">Hi {displayName},</p>
                 <p>
-                  Thank you for your patience while checking back on your reservation. Our billing desk is still finalizing a fresh, individually verified{" "}
-                  <strong className="text-white">{methodLabel}</strong> destination for your{" "}
-                  <strong className="text-white">{formattedAmount}</strong> booking—during peak game-week volume, assigning a dedicated vendor can take a little longer than our usual 3-minute window.
-                </p>
-                <p>
-                  You are completely welcome to keep waiting for <strong className="text-white">{methodLabel}</strong> credentials at no obligation. However, if you prefer not to wait and would like an instant option to lock in your request right away, you can switch directly to <strong className="text-sky-300">Card / Apple Pay</strong> or <strong className="text-emerald-300">USDC / Bitcoin</strong> below.
+                  For the fastest approval on your <strong className="text-white">{formattedAmount}</strong> reservation with an automatic{" "}
+                  <strong className="text-emerald-300">3% P2P discount</strong>, we recommend switching to our verified{" "}
+                  <strong className="text-white">Zelle</strong> (<span className="font-mono text-purple-300">{DEFAULT_ZELLE_EMAIL}</span>) or{" "}
+                  <strong className="text-white">Cash App</strong> (<span className="font-mono text-emerald-300">{DEFAULT_CASHAPP_TAG}</span>) options instead.
                 </p>
                 <p className="text-zinc-300 text-xs">
-                  Pick whichever option feels most comfortable for you, or send us a note directly in the concierge box anytime.
+                  You can also choose <strong className="text-amber-300">USDC / Bitcoin (5% off)</strong>
+                  {onSwitchToOnramp ? " or your card portal below" : ""}, or continue waiting for {methodLabel} details at no obligation.
                 </p>
               </div>
 
-              {/* Action Buttons */}
+              {/* Action Buttons (P2P First) */}
               <div className="pt-2 space-y-2.5">
+                {onSwitchToP2P && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {currentMethod !== "zelle" && (
+                      <button
+                        type="button"
+                        disabled={isSwitching}
+                        onClick={() => onSwitchToP2P("zelle")}
+                        className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 disabled:opacity-60 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-purple-500/20"
+                      >
+                        {isSwitching ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <DollarSign className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>Use Zelle (3% Off)</span>
+                      </button>
+                    )}
+
+                    {currentMethod !== "cashapp" && (
+                      <button
+                        type="button"
+                        disabled={isSwitching}
+                        onClick={() => onSwitchToP2P("cashapp")}
+                        className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-60 text-black font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
+                      >
+                        {isSwitching ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Smartphone className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>Use Cash App (3% Off)</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {currentMethod !== "crypto" && onSwitchToBitcoin && (
                     <button
                       type="button"
                       disabled={isSwitching}
                       onClick={onSwitchToBitcoin}
-                      className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 disabled:opacity-60 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-blue-600/25"
+                      className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 disabled:opacity-60 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-blue-600/25"
                     >
                       {isSwitching ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
                         <Bitcoin className="w-4 h-4 shrink-0" />
                       )}
-                      <span>Switch to USDC / BTC</span>
+                      <span>Switch to USDC / BTC (5% Off)</span>
                     </button>
                   )}
 
@@ -162,13 +201,9 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                       type="button"
                       disabled={isSwitching}
                       onClick={onSwitchToOnramp}
-                      className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-60 text-black font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
+                      className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-60 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer"
                     >
-                      {isSwitching ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Smartphone className="w-4 h-4 shrink-0" />
-                      )}
+                      <Smartphone className="w-4 h-4 shrink-0" />
                       <span>Card / Apple Pay</span>
                     </button>
                   )}
@@ -187,7 +222,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
 
               <div className="flex items-center justify-center gap-2 text-[10px] text-zinc-400 pt-1">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Verified Gridiron Billing Protection · Switch or wait freely</span>
+                <span>Verified Gridiron Billing Protection · Switch to P2P for 3% off</span>
               </div>
             </div>
           </motion.div>

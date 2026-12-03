@@ -43,6 +43,7 @@ import {
   PaymentMethodType,
   PaymentSession,
   upsertSavedGuestSession,
+  isP2PMethod,
 } from "../services/paymentControlService";
 import { GridironBrandMark } from "./common/GridironBrandMark";
 import { ConnectionStatusPanel } from "./common/ConnectionStatusPanel";
@@ -144,9 +145,9 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     () => localStorage.getItem("nfl_guest_buyer_phone") || ""
   );
   const [attendees, setAttendees] = useState<number>(1);
-  const paymentAvail = usePaymentAvailability({ hideCashApp: true });
+  const paymentAvail = usePaymentAvailability({ hideCashApp: false });
   const [paymentOption, setPaymentOption] = useState<PaymentOptionType>("full");
-  const [paymentChannel, setPaymentChannel] = useState<PaymentMethodType>("crypto");
+  const [paymentChannel, setPaymentChannel] = useState<PaymentMethodType>("zelle");
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
@@ -161,7 +162,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     if (paymentAvail.loading) return;
     if (paymentChannel === "card" && !paymentAvail.cardAllowed) {
       setPaymentChannel(
-        paymentAvail.getPreferredDefaultMethod({ hideCashApp: true }) as PaymentMethodType
+        paymentAvail.getPreferredDefaultMethod({ hideCashApp: false }) as PaymentMethodType
       );
     }
   }, [paymentAvail.loading, paymentAvail.cardAllowed, paymentChannel]);
@@ -197,8 +198,11 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
   const baseAmountDue =
     paymentOption === "full" ? totalPackagePrice : firstInstallment;
   const isCryptoChannel = paymentChannel === "crypto";
+  const isP2PChannel = isP2PMethod(paymentChannel);
   const finalCheckoutAmount = isCryptoChannel
     ? Math.round(baseAmountDue * 0.95)
+    : isP2PChannel
+    ? Math.round(baseAmountDue * 0.97)
     : baseAmountDue;
 
   // Detect any returning active CeeDee Lamb session so vendor details & concierge messages restore cleanly
@@ -253,18 +257,19 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     if (s.customerPhone) setPhone(s.customerPhone);
     const allowedCeeDee = [
       ...(paymentAvail.cardAllowed ? ["card"] : []),
-      "crypto",
-      "onramp",
       "zelle",
-      "paypal",
+      "cashapp",
       "venmo",
+      "paypal",
+      "crypto",
       "bank",
+      ...(paymentAvail.hasOnrampReady ? ["onramp"] : []),
     ];
     if (s.paymentMethod && allowedCeeDee.includes(s.paymentMethod)) {
       setPaymentChannel(s.paymentMethod as PaymentMethodType);
     } else {
       setPaymentChannel(
-        paymentAvail.getPreferredDefaultMethod({ hideCashApp: true }) as PaymentMethodType
+        paymentAvail.getPreferredDefaultMethod({ hideCashApp: false }) as PaymentMethodType
       );
     }
     setResumedBanner(s);
@@ -280,7 +285,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     setMatchedSessions([]);
     setCheckoutSessionId(newCeeDeeSessionId());
     setPaymentChannel(
-      paymentAvail.getPreferredDefaultMethod({ hideCashApp: true }) as PaymentMethodType
+      paymentAvail.getPreferredDefaultMethod({ hideCashApp: false }) as PaymentMethodType
     );
     setPaymentRef("");
     setReceiptImageUrl("");
@@ -1426,10 +1431,10 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-[#DDE5EF]">
-                      Select Payment Channel
+                      Select Payment Channel (P2P Priority)
                     </span>
                     <span className="text-[10px] font-mono font-bold text-emerald-400">
-                      5% OFF WITH USDC / BITCOIN (${Math.round(baseAmountDue * 0.95).toLocaleString()})
+                      3% OFF P2P (${Math.round(baseAmountDue * 0.97).toLocaleString()}) · 5% OFF CRYPTO (${Math.round(baseAmountDue * 0.95).toLocaleString()})
                     </span>
                   </div>
 
@@ -1443,12 +1448,30 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                             icon: CreditCard,
                           }]
                         : []),
+                      ...(paymentAvail.hasZellePreset
+                        ? [{ id: "zelle", name: "Zelle", badge: "FIRST CHOICE · 3% OFF", icon: DollarSign }]
+                        : []),
+                      {
+                        id: "cashapp",
+                        name: "Cash App",
+                        badge: "INSTANT P2P · 3% OFF",
+                        icon: Smartphone,
+                      },
+                      ...(paymentAvail.hasVenmoPreset
+                        ? [{ id: "venmo", name: "Venmo", badge: "INSTANT P2P · 3% OFF", icon: Smartphone }]
+                        : []),
+                      ...(paymentAvail.hasPaypalPreset
+                        ? [{ id: "paypal", name: "PayPal", badge: "DIRECT P2P · 3% OFF", icon: Users }]
+                        : []),
                       {
                         id: "crypto",
                         name: "USDC / Bitcoin",
                         badge: paymentAvail.hasCryptoPreset ? "INSTANT · 5% OFF" : "QR · 5% OFF",
                         icon: ShieldCheck,
                       },
+                      ...(paymentAvail.hasBankPreset
+                        ? [{ id: "bank", name: "Bank Wire", badge: "DIRECT ACH", icon: Building2 }]
+                        : []),
                       ...(paymentAvail.hasOnrampReady
                         ? [{
                             id: "onramp",
@@ -1456,18 +1479,6 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                             badge: "INSTANT CARD",
                             icon: CreditCard,
                           }]
-                        : []),
-                      ...(paymentAvail.hasZellePreset
-                        ? [{ id: "zelle", name: "Zelle", badge: "INSTANT · 0 FEE", icon: DollarSign }]
-                        : []),
-                      ...(paymentAvail.hasPaypalPreset
-                        ? [{ id: "paypal", name: "PayPal", badge: "DIRECT P2P", icon: Users }]
-                        : []),
-                      ...(paymentAvail.hasVenmoPreset
-                        ? [{ id: "venmo", name: "Venmo", badge: "INSTANT P2P", icon: Smartphone }]
-                        : []),
-                      ...(paymentAvail.hasBankPreset
-                        ? [{ id: "bank", name: "Bank Wire", badge: "DIRECT ACH", icon: Building2 }]
                         : []),
                     ].map((m) => {
                       const isSelected = paymentChannel === m.id;
@@ -1537,10 +1548,10 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                     customerPhone={phone}
                     playerName="CeeDee Lamb"
                     isCharityEligible={false}
-                    hideCashApp={true}
-                    onReturnToOptions={() => setPaymentChannel(paymentAvail.hasOnrampReady ? "onramp" : "crypto")}
+                    hideCashApp={false}
+                    onReturnToOptions={() => setPaymentChannel("zelle")}
                     onSwitchToBitcoin={() => setPaymentChannel("crypto")}
-                    onSwitchToOnramp={() => setPaymentChannel("onramp")}
+                    onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentChannel("onramp") : undefined}
                     onContactSupport={() => {
                       if (onOpenSupport) {
                         onOpenSupport();
@@ -1595,7 +1606,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                         if (d.email) setEmail(d.email);
                         if (d.phone) setPhone(d.phone);
                       }}
-                      onSwitchToOnramp={() => setPaymentChannel("onramp")}
+                      onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentChannel("onramp") : undefined}
                       onSwitchToMethod={(m) => setPaymentChannel(m)}
                       onReceiptsChange={(primary, all) => {
                         setReceiptImageUrl(primary);

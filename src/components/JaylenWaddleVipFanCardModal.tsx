@@ -32,7 +32,7 @@ import { cn } from "../lib/utils";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
-import { createOrUpdatePaymentSession, PaymentMethodType } from "../services/paymentControlService";
+import { createOrUpdatePaymentSession, PaymentMethodType, isP2PMethod } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 
 interface JaylenWaddleVipFanCardModalProps {
@@ -52,8 +52,8 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
   const [selectedPlan, setSelectedPlan] = useState<"full" | "installment">("installment");
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   
-  // Payment checkout & receipt upload states
-  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("crypto");
+  // Payment checkout & receipt upload states (P2P First)
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("zelle");
   const [checkoutSessionId] = useState(() => `PAY-JWVIP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
   const [customerName, setCustomerName] = useState(() => auth.currentUser?.displayName || localStorage.getItem("nfl_guest_sender_name") || "");
   const [customerEmail, setCustomerEmail] = useState(() => auth.currentUser?.email || localStorage.getItem("nfl_guest_buyer_email") || "");
@@ -78,7 +78,10 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
       ? window.location.origin
       : "https://www.nflgridiron.company";
   const verificationUrl = `${origin}/?vipFanCard=jaylen_waddle_17&ref=BRONCOS-JW-2026`;
-  const amountDue = selectedPlan === "full" ? 1000 : 350;
+  const baseAmountDue = selectedPlan === "full" ? 1000 : 350;
+  const discountPercent = paymentTab === "crypto" ? 5 : isP2PMethod(paymentTab) ? 3 : 0;
+  const discountUsd = discountPercent > 0 ? Math.round(baseAmountDue * (discountPercent / 100)) : 0;
+  const amountDue = baseAmountDue - discountUsd;
 
   const validateCustomerFields = () => {
     if (!customerName.trim()) {
@@ -615,32 +618,37 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                   </div>
                 </div>
 
-                {/* Payment Method Selector Tabs (Zero-KYC Ready) */}
+                {/* Payment Method Selector Tabs (P2P First · 3% Off) */}
                 <div className="space-y-3">
-                  <label className="block text-[9px] font-black uppercase tracking-wider text-zinc-400">
-                    Select Payment Method
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-[9px] font-black uppercase tracking-wider text-zinc-400">
+                      Select Payment Method (P2P Priority)
+                    </label>
+                    <span className="text-[9px] font-mono font-bold text-emerald-400">
+                      3% OFF P2P · 5% OFF CRYPTO
+                    </span>
+                  </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {[
                       ...(paymentAvail.cardAllowed
-                        ? [{ id: "card", label: "Stripe (Card)", icon: CreditCard }]
+                        ? [{ id: "card", label: "Stripe (Card)", badge: "", icon: CreditCard }]
                         : []),
-                      { id: "crypto", label: "USDC / Bitcoin", icon: Bitcoin },
-                      ...(paymentAvail.hasOnrampReady
-                        ? [{ id: "onramp", label: "Apple Pay / Card", icon: CreditCard }]
-                        : []),
-                      { id: "cashapp", label: "Cash App", icon: Smartphone },
                       ...(paymentAvail.hasZellePreset
-                        ? [{ id: "zelle", label: "Zelle", icon: DollarSign }]
+                        ? [{ id: "zelle", label: "Zelle", badge: "FIRST · 3%", icon: DollarSign }]
+                        : []),
+                      { id: "cashapp", label: "Cash App", badge: "3% OFF", icon: Smartphone },
+                      ...(paymentAvail.hasVenmoPreset
+                        ? [{ id: "venmo", label: "Venmo", badge: "3% OFF", icon: Smartphone }]
                         : []),
                       ...(paymentAvail.hasPaypalPreset
-                        ? [{ id: "paypal", label: "PayPal", icon: Send }]
+                        ? [{ id: "paypal", label: "PayPal", badge: "3% OFF", icon: Send }]
                         : []),
-                      ...(paymentAvail.hasVenmoPreset
-                        ? [{ id: "venmo", label: "Venmo", icon: Smartphone }]
-                        : []),
+                      { id: "crypto", label: "USDC / Bitcoin", badge: "5% OFF", icon: Bitcoin },
                       ...(paymentAvail.hasBankPreset
-                        ? [{ id: "bank", label: "Bank Wire", icon: Building2 }]
+                        ? [{ id: "bank", label: "Bank Wire", badge: "", icon: Building2 }]
+                        : []),
+                      ...(paymentAvail.hasOnrampReady
+                        ? [{ id: "onramp", label: "Apple Pay / Card", badge: "INSTANT", icon: CreditCard }]
                         : []),
                     ].map((m) => (
                       <button
@@ -657,7 +665,14 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                             : "bg-zinc-900 border-white/10 text-zinc-400 hover:border-white/20"
                         )}
                       >
-                        <m.icon className={cn("w-4 h-4", paymentTab === m.id ? "text-[#FB4F14]" : "text-zinc-500")} />
+                        <div className="flex items-center justify-between gap-1">
+                          <m.icon className={cn("w-4 h-4", paymentTab === m.id ? "text-[#FB4F14]" : "text-zinc-500")} />
+                          {m.badge && (
+                            <span className="text-[8px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
+                              {m.badge}
+                            </span>
+                          )}
+                        </div>
                         <span className="text-[10px] uppercase truncate">{m.label}</span>
                       </button>
                     ))}
@@ -683,9 +698,9 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                       customerPhone={customerPhone}
                       playerName="Jaylen Waddle"
                       onCustomerDetailsNeeded={validateCustomerFields}
-                      onReturnToOptions={() => setPaymentTab(paymentAvail.hasOnrampReady ? "onramp" : "crypto")}
+                      onReturnToOptions={() => setPaymentTab("zelle")}
                       onSwitchToBitcoin={() => setPaymentTab("crypto")}
-                      onSwitchToOnramp={() => setPaymentTab("onramp")}
+                      onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
                       onContactSupport={() => {
                         setShowCheckoutModal(false);
                         onClose();
@@ -713,7 +728,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                           if (email) setCustomerEmail(email);
                           if (phone) setCustomerPhone(phone);
                         }}
-                        onSwitchToOnramp={() => setPaymentTab("onramp")}
+                        onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
                         onSwitchToMethod={(m) => setPaymentTab(m)}
                         onReceiptsChange={(_primary, all) => setReceiptImages(all)}
                         onPaymentSubmitted={(ref, receipt, all) => {
@@ -738,10 +753,24 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                   {paymentTab !== "card" && (
                     <>
                       <div className="p-3.5 rounded-xl bg-zinc-900/90 border border-white/10 flex items-center justify-between text-xs">
-                        <span className="text-zinc-400 font-bold">Amount to Audit:</span>
-                        <span className="font-mono text-amber-400 font-black text-sm">
-                          {selectedPlan === "full" ? "$1,000.00 USD" : "$350.00 USD (Deposit Audit)"}
-                        </span>
+                        <div>
+                          <span className="text-zinc-400 font-bold block">Amount to Audit:</span>
+                          {discountPercent > 0 && (
+                            <span className="text-[10px] text-emerald-400 font-mono font-bold">
+                              {discountPercent}% {paymentTab === "crypto" ? "Crypto" : "P2P"} Discount Applied (-${discountUsd})
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          {discountUsd > 0 && (
+                            <span className="font-mono text-[11px] text-zinc-500 line-through block">
+                              ${baseAmountDue.toLocaleString()}.00
+                            </span>
+                          )}
+                          <span className="font-mono text-amber-400 font-black text-sm">
+                            ${amountDue.toLocaleString()}.00 USD{selectedPlan === "installment" ? " (Deposit Audit)" : ""}
+                          </span>
+                        </div>
                       </div>
 
                       <button

@@ -47,7 +47,7 @@ import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { SEAHAWKS_PATRIOTS_SEATS, SeatListing, SEAHAWKS_PATRIOTS_IMAGES } from "../data/seahawksPatriotsSeats";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
-import { PaymentMethodType } from "../services/paymentControlService";
+import { PaymentMethodType, isP2PMethod } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 
 export interface GameTicket {
@@ -134,7 +134,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
   const [selectedTier, setSelectedTier] = useState<"general" | "lower_bowl" | "club" | "vip" | "season_pass" | "sideline_pass">(initialTier);
   const [quantity, setQuantity] = useState(1);
   const [sidelinePassCount, setSidelinePassCount] = useState<number>(0);
-  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("crypto");
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("zelle");
   const [selectedCrypto, setSelectedCrypto] = useState<"btc" | "eth" | "usdt">("btc");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -296,10 +296,11 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
   const facilityFee = isPatriotsGame ? 0 : Math.round(subtotal * 0.05);
   const baseGrossTotal = subtotal + facilityFee;
 
-  // Instant 5% Direct-Pay Discount for Crypto, Cash App, and Zero-KYC transfers (disabled for Patriots game)
-  const isDirectPayDiscount = isPatriotsGame ? false : ["crypto", "onramp", "cashapp", "zelle", "paypal", "venmo", "bank"].includes(paymentTab);
-  const directPayDiscountPercent = isDirectPayDiscount ? 5 : 0;
-  const directPaySavings = isDirectPayDiscount ? Math.round(baseGrossTotal * 0.05) : 0;
+  // Instant Direct-Pay Discount: 3% off P2P (Zelle, Cash App, Venmo, PayPal), 5% off Crypto (disabled for Patriots game)
+  const isP2P = isP2PMethod(paymentTab);
+  const directPayDiscountPercent = isPatriotsGame ? 0 : paymentTab === "crypto" ? 5 : isP2P ? 3 : 0;
+  const isDirectPayDiscount = directPayDiscountPercent > 0;
+  const directPaySavings = isDirectPayDiscount ? Math.round(baseGrossTotal * (directPayDiscountPercent / 100)) : 0;
   const totalAmount = baseGrossTotal - directPaySavings;
   const totalSavings = isPatriotsGame ? 0 : (promoSavings + directPaySavings);
 
@@ -1652,28 +1653,28 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-black uppercase text-emerald-400 tracking-wider">
-                            SAVE 5% OFF YOUR ENTIRE ORDER
+                            SAVE 3% WITH P2P · 5% WITH CRYPTO
                           </span>
                           <span className="bg-emerald-500 text-black text-[8px] font-black uppercase px-2 py-0.5 rounded-full">
                             INSTANT
                           </span>
                         </div>
                         <p className="text-[11px] text-zinc-300 font-medium mt-0.5">
-                          Pay via <strong className="text-white">USDC / Bitcoin, Card / Apple Pay, Cash App, or Zero-KYC P2P</strong> to instantly receive 5% off at checkout.
+                          Pay via <strong className="text-white">Zelle, Cash App, Venmo, or PayPal</strong> for <strong className="text-emerald-300">3% off</strong> instantly, or <strong className="text-white">USDC / Bitcoin</strong> for 5% off.
                         </p>
                       </div>
                     </div>
                     {isDirectPayDiscount ? (
                       <span className="px-3 py-1.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase tracking-wider rounded-xl self-start sm:self-auto flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-emerald-400" /> 5% Saved (-${directPaySavings.toLocaleString()})
+                        <Check className="w-3.5 h-3.5 text-emerald-400" /> {directPayDiscountPercent}% Saved (-${directPaySavings.toLocaleString()})
                       </span>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setPaymentTab("crypto")}
+                        onClick={() => setPaymentTab("zelle")}
                         className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black text-[10px] font-black uppercase tracking-wider rounded-xl self-start sm:self-auto transition-all cursor-pointer flex items-center gap-1 font-mono font-bold"
                       >
-                        Select &amp; Save 5%
+                        Select &amp; Save 3%
                       </button>
                     )}
                   </div>
@@ -1684,6 +1685,16 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                     ...(paymentAvail.cardAllowed
                       ? [{ id: "card", label: "STRIPE (CARD)", discount: "", icon: CreditCard, color: "text-sky-400" }]
                       : []),
+                    ...(paymentAvail.hasZellePreset
+                      ? [{ id: "zelle", label: "ZELLE", discount: "FIRST · 3%", icon: DollarSign, color: "text-purple-400" }]
+                      : []),
+                    { id: "cashapp", label: "CASH APP", discount: "SAVE 3%", icon: Smartphone, color: "text-emerald-400" },
+                    ...(paymentAvail.hasVenmoPreset
+                      ? [{ id: "venmo", label: "VENMO", discount: "SAVE 3%", icon: Smartphone, color: "text-cyan-400" }]
+                      : []),
+                    ...(paymentAvail.hasPaypalPreset
+                      ? [{ id: "paypal", label: "PAYPAL", discount: "SAVE 3%", icon: Send, color: "text-sky-400" }]
+                      : []),
                     {
                       id: "crypto",
                       label: "USDC / BITCOIN",
@@ -1691,6 +1702,9 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                       icon: Bitcoin,
                       color: "text-amber-400",
                     },
+                    ...(paymentAvail.hasBankPreset
+                      ? [{ id: "bank", label: "BANK WIRE", discount: "ZERO-KYC", icon: Building2, color: "text-zinc-300" }]
+                      : []),
                     ...(paymentAvail.hasOnrampReady
                       ? [{
                           id: "onramp",
@@ -1699,19 +1713,6 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                           icon: CreditCard,
                           color: "text-sky-400",
                         }]
-                      : []),
-                    { id: "cashapp", label: "CASH APP", discount: "SAVE 5%", icon: Smartphone, color: "text-emerald-400" },
-                    ...(paymentAvail.hasZellePreset
-                      ? [{ id: "zelle", label: "ZELLE", discount: "INSTANT 5%", icon: DollarSign, color: "text-purple-400" }]
-                      : []),
-                    ...(paymentAvail.hasPaypalPreset
-                      ? [{ id: "paypal", label: "PAYPAL", discount: "SAVE 5%", icon: Send, color: "text-sky-400" }]
-                      : []),
-                    ...(paymentAvail.hasVenmoPreset
-                      ? [{ id: "venmo", label: "VENMO", discount: "SAVE 5%", icon: Smartphone, color: "text-cyan-400" }]
-                      : []),
-                    ...(paymentAvail.hasBankPreset
-                      ? [{ id: "bank", label: "BANK WIRE", discount: "SAVE 5%", icon: Building2, color: "text-zinc-300" }]
                       : []),
                   ].map(tab => (
                     <button
@@ -1756,7 +1757,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                         </span>
                         {isDirectPayDiscount && !isPatriotsGame && (
                           <span className="text-[9px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                            (Includes 5% Direct-Pay Discount)
+                            (Includes {directPayDiscountPercent}% Direct-Pay Discount)
                           </span>
                         )}
                       </div>
@@ -1775,8 +1776,8 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                       customerEmail={buyerEmail}
                       customerPhone={buyerPhone}
                       onCustomerDetailsNeeded={validateBuyerFields}
-                      onReturnToOptions={() => setPaymentTab(paymentAvail.hasOnrampReady ? "onramp" : "crypto")}
-                      onSwitchToOnramp={() => setPaymentTab("onramp")}
+                      onReturnToOptions={() => setPaymentTab("zelle")}
+                      onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
                       onSwitchToBitcoin={() => setPaymentTab("crypto")}
                       onContactSupport={onClose}
                       onVerifiedSuccess={handleStripeVerifiedSuccess}
@@ -1803,7 +1804,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                         if (email) setBuyerEmail(email);
                         if (phone) setBuyerPhone(phone);
                       }}
-                      onSwitchToOnramp={() => setPaymentTab("onramp")}
+                      onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
                       onSwitchToMethod={(m) => setPaymentTab(m)}
                       onReceiptsChange={(primary, all) => {
                         setPaymentReceiptUrl(primary);
