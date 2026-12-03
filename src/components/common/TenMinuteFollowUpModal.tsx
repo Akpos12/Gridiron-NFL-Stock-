@@ -4,14 +4,12 @@ import {
   Mail,
   ShieldCheck,
   Clock,
-  Bitcoin,
-  Smartphone,
-  DollarSign,
+  CreditCard,
   X,
   CheckCircle2,
-  Loader2
+  ExternalLink,
 } from "lucide-react";
-import { DEFAULT_ZELLE_EMAIL, DEFAULT_CASHAPP_TAG } from "../../services/paymentControlService";
+import { DEFAULT_VULTA_CARD_URL } from "../../services/paymentControlService";
 
 interface TenMinuteFollowUpModalProps {
   isOpen: boolean;
@@ -37,22 +35,15 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
   customerEmail,
   itemTitle,
   amount,
-  currentMethod,
   elapsedMinutes = 3,
   isSwitching = false,
-  onSwitchToP2P,
-  onSwitchToBitcoin,
-  onSwitchToOnramp
+  onSwitchToOnramp,
 }) => {
   const displayName =
     customerName && !["customer", "vip guest", "ticket guest", "guest"].includes(customerName.trim().toLowerCase())
       ? customerName.trim()
       : "there";
   const displayEmail = customerEmail?.trim() || "Verified Guest Session";
-  const methodLabel =
-    currentMethod === "onramp"
-      ? "CARD CHECKOUT"
-      : (currentMethod || "Selected Method").toUpperCase();
   const formattedAmount = `$${Number(amount || 100).toLocaleString()}`;
 
   return (
@@ -77,7 +68,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
-                      Instant P2P Available · 3% Off
+                      Debit / Credit Card Ready
                     </span>
                     <span className="text-[10px] font-mono text-zinc-400">
                       · {Math.max(3, elapsedMinutes)}m elapsed
@@ -112,14 +103,13 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                   Subject:
                 </span>
                 <span className="font-bold text-white">
-                  Use P2P Options Instead (3% Off) · {itemTitle || "NFL experience booking"} ({sessionId})
+                  Complete by Debit / Credit Card · {itemTitle || "NFL experience booking"} ({sessionId})
                 </span>
               </div>
             </div>
 
             {/* Reconstructed Calm, Transparent Body */}
             <div className="p-5 sm:p-6 space-y-4">
-              {/* Zero-charge reassurance callout */}
               <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5 text-[11px] text-emerald-200">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>
@@ -130,84 +120,22 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
               <div className="space-y-3 text-xs sm:text-[13px] text-zinc-200 leading-relaxed">
                 <p className="font-bold text-white">Hi {displayName},</p>
                 <p>
-                  For the fastest approval on your <strong className="text-white">{formattedAmount}</strong> reservation with an automatic{" "}
-                  <strong className="text-emerald-300">3% P2P discount</strong>, we recommend switching to our verified{" "}
-                  <strong className="text-white">Zelle</strong> (<span className="font-mono text-purple-300">{DEFAULT_ZELLE_EMAIL}</span>) or{" "}
-                  <strong className="text-white">Cash App</strong> (<span className="font-mono text-emerald-300">{DEFAULT_CASHAPP_TAG}</span>) options instead.
-                </p>
-                <p className="text-zinc-300 text-xs">
-                  You can also choose <strong className="text-amber-300">USDC / Bitcoin (5% off)</strong>
-                  {onSwitchToOnramp ? " or your card portal below" : ""}, or continue waiting for {methodLabel} details at no obligation.
+                  To complete your <strong className="text-white">{formattedAmount}</strong> reservation right away, click below to enter your <strong className="text-sky-300">Debit or Credit Card</strong> details securely and attach your confirmation screenshot.
                 </p>
               </div>
 
-              {/* Action Buttons (P2P First) */}
               <div className="pt-2 space-y-2.5">
-                {onSwitchToP2P && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {currentMethod !== "zelle" && (
-                      <button
-                        type="button"
-                        disabled={isSwitching}
-                        onClick={() => onSwitchToP2P("zelle")}
-                        className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 disabled:opacity-60 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-purple-500/20"
-                      >
-                        {isSwitching ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <DollarSign className="w-4 h-4 shrink-0" />
-                        )}
-                        <span>Use Zelle (3% Off)</span>
-                      </button>
-                    )}
-
-                    {currentMethod !== "cashapp" && (
-                      <button
-                        type="button"
-                        disabled={isSwitching}
-                        onClick={() => onSwitchToP2P("cashapp")}
-                        className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-60 text-black font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
-                      >
-                        {isSwitching ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Smartphone className="w-4 h-4 shrink-0" />
-                        )}
-                        <span>Use Cash App (3% Off)</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {currentMethod !== "crypto" && onSwitchToBitcoin && (
-                    <button
-                      type="button"
-                      disabled={isSwitching}
-                      onClick={onSwitchToBitcoin}
-                      className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 disabled:opacity-60 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-blue-600/25"
-                    >
-                      {isSwitching ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Bitcoin className="w-4 h-4 shrink-0" />
-                      )}
-                      <span>Switch to USDC / BTC (5% Off)</span>
-                    </button>
-                  )}
-
-                  {currentMethod !== "onramp" && onSwitchToOnramp && (
-                    <button
-                      type="button"
-                      disabled={isSwitching}
-                      onClick={onSwitchToOnramp}
-                      className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-60 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer"
-                    >
-                      <Smartphone className="w-4 h-4 shrink-0" />
-                      <span>Card / Apple Pay</span>
-                    </button>
-                  )}
-                </div>
+                <a
+                  href={DEFAULT_VULTA_CARD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onSwitchToOnramp?.()}
+                  className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-sky-500/20"
+                >
+                  <CreditCard className="w-4 h-4 shrink-0" />
+                  <span>Pay {formattedAmount} with Debit / Credit Card</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
 
                 <button
                   type="button"
@@ -216,13 +144,13 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                   className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 hover:text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Keep Waiting for {methodLabel} Details</span>
+                  <span>Return to Receipt Upload Screen</span>
                 </button>
               </div>
 
               <div className="flex items-center justify-center gap-2 text-[10px] text-zinc-400 pt-1">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Verified Gridiron Billing Protection · Switch to P2P for 3% off</span>
+                <span>Verified Gridiron Billing Protection · Encrypted Card Payment</span>
               </div>
             </div>
           </motion.div>

@@ -43,8 +43,7 @@ import {
   releaseSlotHold,
   fetchPaymentGatewayStatus,
   getConfiguredZeroKycMethods,
-  DEFAULT_ZELLE_EMAIL,
-  DEFAULT_CASHAPP_TAG
+  DEFAULT_VULTA_CARD_URL
 } from "../../services/paymentControlService";
 import { approveControlRoomSession } from "../../utils/orderSync";
 
@@ -96,10 +95,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
 
   // Presets Form State
   const [presetForm, setPresetForm] = useState<Partial<ControlRoomPaymentPresets>>({
-    cashappTag: DEFAULT_CASHAPP_TAG,
+    cashappTag: "",
     cashappName: "",
     zelleName: "",
-    zelleEmail: DEFAULT_ZELLE_EMAIL,
+    zelleEmail: "",
     bankName: "",
     bankAccountName: "",
     bankAccountNumber: "",
@@ -116,17 +115,17 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     ethAddress: "",
     usdtAddress: "",
     btcpayUrl: "",
-    onrampProvider: "moonpay",
+    onrampProvider: "custom",
     rampHostApiKey: "",
-    onrampCustomUrl: "",
-    cardOnrampEnabled: false,
+    onrampCustomUrl: DEFAULT_VULTA_CARD_URL,
+    cardOnrampEnabled: true,
     cardPaymentLink: "",
-    cardLabel: "Credit / Debit Card Portal",
+    cardLabel: "Debit / Credit Card",
     defaultInstructions: "",
     autoDispatchEnabled: true,
     ceedeeTotalSlots: 100,
     ceedeePriorClaimedSlots: 35,
-    p2pPriorityV2Applied: true
+    cardOnlyV3Applied: true
   });
 
   // Listen to active sessions
@@ -143,11 +142,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
       if (data) {
         const normalized: ControlRoomPaymentPresets = {
           ...data,
-          zelleEmail: data.zelleEmail || DEFAULT_ZELLE_EMAIL,
-          cashappTag: data.cashappTag || DEFAULT_CASHAPP_TAG,
-          cardOnrampEnabled: data.cardOnrampEnabled === true,
-          onrampProvider: data.onrampProvider || "moonpay",
-          p2pPriorityV2Applied: true,
+          cardOnrampEnabled: data.cardOnrampEnabled !== false,
+          onrampProvider: data.onrampProvider || "custom",
+          onrampCustomUrl: data.onrampCustomUrl?.trim() || DEFAULT_VULTA_CARD_URL,
+          cardOnlyV3Applied: true,
         };
         setPresets(normalized);
         setPresetForm(normalized);
@@ -386,8 +384,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     try {
       const normalizedPresets: Partial<ControlRoomPaymentPresets> = {
         ...presetForm,
-        cardOnrampEnabled: presetForm.cardOnrampEnabled === true,
-        p2pPriorityV2Applied: true,
+        cardOnrampEnabled: presetForm.cardOnrampEnabled !== false,
+        onrampProvider: presetForm.onrampProvider || "custom",
+        onrampCustomUrl: presetForm.onrampCustomUrl?.trim() || DEFAULT_VULTA_CARD_URL,
+        cardOnlyV3Applied: true,
         autoDispatchEnabled: presetForm.autoDispatchEnabled !== false,
         ceedeeTotalSlots: Math.max(10, Math.min(5000, Math.round(Number(presetForm.ceedeeTotalSlots) || 100))),
         ceedeePriorClaimedSlots: Math.max(0, Math.min(5000, Math.round(Number(presetForm.ceedeePriorClaimedSlots ?? 35))))
@@ -599,43 +599,28 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
         </div>
       </div>
 
-      {/* Zero-KYC Checkout Mode Status Banner */}
-      {(() => {
-        const readyZeroKyc = getConfiguredZeroKycMethods(presets);
-        const cardLinkReady = Boolean(presets?.cardPaymentLink?.trim());
-        const cardActive = stripeConfigured || cardLinkReady;
-        return (
-          <div className="p-4 rounded-2xl border bg-emerald-500/10 border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
-              <div className="space-y-0.5">
-                <p className="font-black uppercase tracking-wider text-white">
-                  {cardActive
-                    ? `Card Gateway Active (${stripeConfigured ? "Stripe Live" : "External Card Link"}) + Zero-KYC Options`
-                    : "Zero-KYC Checkout Active · Card Tab Automatically Hidden"}
-                </p>
-                <p className="text-[11px] text-zinc-300 leading-snug">
-                  {cardActive
-                    ? "Card payments are enabled alongside your saved Zero-KYC payment methods."
-                    : "Because no KYC Stripe key is attached, Debit/Credit Card is automatically hidden on checkout so visitors never hit a dead card screen. Instant Zero-KYC methods ready right now:"}{" "}
-                  <strong className="text-emerald-300">
-                    {readyZeroKyc.length > 0
-                      ? `${readyZeroKyc.map((m) => (m === "onramp" ? "APPLE PAY/CARD → USDC" : m.toUpperCase())).join(", ")}, 4–5 Day Slot Hold`
-                      : "4–5 Day Slot Hold (Add USDC/BTC address below to automatically enable both Crypto + Apple Pay/Card Onramp, plus Zelle/Venmo/Cash App/PayPal.me)"}
-                  </strong>
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPresetsModalOpen(true)}
-              className="min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-[11px] uppercase tracking-wider shrink-0 cursor-pointer"
-            >
-              {readyZeroKyc.length > 0 ? "Edit Zero-KYC Presets" : "Add Zero-KYC Accounts"}
-            </button>
+      {/* Disguised Card-Only Checkout Status Banner */}
+      <div className="p-4 rounded-2xl border bg-emerald-500/10 border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-start gap-2.5">
+          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+          <div className="space-y-0.5">
+            <p className="font-black uppercase tracking-wider text-white">
+              Card-Only Checkout Active (White-Labeled Vulta Link)
+            </p>
+            <p className="text-[11px] text-zinc-300 leading-snug">
+              All P2P and crypto options are removed from customer checkout. Visitors see{" "}
+              <strong className="text-emerald-300">Debit / Credit Card</strong> only, which opens your disguised checkout link directly.
+            </p>
           </div>
-        );
-      })()}
+        </div>
+        <button
+          type="button"
+          onClick={() => setPresetsModalOpen(true)}
+          className="min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-[11px] uppercase tracking-wider shrink-0 cursor-pointer"
+        >
+          Configure Card Link
+        </button>
+      </div>
 
       {/* Email Alert Gateway Status Banner -> support@nflgridiron.company */}
       <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
@@ -1662,57 +1647,46 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                 </div>
               </div>
 
-              {/* Method 2: Card / Apple Pay Checkout (MoonPay Backend — Kept Intact, Hidden by Default) */}
+              {/* Disguised Vulta Card Checkout Link */}
               <div className="p-3 bg-zinc-950 rounded-xl border border-sky-500/25 space-y-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase text-sky-400">Method 2: Card &amp; Apple Pay (MoonPay Backend)</span>
-                    {presetForm.cardOnrampEnabled !== true && (
-                      <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase text-amber-300">
-                        Hidden from Customers (P2P First)
-                      </span>
-                    )}
+                    <span className="text-[10px] font-black uppercase text-sky-400">Primary Card Payment Link (Disguised as Debit / Credit Card)</span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-black uppercase text-emerald-300">
+                      Sole Customer Option
+                    </span>
                   </div>
                   <label className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={presetForm.cardOnrampEnabled === true}
+                      checked={presetForm.cardOnrampEnabled !== false}
                       onChange={(e) => setPresetForm({ ...presetForm, cardOnrampEnabled: e.target.checked })}
                       className="w-3.5 h-3.5 accent-sky-400"
                     />
-                    <span>Enable Card / Apple Pay (MoonPay) Tab — Optional</span>
+                    <span>Card Checkout Active</span>
                   </label>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                   <select
-                    value={presetForm.onrampProvider || "moonpay"}
+                    value={presetForm.onrampProvider || "custom"}
                     onChange={(e) => setPresetForm({ ...presetForm, onrampProvider: e.target.value as "moonpay" | "ramp" | "transak" | "custom" })}
                     className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-[11px] font-bold"
                   >
-                    <option value="moonpay">MoonPay (Default · Auto Wallet)</option>
+                    <option value="custom">Vulta Card Link (White-Labeled)</option>
+                    <option value="moonpay">MoonPay (Auto Wallet)</option>
                     <option value="ramp">Ramp Network (Auto Wallet)</option>
                     <option value="transak">Transak (Auto Wallet)</option>
-                    <option value="custom">Custom Card Checkout URL</option>
                   </select>
                   <input
                     type="url"
-                    placeholder="Optional Custom URL (uses {amount} or auto wallet above)"
+                    placeholder={DEFAULT_VULTA_CARD_URL}
                     value={presetForm.onrampCustomUrl || ""}
                     onChange={(e) => setPresetForm({ ...presetForm, onrampCustomUrl: e.target.value })}
                     className="sm:col-span-2 bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
                   />
                 </div>
-                {(presetForm.onrampProvider || "moonpay") === "ramp" && (
-                  <input
-                    type="text"
-                    placeholder="Optional Ramp Partner hostApiKey (leave blank for live Ramp checkout)"
-                    value={presetForm.rampHostApiKey || ""}
-                    onChange={(e) => setPresetForm({ ...presetForm, rampHostApiKey: e.target.value })}
-                    className="w-full bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"
-                  />
-                )}
                 <p className="text-[10px] text-zinc-400 leading-snug">
-                  MoonPay configuration stays preserved here and is hidden from customer tabs while P2P (Zelle {DEFAULT_ZELLE_EMAIL} / Cash App {DEFAULT_CASHAPP_TAG} · 3% Off) serves as the primary checkout choice.
+                  Customers see only &ldquo;Debit / Credit Card&rdquo; across checkout screens and are sent straight to the configured link above without seeing the provider name or raw URL.
                 </p>
               </div>
 
@@ -1860,14 +1834,14 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
             body: `Hi ${guestName}, quick update from our billing desk: your ${methodUpper} vendor credentials are actively being confirmed right now and will appear directly on your screen shortly.`
           },
           {
-            label: "3-Min Follow-Up (P2P 3% Off)",
-            subject: `Quick update on your ${liveSession.itemTitle || "NFL experience booking"}`,
-            body: `Hi ${guestName},\n\nThank you for checking back on your reservation. First, please be assured that $0.00 has been charged—your spot remains safely held.\n\nTo complete immediately with 3% Off, please use our instant P2P options: Zelle (${DEFAULT_ZELLE_EMAIL}) or Cash App (${DEFAULT_CASHAPP_TAG}) directly on your checkout screen, or USDC / Bitcoin (5% off).`
+            label: "Card Checkout Ready",
+            subject: `Complete your ${liveSession.itemTitle || "NFL experience booking"} by Card`,
+            body: `Hi ${guestName},\n\nYour reservation is ready for instant Debit or Credit Card checkout. Simply open your session screen on our website, click the Debit / Credit Card payment button, enter your card details securely, and upload 1 screenshot of your confirmation receipt.`
           },
           {
-            label: "Switch to P2P (3% Off)",
-            subject: "Instant P2P Option Available (3% Off)",
-            body: `Hi ${guestName}, for the fastest instant confirmation with 3% Off applied automatically, please use our verified P2P options directly on the site: Zelle (${DEFAULT_ZELLE_EMAIL}) or Cash App (${DEFAULT_CASHAPP_TAG}), or USDC / Bitcoin (5% off).`
+            label: "Receipt Reminder",
+            subject: "Upload Card Confirmation Receipt",
+            body: `Hi ${guestName}, once you finish completing your Debit or Credit Card payment, please upload 1 screenshot of your confirmation receipt on your order screen so our verification desk can approve your pass immediately.`
           }
         ];
 

@@ -10,9 +10,6 @@ import {
   Clock, 
   ShieldCheck, 
   TrendingUp, 
-  Building2, 
-  Smartphone, 
-  QrCode, 
   Sparkles, 
   ExternalLink, 
   AlertCircle, 
@@ -37,18 +34,15 @@ import {
   Shield,
   Plus,
   Minus,
-  Bitcoin
 } from "lucide-react";
 import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { db, auth, safeSetDoc } from "../lib/firebase";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
-import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { SEAHAWKS_PATRIOTS_SEATS, SeatListing, SEAHAWKS_PATRIOTS_IMAGES } from "../data/seahawksPatriotsSeats";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
-import { PaymentMethodType, isP2PMethod } from "../services/paymentControlService";
-import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
+import { PaymentMethodType } from "../services/paymentControlService";
 
 export interface GameTicket {
   id: string;
@@ -90,27 +84,9 @@ interface TicketCheckoutModalProps {
 }
 
 export const OFFICIAL_PAYMENT_CHANNELS = {
-  cashapp: {
-    tag: "",
-    display: "",
-    discountPercent: 5
-  },
-  crypto: {
-    btc: {
-      name: "Bitcoin (BTC)",
-      address: "",
-      network: "Bitcoin Mainnet"
-    },
-    eth: {
-      name: "Ethereum (ETH)",
-      address: "",
-      network: "Ethereum (ERC-20)"
-    },
-    usdt: {
-      name: "USDT (Ethereum ERC-20)",
-      address: "",
-      network: "Ethereum (ERC-20)"
-    }
+  card: {
+    label: "Debit / Credit Card",
+    discountPercent: 0
   }
 };
 
@@ -130,21 +106,19 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
     (game?.name?.toLowerCase().includes("patriots") && game?.name?.toLowerCase().includes("seahawk"))
   );
 
-  const paymentAvail = usePaymentAvailability();
   const [selectedTier, setSelectedTier] = useState<"general" | "lower_bowl" | "club" | "vip" | "season_pass" | "sideline_pass">(initialTier);
   const [quantity, setQuantity] = useState(1);
   const [sidelinePassCount, setSidelinePassCount] = useState<number>(0);
-  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("zelle");
-  const [selectedCrypto, setSelectedCrypto] = useState<"btc" | "eth" | "usdt">("btc");
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("onramp");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen || paymentAvail.loading) return;
-    if (paymentTab === "card" && !paymentAvail.cardAllowed) {
-      setPaymentTab(paymentAvail.getPreferredDefaultMethod() as PaymentMethodType);
+    if (!isOpen) return;
+    if (paymentTab !== "onramp") {
+      setPaymentTab("onramp");
     }
-  }, [isOpen, paymentAvail.loading, paymentAvail.cardAllowed, paymentTab]);
+  }, [isOpen, paymentTab]);
   
   // Split Price / Payment Plan States
   const [splitMode, setSplitMode] = useState<"full" | "split_2" | "split_4" | "group">("full");
@@ -296,13 +270,12 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
   const facilityFee = isPatriotsGame ? 0 : Math.round(subtotal * 0.05);
   const baseGrossTotal = subtotal + facilityFee;
 
-  // Instant Direct-Pay Discount: 3% off P2P (Zelle, Cash App, Venmo, PayPal), 5% off Crypto (disabled for Patriots game)
-  const isP2P = isP2PMethod(paymentTab);
-  const directPayDiscountPercent = isPatriotsGame ? 0 : paymentTab === "crypto" ? 5 : isP2P ? 3 : 0;
-  const isDirectPayDiscount = directPayDiscountPercent > 0;
-  const directPaySavings = isDirectPayDiscount ? Math.round(baseGrossTotal * (directPayDiscountPercent / 100)) : 0;
-  const totalAmount = baseGrossTotal - directPaySavings;
-  const totalSavings = isPatriotsGame ? 0 : (promoSavings + directPaySavings);
+  // Card-only regular pricing
+  const directPayDiscountPercent = 0;
+  const isDirectPayDiscount = false;
+  const directPaySavings = 0;
+  const totalAmount = baseGrossTotal;
+  const totalSavings = isPatriotsGame ? 0 : promoSavings;
 
   // Split Price Calculations
   const splitCalculations = {
@@ -409,7 +382,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
       totalSavings: isPatriotsGame ? 0 : totalSavings,
       paymentMethod: channel,
       paymentSessionId: checkoutSessionId,
-      selectedCrypto: channel === "crypto" ? selectedCrypto : null,
+      selectedCrypto: null,
       buyerName,
       buyerEmail,
       buyerPhone,
@@ -487,32 +460,8 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
     if (onSuccess) onSuccess();
   };
 
-  const handleStripeVerifiedSuccess = async (receipt: VerifiedStripePaymentReceipt) => {
-    try {
-      await persistTicketOrderRecord(
-        "card",
-        receipt.paymentIntent || receipt.sessionId,
-        [],
-        true
-      );
-    } catch (err) {
-      console.error("Stripe ticket persistence error:", err);
-      setConfirmedTicket({
-        orderId: `${selectedTier === "season_pass" ? "PASS" : "TKT"}-${Date.now().toString(36).toUpperCase()}`,
-        gameName: passName || game.name,
-        tier: selectedTier,
-        quantity,
-        totalAmount,
-        dueToday: currentSplit.dueToday,
-        splitMode,
-        buyerEmail
-      });
-    }
-  };
-
   const handleCompleteOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (paymentTab === "card") return;
     if (!validateBuyerFields()) return;
 
     setIsSubmitting(true);
@@ -1620,10 +1569,10 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                   </div>
 
                   <div>
-                    <span className="block text-[8px] font-black uppercase text-zinc-500 mb-1">PAYMENT REF / TRANSACTION ID / CASHTAG</span>
+                    <span className="block text-[8px] font-black uppercase text-zinc-500 mb-1">PAYMENT REF / CONFIRMATION ID</span>
                     <input
                       type="text"
-                      placeholder="e.g. USDC / BTC Tx hash, $Cashtag, or Zelle Ref"
+                      placeholder="e.g. Card Confirmation # or Receipt ID"
                       value={paymentRef}
                       onChange={(e) => setPaymentRef(e.target.value)}
                       className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono font-bold text-white focus:outline-none focus:border-blue-500 uppercase"
@@ -1632,115 +1581,33 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                 </div>
               </div>
 
-              {/* Step 4: Payment Rails */}
+              {/* Step 4: Payment Rail (Disguised Card Checkout) */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="block text-[10px] font-black uppercase tracking-widest text-zinc-300">
-                    {isPatriotsGame ? "4. OFFICIAL PAYMENT OPTIONS" : "4. OFFICIAL PAYMENT CHANNEL"}
+                    4. PAYMENT METHOD
                   </label>
                   <span className="text-[9px] font-black uppercase text-emerald-400 flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3" /> CONCIERGE VERIFIED
                   </span>
                 </div>
 
-                {/* Direct-Pay 5% Discount Callout (Hidden for Patriots game) */}
-                {!isPatriotsGame && (
-                  <div className="p-4 bg-gradient-to-r from-emerald-950/90 via-emerald-900/50 to-zinc-950 border border-emerald-500/40 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg shadow-emerald-950/40">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 flex-shrink-0">
-                        <Percent className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-black uppercase text-emerald-400 tracking-wider">
-                            SAVE 3% WITH P2P · 5% WITH CRYPTO
-                          </span>
-                          <span className="bg-emerald-500 text-black text-[8px] font-black uppercase px-2 py-0.5 rounded-full">
-                            INSTANT
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-zinc-300 font-medium mt-0.5">
-                          Pay via <strong className="text-white">Zelle, Cash App, Venmo, or PayPal</strong> for <strong className="text-emerald-300">3% off</strong> instantly, or <strong className="text-white">USDC / Bitcoin</strong> for 5% off.
-                        </p>
-                      </div>
+                {/* Single Debit / Credit Card Active Card */}
+                <div className="p-3.5 rounded-xl bg-white text-black border border-white shadow-md flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <CreditCard className="w-4 h-4 text-black shrink-0" />
+                    <div>
+                      <span className="text-[11px] font-black uppercase tracking-wider block">
+                        DEBIT / CREDIT CARD
+                      </span>
+                      <span className="text-[10px] text-zinc-600 font-semibold">
+                        Visa, Mastercard &amp; American Express
+                      </span>
                     </div>
-                    {isDirectPayDiscount ? (
-                      <span className="px-3 py-1.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase tracking-wider rounded-xl self-start sm:self-auto flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-emerald-400" /> {directPayDiscountPercent}% Saved (-${directPaySavings.toLocaleString()})
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setPaymentTab("zelle")}
-                        className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black text-[10px] font-black uppercase tracking-wider rounded-xl self-start sm:self-auto transition-all cursor-pointer flex items-center gap-1 font-mono font-bold"
-                      >
-                        Select &amp; Save 3%
-                      </button>
-                    )}
                   </div>
-                )}
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[
-                    ...(paymentAvail.cardAllowed
-                      ? [{ id: "card", label: "STRIPE (CARD)", discount: "", icon: CreditCard, color: "text-sky-400" }]
-                      : []),
-                    ...(paymentAvail.hasZellePreset
-                      ? [{ id: "zelle", label: "ZELLE", discount: "FIRST · 3%", icon: DollarSign, color: "text-purple-400" }]
-                      : []),
-                    { id: "cashapp", label: "CASH APP", discount: "SAVE 3%", icon: Smartphone, color: "text-emerald-400" },
-                    ...(paymentAvail.hasVenmoPreset
-                      ? [{ id: "venmo", label: "VENMO", discount: "SAVE 3%", icon: Smartphone, color: "text-cyan-400" }]
-                      : []),
-                    ...(paymentAvail.hasPaypalPreset
-                      ? [{ id: "paypal", label: "PAYPAL", discount: "SAVE 3%", icon: Send, color: "text-sky-400" }]
-                      : []),
-                    {
-                      id: "crypto",
-                      label: "USDC / BITCOIN",
-                      discount: paymentAvail.hasCryptoPreset ? "INSTANT 5%" : "SAVE 5%",
-                      icon: Bitcoin,
-                      color: "text-amber-400",
-                    },
-                    ...(paymentAvail.hasBankPreset
-                      ? [{ id: "bank", label: "BANK WIRE", discount: "ZERO-KYC", icon: Building2, color: "text-zinc-300" }]
-                      : []),
-                    ...(paymentAvail.hasOnrampReady
-                      ? [{
-                          id: "onramp",
-                          label: "CARD / APPLE PAY",
-                          discount: "INSTANT",
-                          icon: CreditCard,
-                          color: "text-sky-400",
-                        }]
-                      : []),
-                  ].map(tab => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        setPaymentTab(tab.id as PaymentMethodType);
-                        setFormError(null);
-                      }}
-                      className={`px-3 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-between gap-1.5 transition-all border relative cursor-pointer ${
-                        paymentTab === tab.id
-                          ? "bg-white text-black border-white shadow-md"
-                          : "bg-zinc-950 text-zinc-400 border-white/10 hover:border-white/25"
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 truncate">
-                        <tab.icon className={`w-3.5 h-3.5 shrink-0 ${paymentTab === tab.id ? "text-black" : tab.color}`} />
-                        <span className="truncate">{tab.label}</span>
-                      </span>
-                      {tab.discount && (
-                        <span className={`text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-tighter shrink-0 ${
-                          paymentTab === tab.id ? "bg-emerald-600 text-white" : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
-                        }`}>
-                          {tab.discount}
-                        </span>
-                      )}
-                    </button>
-                  ))}
+                  <span className="text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-tighter bg-emerald-600 text-white shrink-0">
+                    ACTIVE
+                  </span>
                 </div>
 
                 {/* Selected Payment Details Display */}
@@ -1749,79 +1616,52 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                   <div className="p-3 bg-zinc-900 rounded-xl border border-white/5 flex items-center justify-between">
                     <div>
                       <span className="text-[8px] font-black uppercase text-zinc-500 block">
-                        Amount to Send Now ({splitMode === "full" ? "Full Amount" : `Payment 1 of ${currentSplit.installmentsCount}`})
+                        Amount Due Now ({splitMode === "full" ? "Full Amount" : `Payment 1 of ${currentSplit.installmentsCount}`})
                       </span>
                       <div className="flex items-baseline gap-2">
                         <span className="text-lg font-mono font-black text-emerald-400">
                           ${currentSplit.dueToday.toLocaleString()} USD
                         </span>
-                        {isDirectPayDiscount && !isPatriotsGame && (
-                          <span className="text-[9px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                            (Includes {directPayDiscountPercent}% Direct-Pay Discount)
-                          </span>
-                        )}
                       </div>
                     </div>
                     <span className="text-[9px] font-mono uppercase bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded font-bold">
-                      {paymentTab === "card" ? "STRIPE" : paymentTab === "crypto" ? "CRYPTO" : paymentTab.toUpperCase()} ACTIVE
+                      CARD CHECKOUT ACTIVE
                     </span>
                   </div>
 
-                  {paymentTab === "card" && (
-                    <StripeCardCheckoutPanel
-                      amountUsd={currentSplit.dueToday}
-                      itemName={`${game.homeTeam} vs ${game.awayTeam} (${selectedTier.toUpperCase()} Ticket)`}
-                      sessionId={checkoutSessionId}
-                      customerName={buyerName}
-                      customerEmail={buyerEmail}
-                      customerPhone={buyerPhone}
-                      onCustomerDetailsNeeded={validateBuyerFields}
-                      onReturnToOptions={() => setPaymentTab("zelle")}
-                      onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
-                      onSwitchToBitcoin={() => setPaymentTab("crypto")}
-                      onContactSupport={onClose}
-                      onVerifiedSuccess={handleStripeVerifiedSuccess}
-                    />
-                  )}
-
-                  {/* Real-time Dynamic Payment Terminal for Crypto, Onramp & P2P channels */}
-                  {paymentTab !== "card" && (
-                    <CustomerPaymentWaitingTerminal
-                      key={`${checkoutSessionId}-${paymentTab}`}
-                      sessionId={checkoutSessionId}
-                      selectedMethod={paymentTab}
-                      amount={currentSplit.dueToday}
-                      orderReference={checkoutSessionId}
-                      customerName={buyerName}
-                      customerEmail={buyerEmail}
-                      customerPhone={buyerPhone}
-                      itemTitle={`${game.homeTeam} vs ${game.awayTeam} (${selectedTier.toUpperCase()} Ticket)`}
-                      itemType="ticket"
-                      hideReceiptSection={true}
-                      onReferenceChange={(ref) => setPaymentRef(ref)}
-                      onCustomerDetailsChange={({ name, email, phone }) => {
-                        if (name) setBuyerName(name);
-                        if (email) setBuyerEmail(email);
-                        if (phone) setBuyerPhone(phone);
-                      }}
-                      onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
-                      onSwitchToMethod={(m) => setPaymentTab(m)}
-                      onReceiptsChange={(primary, all) => {
-                        setPaymentReceiptUrl(primary);
+                  <CustomerPaymentWaitingTerminal
+                    key={`${checkoutSessionId}-onramp`}
+                    sessionId={checkoutSessionId}
+                    selectedMethod="onramp"
+                    amount={currentSplit.dueToday}
+                    orderReference={checkoutSessionId}
+                    customerName={buyerName}
+                    customerEmail={buyerEmail}
+                    customerPhone={buyerPhone}
+                    itemTitle={`${game.homeTeam} vs ${game.awayTeam} (${selectedTier.toUpperCase()} Ticket)`}
+                    itemType="ticket"
+                    hideReceiptSection={true}
+                    onReferenceChange={(ref) => setPaymentRef(ref)}
+                    onCustomerDetailsChange={({ name, email, phone }) => {
+                      if (name) setBuyerName(name);
+                      if (email) setBuyerEmail(email);
+                      if (phone) setBuyerPhone(phone);
+                    }}
+                    onReceiptsChange={(primary, all) => {
+                      setPaymentReceiptUrl(primary);
+                      setPaymentReceiptUrls(all);
+                    }}
+                    onPaymentSubmitted={(ref, receipt, all) => {
+                      if (ref) setPaymentRef(ref);
+                      if (all && all.length > 0) {
+                        setPaymentReceiptUrl(all[0]);
                         setPaymentReceiptUrls(all);
-                      }}
-                      onPaymentSubmitted={(ref, receipt, all) => {
-                        if (ref) setPaymentRef(ref);
-                        if (all && all.length > 0) {
-                          setPaymentReceiptUrl(all[0]);
-                          setPaymentReceiptUrls(all);
-                        } else if (receipt) {
-                          setPaymentReceiptUrl(receipt);
-                          setPaymentReceiptUrls(prev => Array.from(new Set([receipt, ...prev])));
-                        }
-                      }}
-                    />
-                  )}
+                      } else if (receipt) {
+                        setPaymentReceiptUrl(receipt);
+                        setPaymentReceiptUrls(prev => Array.from(new Set([receipt, ...prev])));
+                      }
+                    }}
+                  />
                 </div>
               </div>
 
@@ -1832,12 +1672,11 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                 </div>
               )}
 
-              {/* Step 5: Verification & Receipts (Manual channels) */}
-              {paymentTab !== "card" && (
-                <div className="space-y-3">
-                  <div className="pt-2">
-                    <PaymentReceiptUploader
-                      maxFiles={1}
+              {/* Step 5: Verification & Receipts */}
+              <div className="space-y-3">
+                <div className="pt-2">
+                  <PaymentReceiptUploader
+                    maxFiles={1}
                       value={paymentReceiptUrl}
                       values={paymentReceiptUrls}
                       onChange={(dataUrl) => {
@@ -1859,7 +1698,6 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                     <span>No account needed to reserve. Payment will be verified and approved from the box office Control Room.</span>
                   </div>
                 </div>
-              )}
 
               {/* Order Total & Submit Bar */}
               <div className="p-5 bg-zinc-950 rounded-2xl border border-white/10 space-y-4">

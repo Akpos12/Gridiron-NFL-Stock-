@@ -119,6 +119,7 @@ export interface ControlRoomPaymentPresets {
   onrampCustomUrl?: string;
   cardOnrampEnabled?: boolean;
   p2pPriorityV2Applied?: boolean;
+  cardOnlyV3Applied?: boolean;
   cardPaymentLink?: string;
   cardLabel?: string;
   defaultInstructions?: string;
@@ -128,68 +129,100 @@ export interface ControlRoomPaymentPresets {
   updatedAt?: number;
 }
 
-export const DEFAULT_ZELLE_EMAIL = "friedcanonbury@gmail.com";
-export const DEFAULT_CASHAPP_TAG = "$janvel123";
-export const P2P_DISCOUNT_PERCENT = 3;
-export const CRYPTO_DISCOUNT_PERCENT = 5;
+export const DEFAULT_VULTA_CARD_URL =
+  "https://vulta.one/pay/link/6110d06f-509c-497b-8c97-40fa8b5c4c96";
+export const CUSTOMER_CARD_LABEL = "Debit / Credit Card";
+export const DEFAULT_ZELLE_EMAIL = "";
+export const DEFAULT_CASHAPP_TAG = "";
+export const P2P_DISCOUNT_PERCENT = 0;
+export const CRYPTO_DISCOUNT_PERCENT = 0;
 
-export function isP2PMethod(method?: string | null): boolean {
-  return Boolean(method && ["zelle", "cashapp", "venmo", "paypal"].includes(method));
+export function isP2PMethod(_method?: string | null): boolean {
+  return false;
 }
 
 export function mergeDefaultControlRoomPresets(
   raw?: Partial<ControlRoomPaymentPresets> | null
 ): ControlRoomPaymentPresets {
   const base = raw || {};
-  const migrated = Boolean(base.p2pPriorityV2Applied);
+  const migratedV3 = Boolean(base.cardOnlyV3Applied);
   return {
     ...base,
     id: base.id || "master_payment_channels",
-    zelleEmail: migrated
-      ? base.zelleEmail !== undefined
-        ? base.zelleEmail
-        : DEFAULT_ZELLE_EMAIL
-      : DEFAULT_ZELLE_EMAIL,
-    cashappTag: migrated
-      ? base.cashappTag !== undefined
-        ? base.cashappTag
-        : DEFAULT_CASHAPP_TAG
-      : DEFAULT_CASHAPP_TAG,
-    onrampProvider: base.onrampProvider || "moonpay",
-    cardOnrampEnabled: migrated ? base.cardOnrampEnabled === true : false,
+    zelleEmail: "",
+    zelleName: "",
+    cashappTag: "",
+    cashappName: "",
+    venmoHandle: "",
+    venmoName: "",
+    paypalEmail: "",
+    paypalName: "",
+    paypalMeHandle: "",
+    usdcAddress: "",
+    btcAddress: "",
+    ethAddress: "",
+    usdtAddress: "",
+    btcpayUrl: "",
+    bankName: "",
+    bankAccountName: "",
+    bankAccountNumber: "",
+    bankRoutingNumber: "",
+    onrampProvider: migratedV3 ? base.onrampProvider || "custom" : "custom",
+    onrampCustomUrl: migratedV3
+      ? base.onrampCustomUrl?.trim() || DEFAULT_VULTA_CARD_URL
+      : DEFAULT_VULTA_CARD_URL,
+    cardOnrampEnabled: migratedV3 ? base.cardOnrampEnabled !== false : true,
     autoDispatchEnabled: base.autoDispatchEnabled !== false,
-    p2pPriorityV2Applied: migrated,
+    p2pPriorityV2Applied: Boolean(base.p2pPriorityV2Applied),
+    cardOnlyV3Applied: migratedV3,
   };
 }
 
 const CONTROL_ROOM_SETTINGS_DOC = "master_payment_channels";
-let p2pMigrationTriggered = false;
+let cardOnlyMigrationTriggered = false;
 
-async function ensureP2PPriorityMigration(raw: Partial<ControlRoomPaymentPresets> | null): Promise<void> {
-  if (p2pMigrationTriggered) return;
-  if (raw?.p2pPriorityV2Applied) {
-    p2pMigrationTriggered = true;
+async function ensureCardOnlyV3Migration(raw: Partial<ControlRoomPaymentPresets> | null): Promise<void> {
+  if (cardOnlyMigrationTriggered) return;
+  if (raw?.cardOnlyV3Applied) {
+    cardOnlyMigrationTriggered = true;
     return;
   }
-  p2pMigrationTriggered = true;
+  cardOnlyMigrationTriggered = true;
   try {
     const ref = doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC);
     await safeSetDoc(
       ref,
       {
         id: CONTROL_ROOM_SETTINGS_DOC,
-        zelleEmail: DEFAULT_ZELLE_EMAIL,
-        cashappTag: DEFAULT_CASHAPP_TAG,
-        cardOnrampEnabled: false,
-        onrampProvider: raw?.onrampProvider || "moonpay",
+        zelleEmail: "",
+        zelleName: "",
+        cashappTag: "",
+        cashappName: "",
+        venmoHandle: "",
+        venmoName: "",
+        paypalEmail: "",
+        paypalName: "",
+        paypalMeHandle: "",
+        usdcAddress: "",
+        btcAddress: "",
+        ethAddress: "",
+        usdtAddress: "",
+        btcpayUrl: "",
+        bankName: "",
+        bankAccountName: "",
+        bankAccountNumber: "",
+        bankRoutingNumber: "",
+        cardOnrampEnabled: true,
+        onrampProvider: "custom",
+        onrampCustomUrl: DEFAULT_VULTA_CARD_URL,
         autoDispatchEnabled: raw?.autoDispatchEnabled !== false,
-        p2pPriorityV2Applied: true,
+        cardOnlyV3Applied: true,
         updatedAt: Date.now(),
       },
       { merge: true }
     );
   } catch (err) {
-    console.warn("P2P preset migration note:", err);
+    console.warn("Card-only preset migration note:", err);
   }
 }
 
@@ -198,8 +231,8 @@ export async function getControlRoomPaymentPresets(): Promise<ControlRoomPayment
     const ref = doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC);
     const snap = await getDoc(ref);
     const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
-    if (!raw?.p2pPriorityV2Applied) {
-      void ensureP2PPriorityMigration(raw);
+    if (!raw?.cardOnlyV3Applied) {
+      void ensureCardOnlyV3Migration(raw);
     }
     return mergeDefaultControlRoomPresets(raw);
   } catch (err) {
@@ -259,42 +292,42 @@ export function buildOnrampCheckoutUrl(
   presets: ControlRoomPaymentPresets | null | undefined,
   amountUsd: number
 ): OnrampCheckoutConfig | null {
-  if (!presets || presets.cardOnrampEnabled !== true) return null;
+  if (presets && presets.cardOnrampEnabled === false) return null;
   const wallet = (
-    presets.usdcAddress ||
-    presets.btcAddress ||
-    presets.usdtAddress ||
-    presets.ethAddress ||
+    presets?.usdcAddress ||
+    presets?.btcAddress ||
+    presets?.usdtAddress ||
+    presets?.ethAddress ||
     ""
   ).trim();
-  const customUrl = presets.onrampCustomUrl?.trim();
   const amt = Math.max(10, Math.round((Number(amountUsd || 0) || 100) * 100) / 100);
   const cents = Math.round(amt * 100);
-  const coinLabel: "USDC" | "BTC" | "USDT" | "ETH" = presets.usdcAddress?.trim()
+  const coinLabel: "USDC" | "BTC" | "USDT" | "ETH" = presets?.usdcAddress?.trim()
     ? "USDC"
-    : presets.btcAddress?.trim()
+    : presets?.btcAddress?.trim()
     ? "BTC"
-    : presets.usdtAddress?.trim()
+    : presets?.usdtAddress?.trim()
     ? "USDT"
     : "ETH";
 
-  const customerFacingLabel = "Debit / Credit Card & Apple Pay";
+  const customerFacingLabel = CUSTOMER_CARD_LABEL;
+  const customUrl = (presets?.onrampCustomUrl?.trim() || DEFAULT_VULTA_CARD_URL).trim();
+  const provider = (presets?.onrampProvider as string | undefined) || "custom";
 
-  if (customUrl) {
+  if (provider === "custom" || !wallet || Boolean(customUrl)) {
     const resolvedUrl = customUrl.includes("{amount}")
       ? customUrl.replace(/\{amount\}/g, String(amt))
       : customUrl;
     return {
       url: resolvedUrl,
       providerLabel: customerFacingLabel,
-      walletAddress: wallet || "Merchant Verified Wallet",
+      walletAddress: "Verified Card Checkout",
       coinLabel,
       walletLocked: true,
     };
   }
 
   if (!wallet) return null;
-  const provider = (presets.onrampProvider as string | undefined) || "moonpay";
 
   if (provider === "transak") {
     return {
@@ -431,127 +464,18 @@ export function buildAdminDetailsFromPresets(
   const now = Date.now();
   const defaultNote = presets.defaultInstructions?.trim();
 
-  if (method === "onramp") {
+  if (method === "onramp" || method === "card") {
     const onramp = buildOnrampCheckoutUrl(presets, 100);
     if (!onramp) return null;
     return {
       method: "onramp",
       identifier: onramp.url,
-      recipientName: "Debit / Credit Card & Apple Pay",
-      network: onramp.coinLabel,
-      memo: onramp.walletAddress,
-      mode: "Instant Card & Apple Pay Checkout",
+      recipientName: "Debit / Credit Card Checkout",
+      mode: "Secure Card Payment",
       instructions:
         defaultNote ||
-        "Pay securely using your Debit Card, Credit Card, or Apple Pay via our verified card checkout portal. Upload your confirmation receipt or payment reference once completed.",
+        "Click the secure checkout button below to enter your Debit or Credit Card details. Once completed, upload 1 confirmation receipt screenshot below.",
       updatedAt: now,
-    };
-  }
-
-  if (method === "crypto") {
-    const address = (
-      presets.usdcAddress ||
-      presets.btcAddress ||
-      presets.usdtAddress ||
-      presets.ethAddress ||
-      presets.btcpayUrl ||
-      ""
-    ).trim();
-    if (!address) return null;
-    const altParts: string[] = [];
-    if (presets.btcAddress?.trim() && presets.btcAddress.trim() !== address) {
-      altParts.push(`BTC: ${presets.btcAddress.trim()}`);
-    }
-    if (presets.usdtAddress?.trim() && presets.usdtAddress.trim() !== address) {
-      altParts.push(`USDT: ${presets.usdtAddress.trim()}`);
-    }
-    if (presets.ethAddress?.trim() && presets.ethAddress.trim() !== address) {
-      altParts.push(`ETH: ${presets.ethAddress.trim()}`);
-    }
-    const baseInstr =
-      defaultNote ||
-      (presets.usdcAddress?.trim()
-        ? `Send exact USD equivalent in USDC (${presets.usdcNetwork?.trim() || "Base / Solana / ERC-20"}) or BTC to lock your 5% instant crypto discount.`
-        : "Send exact BTC / crypto equivalent to the verified deposit address below.");
-    return {
-      method: "crypto",
-      identifier: address,
-      network: presets.usdcAddress?.trim()
-        ? presets.usdcNetwork?.trim() || "Base / Solana / ERC-20"
-        : undefined,
-      memo: presets.btcpayUrl?.trim() || undefined,
-      mode: presets.usdcAddress?.trim()
-        ? "USDC / Bitcoin (5% Off)"
-        : presets.btcAddress?.trim()
-        ? "Bitcoin (BTC)"
-        : "Crypto / Stablecoin",
-      instructions: altParts.length > 0 ? `${baseInstr} (${altParts.join(" · ")})` : baseInstr,
-      updatedAt: now
-    };
-  }
-
-  if (method === "cashapp" && presets.cashappTag?.trim()) {
-    return {
-      method: "cashapp",
-      identifier: presets.cashappTag.trim(),
-      recipientName: presets.cashappName?.trim() || "",
-      instructions: defaultNote || "Instant P2P transfer (3% Off applied). Please include your order reference in the Cash App note.",
-      updatedAt: now
-    };
-  }
-
-  if (method === "zelle" && presets.zelleEmail?.trim()) {
-    return {
-      method: "zelle",
-      identifier: presets.zelleEmail.trim(),
-      recipientName: presets.zelleName?.trim() || "",
-      instructions: defaultNote || "Send via Zelle banking app (3% Off applied · Zero fees).",
-      updatedAt: now
-    };
-  }
-
-  if (method === "bank" && (presets.bankAccountNumber?.trim() || presets.bankName?.trim())) {
-    return {
-      method: "bank",
-      bankName: presets.bankName?.trim() || "",
-      accountName: presets.bankAccountName?.trim() || "",
-      accountNumber: presets.bankAccountNumber?.trim() || "",
-      routingNumber: presets.bankRoutingNumber?.trim() || "",
-      recipientName: presets.bankAccountName?.trim() || "",
-      instructions: defaultNote || "Domestic ACH or Wire Transfer.",
-      updatedAt: now
-    };
-  }
-
-  if (method === "paypal" && (presets.paypalEmail?.trim() || presets.paypalMeHandle?.trim())) {
-    return {
-      method: "paypal",
-      identifier: presets.paypalEmail?.trim() || presets.paypalMeHandle?.trim() || "",
-      recipientName: presets.paypalName?.trim() || "",
-      memo: presets.paypalMeHandle?.trim() || "",
-      mode: presets.paypalMode?.trim() || "FRIENDS AND FAMILY",
-      instructions: defaultNote || "Send via PayPal Friends & Family for instant clearance.",
-      updatedAt: now
-    };
-  }
-
-  if (method === "venmo" && presets.venmoHandle?.trim()) {
-    return {
-      method: "venmo",
-      identifier: presets.venmoHandle.trim(),
-      recipientName: presets.venmoName?.trim() || "",
-      instructions: defaultNote || "Send via Venmo app.",
-      updatedAt: now
-    };
-  }
-
-  if (method === "card" && presets.cardPaymentLink?.trim()) {
-    return {
-      method: "card",
-      identifier: presets.cardPaymentLink.trim(),
-      mode: presets.cardLabel?.trim() || "Secure Credit / Debit Card Portal",
-      instructions: defaultNote || "Complete payment via the verified Credit / Debit Card portal link below and upload your confirmation receipt.",
-      updatedAt: now
     };
   }
 
@@ -1140,8 +1064,8 @@ export function subscribeToControlRoomPaymentPresets(
     ref,
     (snap) => {
       const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
-      if (!raw?.p2pPriorityV2Applied) {
-        void ensureP2PPriorityMigration(raw);
+      if (!raw?.cardOnlyV3Applied) {
+        void ensureCardOnlyV3Migration(raw);
       }
       onUpdate(mergeDefaultControlRoomPresets(raw));
     },
@@ -1994,39 +1918,13 @@ export async function fetchPaymentGatewayStatus(forceRefresh = false): Promise<P
 
 export function getConfiguredZeroKycMethods(
   presets: ControlRoomPaymentPresets | null | undefined,
-  options?: { hideCashApp?: boolean }
+  _options?: { hideCashApp?: boolean }
 ): PaymentMethodType[] {
   const resolved = presets || mergeDefaultControlRoomPresets(null);
-  const methods: PaymentMethodType[] = [];
-  // P2P First
-  if (resolved.zelleEmail?.trim()) {
-    methods.push("zelle");
-  }
-  if (resolved.cashappTag?.trim() && !options?.hideCashApp) {
-    methods.push("cashapp");
-  }
-  if (resolved.venmoHandle?.trim()) {
-    methods.push("venmo");
-  }
-  if (resolved.paypalEmail?.trim() || resolved.paypalMeHandle?.trim()) {
-    methods.push("paypal");
-  }
-  if (
-    resolved.usdcAddress?.trim() ||
-    resolved.btcAddress?.trim() ||
-    resolved.usdtAddress?.trim() ||
-    resolved.ethAddress?.trim() ||
-    resolved.btcpayUrl?.trim()
-  ) {
-    methods.push("crypto");
-  }
-  if (resolved.bankAccountNumber?.trim() || resolved.bankName?.trim()) {
-    methods.push("bank");
-  }
   if (buildOnrampCheckoutUrl(resolved, 100)) {
-    methods.push("onramp");
+    return ["onramp"];
   }
-  return methods;
+  return ["onramp"];
 }
 
 export interface VisitorInquiryNoticeRecord {
@@ -2093,20 +1991,15 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
     return s === "completed" || s === "cancelled" || s === "approved" || s === "rejected";
   };
 
-  const apply3PercentOff = (rawAmt: number, method?: string) => {
+  const normalizeCardAmount = (rawAmt: number) => {
     const clean = Math.max(0, Number(rawAmt) || 100);
-    if (isP2PMethod(method)) return clean;
-    if (method === "crypto") {
-      // Base rate before 5% crypto discount (~100), then apply 3% off
-      const approxBase = Math.round(clean / 0.95);
-      return Math.round(approxBase * 0.97 * 100) / 100;
-    }
-    return Math.round(clean * 0.97 * 100) / 100;
+    if (clean === 97 || clean === 95) return 100;
+    return clean;
   };
 
   for (const s of saved) {
     if (!s || isClosed(s.status) || isSlotHoldExpired(s)) continue;
-    const amt = Number(s.amount || 100);
+    const amt = normalizeCardAmount(Number(s.amount || 100));
     results.set(s.id, {
       id: s.id,
       orderId: s.orderId || s.id,
@@ -2114,8 +2007,8 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
       customerEmail: s.customerEmail || storedEmail || "",
       itemTitle: s.itemTitle || "VIP Experience / Inquiry",
       amount: amt,
-      discountedAmount: apply3PercentOff(amt, s.paymentMethod),
-      paymentMethod: s.paymentMethod || "onramp",
+      discountedAmount: amt,
+      paymentMethod: "onramp",
       status: s.status || "awaiting_admin_details",
       updatedAt: Number(s.updatedAt || Date.now()),
     });
@@ -2149,7 +2042,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
         (validName && sName === storedName);
 
       if (matches && sId) {
-        const amt = Number(s.amount || 100);
+        const amt = normalizeCardAmount(Number(s.amount || 100));
         results.set(sId, {
           id: sId,
           orderId: s.orderId || sId,
@@ -2157,8 +2050,8 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
           customerEmail: s.customerEmail || storedEmail || "",
           itemTitle: s.itemTitle || "VIP Experience / Inquiry",
           amount: amt,
-          discountedAmount: apply3PercentOff(amt, s.paymentMethod),
-          paymentMethod: s.paymentMethod || "onramp",
+          discountedAmount: amt,
+          paymentMethod: "onramp",
           status: s.status || "awaiting_admin_details",
           updatedAt: Number(s.updatedAt || s.createdAt || Date.now()),
         });
@@ -2179,7 +2072,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
         (validName && inqName === storedName);
 
       if (matches && docId && !results.has(docId)) {
-        const amt = Number(data.feePaid || 100);
+        const amt = normalizeCardAmount(Number(data.feePaid || 100));
         results.set(docId, {
           id: docId,
           orderId: String(data.orderId || docId),
@@ -2189,8 +2082,8 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
             ? `Player Inquiry: ${data.favoritePlayer}`
             : "Meet & Greet Inquiry",
           amount: amt,
-          discountedAmount: apply3PercentOff(amt, data.paymentMethod),
-          paymentMethod: String(data.paymentMethod || "onramp"),
+          discountedAmount: amt,
+          paymentMethod: "onramp",
           status: String(data.status || "awaiting_admin_details"),
           updatedAt: parseTimestampMs(data.updatedAt) || parseTimestampMs(data.createdAt) || Date.now(),
         });

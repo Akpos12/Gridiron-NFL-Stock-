@@ -442,7 +442,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
       messagingDetails: s.customerPhone || inquiryHandle.trim() || undefined,
       skipToPayment: true,
       resumeSessionId: s.id,
-      resumePaymentMethod: s.paymentMethod === "slot_hold" ? "crypto" : s.paymentMethod,
+      resumePaymentMethod: "onramp",
       initialMode: "new",
     });
   };

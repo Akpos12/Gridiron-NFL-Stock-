@@ -41,8 +41,7 @@ import {
   subscribeToControlRoomPaymentPresets,
   buildAdminDetailsFromPresets,
   buildOnrampCheckoutUrl,
-  buildP2PDeepLink,
-  getConfiguredZeroKycMethods,
+  DEFAULT_VULTA_CARD_URL,
   dispatchPaymentDetailsToSession,
   sendSessionMailMessage,
   markGuestMessagesAsRead,
@@ -644,32 +643,6 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     setShowTenMinutePopup(false);
   };
 
-  const handleTenMinSwitchToBitcoin = async () => {
-    handleDismissTenMinutePopup();
-    if (onSwitchToMethod) {
-      onSwitchToMethod("crypto");
-      return;
-    }
-    const targetId = activeSessionId || sessionId;
-    if (!targetId) return;
-    setIsSwitchingMethod(true);
-    try {
-      await createOrUpdatePaymentSession({
-        id: targetId,
-        orderId: orderReference || targetId,
-        customerName: effectiveName || "Guest",
-        customerEmail: effectiveEmail || "",
-        customerPhone: effectivePhone || "",
-        itemType,
-        itemTitle,
-        amount,
-        paymentMethod: "crypto"
-      });
-    } finally {
-      setIsSwitchingMethod(false);
-    }
-  };
-
   const handleTenMinSwitchToOnramp = () => {
     handleDismissTenMinutePopup();
     if (onSwitchToMethod) {
@@ -761,49 +734,30 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       : "";
 
   const displayMethodLabel =
-    selectedMethod === "onramp" ? "Card / Apple Pay" : selectedMethod.toUpperCase();
+    selectedMethod === "onramp" || selectedMethod === "card"
+      ? "Debit / Credit Card"
+      : selectedMethod.toUpperCase();
 
   const normalizeLegacyOnrampUrl = (rawUrl: string) => {
     const clean = rawUrl.trim();
-    if (/ramp\.network|rampnetwork\.com|transak\.com/i.test(clean)) {
-      const amt = Math.max(10, Math.round((Number(amount || 0) || 100) * 100) / 100);
-      const fallbackWallet = (
-        details?.memo ||
-        livePresets?.usdcAddress ||
-        livePresets?.btcAddress ||
-        livePresets?.usdtAddress ||
-        livePresets?.ethAddress ||
-        ""
-      ).trim();
-      const params = new URLSearchParams({
-        currencyCode: details?.network === "BTC" ? "btc" : "usdc",
-        baseCurrencyAmount: String(amt),
-      });
-      if (fallbackWallet && !fallbackWallet.includes("Merchant")) {
-        params.set("walletAddress", fallbackWallet);
-      }
-      return `https://buy.moonpay.com/?${params.toString()}`;
+    if (!clean || /ramp\.network|rampnetwork\.com|transak\.com|moonpay\.com/i.test(clean)) {
+      return DEFAULT_VULTA_CARD_URL;
     }
     return clean;
   };
 
   const resolvedOnramp =
     selectedMethod === "onramp"
-      ? buildOnrampCheckoutUrl(livePresets, amount) ||
-        (details?.identifier?.trim().startsWith("http")
-          ? {
-              url: normalizeLegacyOnrampUrl(details.identifier),
-              providerLabel: "Debit / Credit Card & Apple Pay",
-              walletAddress: details.memo || "",
-              coinLabel: (details.network === "BTC" ? "BTC" : "USDC") as "USDC" | "BTC" | "USDT" | "ETH",
-              walletLocked: true,
-            }
-          : null)
+      ? buildOnrampCheckoutUrl(livePresets, amount) || {
+          url: details?.identifier?.trim().startsWith("http")
+            ? normalizeLegacyOnrampUrl(details.identifier)
+            : DEFAULT_VULTA_CARD_URL,
+          providerLabel: "Debit / Credit Card",
+          walletAddress: "Verified Card Checkout",
+          coinLabel: "USDC" as const,
+          walletLocked: true,
+        }
       : null;
-
-  const otherReadyMethods = getConfiguredZeroKycMethods(livePresets).filter(
-    (m) => m !== selectedMethod
-  );
 
   return (
     <div className="space-y-4">
@@ -881,13 +835,13 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               <p className="text-[10px] text-zinc-400">
                 Your details are used strictly to issue your payment reference and match your verification receipt.
               </p>
-              {(onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "zelle" && (
+              {(onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "onramp" && (
                 <button
                   type="button"
-                  onClick={() => (onSwitchToMethod ? onSwitchToMethod("zelle") : onSwitchToOnramp?.())}
-                  className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-black text-[9px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all self-start sm:self-auto cursor-pointer"
+                  onClick={() => (onSwitchToMethod ? onSwitchToMethod("onramp") : onSwitchToOnramp?.())}
+                  className="px-3 py-1.5 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 font-black text-[9px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all self-start sm:self-auto cursor-pointer"
                 >
-                  <ShieldCheck className="w-3 h-3" /> Instant Zelle P2P (3% Off)
+                  <CreditCard className="w-3 h-3" /> Debit / Credit Card Checkout
                 </button>
               )}
             </div>
@@ -1069,51 +1023,20 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               )}
             </div>
 
-            {/* Instant Zero-KYC / P2P Alternatives */}
-            {(onSwitchToMethod || (livePresets?.cardOnrampEnabled === true && onSwitchToOnramp) || (session?.createdAt && nowMs - new Date(session.createdAt).getTime() >= 3 * 60 * 1000)) && (
+            {/* Direct Card Checkout Alternative */}
+            {selectedMethod !== "onramp" && (onSwitchToMethod || onSwitchToOnramp) && (
               <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <span className="text-[11px] text-zinc-400">
-                  Switch to instant P2P (3% off) or view other active options:
+                  Switch to instant Debit / Credit Card checkout:
                 </span>
-                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                  {session?.createdAt && nowMs - new Date(session.createdAt).getTime() >= 3 * 60 * 1000 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowTenMinutePopup(true)}
-                      className="px-3.5 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                      View Instant Options
-                    </button>
-                  )}
-                  {otherReadyMethods.length > 0 && onSwitchToMethod && otherReadyMethods.slice(0, 3).map((altMethod) => (
-                    <button
-                      key={altMethod}
-                      type="button"
-                      onClick={() => onSwitchToMethod(altMethod)}
-                      className="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {altMethod === "crypto"
-                        ? "USDC / BTC (5% Off)"
-                        : altMethod === "onramp"
-                        ? "Card / Apple Pay"
-                        : altMethod === "zelle" || altMethod === "cashapp" || altMethod === "venmo" || altMethod === "paypal"
-                        ? `${altMethod === "cashapp" ? "Cash App" : altMethod.toUpperCase()} (3% Off)`
-                        : `${altMethod.toUpperCase()} (Instant)`}
-                    </button>
-                  ))}
-                  {otherReadyMethods.length === 0 && livePresets?.cardOnrampEnabled === true && (onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "onramp" && (
-                    <button
-                      type="button"
-                      onClick={() => (onSwitchToMethod ? onSwitchToMethod("onramp") : onSwitchToOnramp?.())}
-                      className="px-3.5 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 hover:text-sky-200 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
-                    >
-                      <CreditCard className="w-3.5 h-3.5" />
-                      Switch to Card / Apple Pay
-                    </button>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => (onSwitchToMethod ? onSwitchToMethod("onramp") : onSwitchToOnramp?.())}
+                  className="px-3.5 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 hover:text-sky-200 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer self-start sm:self-auto"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  Pay with Debit / Credit Card
+                </button>
               </div>
             )}
           </motion.div>
@@ -1141,22 +1064,12 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                     <h4 className="text-xs font-black uppercase tracking-wider text-white">
                       {recoveredFromPrevious
                         ? "Dispatched Payment Details Restored"
-                        : selectedMethod === "crypto"
-                        ? "Instant Zero-KYC USDC / Crypto Checkout Ready"
-                        : selectedMethod === "onramp"
-                        ? "Instant Card & Apple Pay Checkout Ready"
-                        : isPresetAutoReady
-                        ? `Instant Zero-KYC ${displayMethodLabel} Checkout Ready`
-                        : "Payment Details Dispatched by Control Room"}
+                        : "Debit / Credit Card Checkout Ready"}
                     </h4>
                     <p className="text-[10px] text-zinc-300 font-medium">
                       {recoveredFromPrevious
-                        ? `Welcome back ${effectiveName || ""}! The official ${displayMethodLabel} destination details previously provided by our operator have immediately popped up.`
-                        : selectedMethod === "crypto"
-                        ? `No KYC or sign-up needed. Scan the QR code or copy the wallet address below, send $${amount.toLocaleString()}, and submit your TxID or screenshot.`
-                        : selectedMethod === "onramp"
-                        ? `Pay $${amount.toLocaleString()} securely with your Debit Card, Credit Card, or Apple Pay — no site account needed.`
-                        : `Verified destination details for ${effectiveName || "your order"}. Send exact payment using the details below (or use 1-tap open), then confirm below.`}
+                        ? `Welcome back ${effectiveName || ""}! Your secure ${displayMethodLabel} checkout is ready.`
+                        : `Pay $${amount.toLocaleString()} securely using your Debit or Credit Card — no site account needed.`}
                     </p>
                 </div>
               </div>
@@ -1166,10 +1079,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   : "text-emerald-400 bg-emerald-500/20"
               }`}>
                 {recoveredFromPrevious
-                  ? "Immediate Response Restored"
-                  : ["zelle", "cashapp", "venmo", "paypal"].includes(selectedMethod)
-                  ? "P2P · 3% Off Applied"
-                  : "Instant · Ready"}
+                  ? "Session Restored"
+                  : "Card Checkout Ready"}
               </span>
             </div>
 
@@ -1253,16 +1164,16 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                 </div>
               ) : null}
 
-              {/* White-Labeled Debit / Credit Card & Apple Pay Checkout Card */}
-              {selectedMethod === "onramp" && resolvedOnramp ? (
+              {/* White-Labeled Debit / Credit Card Checkout Card */}
+              {(selectedMethod === "onramp" || selectedMethod === "card") && resolvedOnramp ? (
                 <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-[9px] font-black uppercase tracking-wider text-sky-300 block">
-                        Secure Card &amp; Apple Pay Checkout
+                        Secure Card Payment
                       </span>
                       <h5 className="text-xs sm:text-sm font-black text-white">
-                        Debit Card · Credit Card · Apple Pay
+                        Debit / Credit Card
                       </h5>
                     </div>
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
@@ -1271,7 +1182,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   </div>
 
                   <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    Click below to complete your <strong className="text-white font-mono">${amount.toFixed(2)}</strong> payment securely using your Debit Card, Credit Card, or Apple Pay. Once your payment goes through, return here and attach your confirmation screenshot or payment reference below.
+                    Click below to enter your Debit or Credit Card details and pay <strong className="text-white font-mono">${amount.toFixed(2)}</strong> securely. Once your payment is complete, return here and upload 1 confirmation screenshot below.
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -1282,195 +1193,65 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                       className="flex-1 min-w-[220px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
                     >
                       <CreditCard className="w-4 h-4 shrink-0" />
-                      <span>Pay ${amount.toFixed(2)} with Card / Apple Pay</span>
+                      <span>Enter Card Details &amp; Pay ${amount.toFixed(2)}</span>
                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                     </a>
                   </div>
                 </div>
-              ) : selectedMethod === "crypto" && (resolvedCryptoAddress || btcpayCheckoutUrl) ? (
-                <div className="space-y-3">
-                  {btcpayCheckoutUrl && (
-                    <div className="p-3.5 bg-emerald-500/10 border border-emerald-400/35 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="space-y-0.5">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-emerald-300 block">
-                          Automated Zero-KYC Crypto Invoice Ready
-                        </span>
-                        <p className="text-[11px] text-zinc-200">
-                          Prefer automatic confirmation? Complete your <strong className="text-white font-mono">${amount.toFixed(2)}</strong> invoice via BTCPay Server.
-                        </p>
-                      </div>
-                      <a
-                        href={btcpayCheckoutUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-1.5 shrink-0 shadow-md"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Open BTCPay Checkout</span>
-                      </a>
-                    </div>
-                  )}
-
-                  {cryptoNetworks.length > 1 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {cryptoNetworks.map((net) => (
-                        <button
-                          key={net.id}
-                          type="button"
-                          onClick={() => setSelectedCryptoCoin(net.id)}
-                          className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer ${
-                            (activeCryptoNetwork?.id || cryptoNetworks[0].id) === net.id
-                              ? "bg-amber-400 text-black border-amber-300 shadow"
-                              : "bg-zinc-900 text-zinc-300 border-white/10 hover:border-white/25"
-                          }`}
-                        >
-                          {net.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {resolvedCryptoAddress && !resolvedCryptoAddress.startsWith("http") && (
-                    <div className="p-4 bg-zinc-900 rounded-xl border border-white/10 flex flex-col sm:flex-row items-center sm:items-start gap-4">
-                      <div className="p-2.5 rounded-xl bg-white shrink-0 shadow-md">
-                        <QRCodeSVG
-                          value={
-                            (activeCryptoNetwork?.id || "usdc") === "btc"
-                              ? `bitcoin:${resolvedCryptoAddress}`
-                              : resolvedCryptoAddress
-                          }
-                          size={116}
-                          level="M"
-                        />
-                      </div>
-                      <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
-                        <div>
-                          <span className="text-[9px] font-black uppercase text-amber-300 block">
-                            {activeCryptoNetwork ? `${activeCryptoNetwork.label} · ${activeCryptoNetwork.network}` : (details?.mode || "Crypto Deposit Address")}
-                          </span>
-                          <span className="text-sm sm:text-base font-mono font-black text-emerald-400 break-all block mt-0.5 select-all">
-                            {resolvedCryptoAddress}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-zinc-400">
-                          Scan with any wallet app (Coinbase, Cash App, Trust Wallet, Phantom, MetaMask) or copy address to send{" "}
-                          <strong className="text-white font-mono">${amount.toLocaleString()} USD</strong>.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(resolvedCryptoAddress, "identifier")}
-                          className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-md"
-                        >
-                          {copiedKey === "identifier" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                          {copiedKey === "identifier" ? "Address Copied" : "Copy Wallet Address"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : details.identifier ? (() => {
-                const p2pLink = buildP2PDeepLink(
-                  selectedMethod,
-                  details.identifier,
-                  amount,
-                  orderReference || activeSessionId || sessionId,
-                  livePresets?.paypalMeHandle || details.memo
-                );
-                return (
-                  <div className="p-3.5 bg-zinc-900 rounded-xl border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-0.5">
-                      <span className="text-[8px] font-black uppercase text-zinc-500 block">
-                        {selectedMethod === "cashapp" && "Official Cashtag"}
-                        {selectedMethod === "zelle" && "Zelle Recipient"}
-                        {selectedMethod === "venmo" && "Venmo Handle"}
-                        {selectedMethod === "paypal" && "PayPal Email / Recipient"}
-                        {selectedMethod === "crypto" && "Crypto Deposit Address"}
-                        {selectedMethod === "card" && "Secure Card Payment Link / Portal"}
-                        {selectedMethod === "bank" && "Bank Transfer Reference"}
-                        {!["cashapp", "zelle", "venmo", "paypal", "crypto", "card", "bank"].includes(selectedMethod) && "Payment Destination"}
+              ) : (
+                <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[9px] font-black uppercase tracking-wider text-sky-300 block">
+                        Secure Card Payment
                       </span>
-                      <span className="text-base font-mono font-black text-emerald-400 break-all">
-                        {details.identifier}
-                      </span>
-                      {details.recipientName && (
-                        <span className="text-[10px] text-zinc-400 font-bold block">
-                          Recipient Name: {details.recipientName}
-                        </span>
-                      )}
-                      {details.mode && (
-                        <span className="inline-block text-[9px] font-mono text-blue-300 bg-blue-500/10 px-1.5 py-0.5 rounded uppercase mt-0.5">
-                          Mode: {details.mode}
-                        </span>
-                      )}
+                      <h5 className="text-xs sm:text-sm font-black text-white">
+                        Debit / Credit Card
+                      </h5>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                      {p2pLink?.appUrl && (
-                        <a
-                          href={p2pLink.appUrl}
-                          className="px-3.5 py-2 bg-cyan-500 hover:bg-cyan-400 text-black font-black text-xs uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all shadow-md"
-                        >
-                          <Smartphone className="w-4 h-4" />
-                          <span>{p2pLink.label}</span>
-                        </a>
-                      )}
-                      {p2pLink && (
-                        <a
-                          href={p2pLink.webUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all shadow-md"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>{p2pLink.appUrl ? "Web Profile" : p2pLink.label}</span>
-                        </a>
-                      )}
-                      {!p2pLink && details.identifier.trim().startsWith("http") && (
-                        <a
-                          href={details.identifier.trim()}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all shadow-md"
-                        >
-                          <CreditCard className="w-4 h-4" />
-                          Open Portal
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(details.identifier!, "identifier")}
-                        className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-md"
-                      >
-                        {copiedKey === "identifier" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                        {copiedKey === "identifier" ? "Copied" : "Copy"}
-                      </button>
-                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
+                      ${amount.toLocaleString()} USD
+                    </span>
                   </div>
-                );
-              })() : null}
-
-              {/* Special Instructions or Memo from Control Room (sanitized on card checkout) */}
-              {details.instructions &&
-                !(
-                  selectedMethod === "onramp" &&
-                  /moonpay|ramp\s*network|transak|onramp|usdc/i.test(details.instructions)
-                ) && (
-                <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-[10px] text-blue-300 space-y-1">
-                  <span className="font-black uppercase tracking-wider block">Operator Special Instructions:</span>
-                  <p className="leading-relaxed font-medium">{details.instructions}</p>
+                  <p className="text-[11px] text-zinc-300 leading-relaxed">
+                    Click below to enter your Debit or Credit Card details and complete your <strong className="text-white font-mono">${amount.toFixed(2)}</strong> reservation securely, then attach your confirmation receipt below.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <a
+                      href={DEFAULT_VULTA_CARD_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 min-w-[220px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
+                    >
+                      <CreditCard className="w-4 h-4 shrink-0" />
+                      <span>Enter Card Details &amp; Pay ${amount.toFixed(2)}</span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    </a>
+                  </div>
                 </div>
               )}
+
+              {/* Special Instructions or Memo from Control Room (sanitized on card checkout) */}
+              {details?.instructions &&
+                !/vulta|moonpay|ramp\s*network|transak|onramp|usdc|zelle|cash\s*app|venmo|paypal|3%\s*off|5%\s*off/i.test(
+                  details.instructions
+                ) && (
+                  <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-[10px] text-blue-300 space-y-1">
+                    <span className="font-black uppercase tracking-wider block">Operator Special Instructions:</span>
+                    <p className="leading-relaxed font-medium">{details.instructions}</p>
+                  </div>
+                )}
             </div>
 
             {/* Customer Payment Reference / Verification Form */}
             {hideReceiptSection ? (
               <div className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-1.5">
                 <label className="text-[10px] font-black uppercase tracking-wider text-zinc-300 block">
-                  Payment Reference / Transaction ID (Optional)
+                  Card Payment Reference / Confirmation # (Optional)
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. $Cashtag, Zelle Conf #, or Tx Hash (attach your 1 receipt screenshot below)"
+                  placeholder="e.g. Card Receipt Confirmation # (attach your 1 receipt screenshot below)"
                   value={referenceTag}
                   onChange={(e) => {
                     const nextRef = e.target.value;
@@ -1487,18 +1268,18 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                     Step 2: Submit Payment Verification
                   </h5>
                   <p className="text-[10px] text-zinc-400">
-                    After completing your transfer, enter your reference or attach 1 receipt screenshot to proceed.
+                    After completing your card payment, enter your confirmation reference or attach 1 receipt screenshot to proceed.
                   </p>
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-[9px] font-bold uppercase text-zinc-400 block">
-                    Your Sender Handle / Bank Ref / Transaction ID {receiptUrls.length === 0 ? "*" : "(Optional if screenshot attached)"}
+                    Card Confirmation # / Name on Card {receiptUrls.length === 0 ? "*" : "(Optional if screenshot attached)"}
                   </label>
                   <input
                     type="text"
                     required={receiptUrls.length === 0}
-                    placeholder="e.g. $MyTag, Wire Ref #12849, or confirmation code"
+                    placeholder="e.g. Confirmation # or Cardholder Name"
                     value={referenceTag}
                     onChange={(e) => {
                       const nextRef = e.target.value;
@@ -1621,13 +1402,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
             : 3
         }
         isSwitching={isSwitchingMethod}
-        onSwitchToP2P={(p2pMethod) => {
-          handleDismissTenMinutePopup();
-          onSwitchToMethod?.(p2pMethod);
-        }}
-        onSwitchToBitcoin={handleTenMinSwitchToBitcoin}
         onSwitchToOnramp={
-          livePresets?.cardOnrampEnabled === true && (onSwitchToMethod || onSwitchToOnramp)
+          onSwitchToMethod || onSwitchToOnramp
             ? handleTenMinSwitchToOnramp
             : undefined
         }

@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { CHARITY_ALLOCATION } from "./GridironBrandMark";
 import { usePaymentAvailability } from "../../hooks/usePaymentAvailability";
-import { createOrUpdatePaymentSession } from "../../services/paymentControlService";
+import { createOrUpdatePaymentSession, DEFAULT_VULTA_CARD_URL } from "../../services/paymentControlService";
 
 export interface VerifiedStripePaymentReceipt {
   sessionId: string;
@@ -291,59 +291,45 @@ export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = (
     );
   }
 
-  // Honest Zero-KYC fallback: never collect card/CVV numbers or pretend Card is active if unconfigured
   if (!stripeConfigured && !cardLinkConfigured) {
     return (
       <div className="rounded-2xl bg-[#050816] border border-sky-500/30 p-5 sm:p-6 space-y-5 shadow-xl">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center shrink-0">
-            <Clock className="w-5 h-5 text-sky-300" />
+            <CreditCard className="w-5 h-5 text-sky-300" />
           </div>
           <div className="space-y-1">
             <span className="text-[10px] font-black uppercase tracking-wider text-sky-300 block">
-              Card Gateway Scheduled Maintenance · $0 Charged
+              Secure Card Checkout Ready · $0 Charged Yet
             </span>
             <h4 className="text-sm sm:text-base font-extrabold text-white">
-              Direct Card Processing Is Temporarily Offline
+              Pay Safely with Debit / Credit Card
             </h4>
             <p className="text-xs text-zinc-300 leading-relaxed">
-              We never ask for or collect card numbers or CVV codes when hosted card checkout is offline. Use any of our active Zero-KYC instant checkout options below to lock in your{" "}
-              <strong className="text-white font-mono">${amountUsd.toFixed(2)} USD</strong> order immediately.
+              Click below to enter your Debit or Credit Card details on our encrypted card checkout page and complete your{" "}
+              <strong className="text-white font-mono">${amountUsd.toFixed(2)} USD</strong> order.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {onSwitchToBitcoin && (
-            <button
-              type="button"
-              onClick={onSwitchToBitcoin}
-              className="min-h-[48px] px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg"
-            >
-              <Bitcoin className="w-4 h-4 shrink-0" />
-              <span>Pay with USDC / Bitcoin (5% Off)</span>
-            </button>
-          )}
-
-          {(onSwitchToOnramp || onReturnToOptions) && (
-            <button
-              type="button"
-              onClick={onSwitchToOnramp || onReturnToOptions}
-              className="min-h-[48px] px-4 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-black font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <Smartphone className="w-4 h-4 shrink-0" />
-              <span>{onSwitchToOnramp ? "Card / Apple Pay" : "Pay via P2P (Zelle / Cash App · 3% Off)"}</span>
-            </button>
-          )}
-        </div>
+        <a
+          href={DEFAULT_VULTA_CARD_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-all shadow-lg"
+        >
+          <CreditCard className="w-4 h-4 shrink-0" />
+          <span>Enter Card Details &amp; Pay ${amountUsd.toFixed(2)}</span>
+          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+        </a>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
           <button
             type="button"
-            onClick={onReturnToOptions}
+            onClick={onSwitchToOnramp || onReturnToOptions}
             className="text-xs font-bold text-sky-300 hover:text-white inline-flex items-center gap-1 cursor-pointer"
           >
-            <span>View All Active Payment Methods</span>
+            <span>Upload Card Confirmation Receipt</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
 
@@ -511,7 +497,7 @@ export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = (
             onClick={onReturnToOptions}
             className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-transparent hover:bg-white/5 border border-white/10 text-xs font-semibold text-zinc-300 hover:text-white transition-colors cursor-pointer"
           >
-            Prefer Zelle / Cash App P2P (3% Off) or USDC / Bitcoin? View Options
+            Return to Card Checkout &amp; Receipt Upload
           </button>
         </div>
       </div>

@@ -78,11 +78,9 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
   // Pricing math:
   // Base: $3500
   // With 258025: $1000
-  // 5% payment method discount on Direct Zero-KYC Pay (USDC / Bitcoin / Apple Pay Onramp / Cash App / Zelle / Venmo):
   const basePrice = 3500;
   const slashedPrice = isPromoApplied ? 1000 : basePrice;
-  const paymentDiscount = Number((slashedPrice * 0.05).toFixed(2));
-  const finalPrice = Number((slashedPrice - paymentDiscount).toFixed(2));
+  const finalPrice = Number(slashedPrice.toFixed(2));
 
   // The primary Patriots item object for modal dispatch
   const patriotsProductObject = {
@@ -357,18 +355,13 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
                   </div>
                 )}
 
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-emerald-400 font-bold uppercase">5% Payment Option Discount:</span>
-                  <span className="font-mono font-bold text-emerald-400">-${paymentDiscount.toFixed(2)}</span>
-                </div>
-
                 <div className="pt-3 border-t border-white/5 flex justify-between items-baseline">
                   <div>
                     <span className="text-[10px] font-black uppercase text-zinc-400 block tracking-wider">
                       Authorized Net Total
                     </span>
-                    <span className="text-[9px] text-emerald-400 font-bold uppercase">
-                      Save 5% with USDC / Bitcoin, Card / Apple Pay, or P2P
+                    <span className="text-[9px] text-sky-400 font-bold uppercase">
+                      Debit / Credit Card Checkout
                     </span>
                   </div>
                   <div className="text-right">
@@ -386,15 +379,13 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
                     <ShieldCheck className="w-3.5 h-3.5" /> Authorized Team Checkout
                   </span>
                   <span className="text-[8px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded">
-                    VERIFIED RAILS
+                    VERIFIED CARD CHECKOUT
                   </span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-200 pt-1">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-emerald-500/30 text-emerald-300">USDC / Bitcoin</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-amber-500/30 text-amber-300">Card / Apple Pay</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-emerald-500/30 text-emerald-300">Cash App</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-white/10">Zelle · Venmo · PayPal</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-sky-500/30 text-sky-300">Debit / Credit Card</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-white/10">Visa · Mastercard · Amex</span>
                 </div>
               </div>
             </div>
@@ -414,9 +405,9 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
               <div className="flex items-center justify-center gap-4 text-[9px] text-zinc-500 font-bold uppercase tracking-wider">
                 <span className="flex items-center gap-1"><Lock className="w-3 h-3 text-zinc-400" /> Secure Checkout</span>
                 <span>•</span>
-                <span>Requires Address & Receipt</span>
+                <span>Requires Address &amp; 1 Receipt</span>
                 <span>•</span>
-                <span>USDC / BTC · Card / Apple Pay · Cash App · Zelle</span>
+                <span>Debit / Credit Card</span>
               </div>
             </div>
           </div>

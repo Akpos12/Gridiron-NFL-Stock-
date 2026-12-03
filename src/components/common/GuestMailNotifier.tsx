@@ -153,16 +153,12 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
       ) {
         const followUpId = `thirty_sec_followup:${session.id}`;
         if (!readSet.has(followUpId)) {
-          const methodUpper =
-            session.paymentMethod === "onramp"
-              ? "CARD / APPLE PAY"
-              : String(session.paymentMethod || "selected").toUpperCase();
           alerts.push({
             eventId: followUpId,
             sessionId: session.id,
             kind: "admin_message",
-            title: "Use P2P Options Instead (3% Off) · Reservation Update",
-            preview: `$0 charged yet — switch to Zelle or Cash App (3% off) or USDC / Bitcoin to complete immediately.`,
+            title: "Debit / Credit Card Checkout Ready · Reservation Update",
+            preview: "$0 charged yet — complete your reservation immediately using our secure Debit / Credit Card checkout.",
             method: session.paymentMethod,
             createdAt: new Date(session.createdAt).getTime() + 30 * 1000
           });
@@ -174,16 +170,13 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
           session.adminPaymentDetails.updatedAt || session.paymentMethod
         }`;
         if (!readSet.has(detailsEventId)) {
-          const methodDisplay =
-            session.paymentMethod === "onramp"
-              ? "CARD / APPLE PAY"
-              : String(session.paymentMethod || "").toUpperCase();
+          const methodDisplay = "DEBIT / CREDIT CARD";
           alerts.push({
             eventId: detailsEventId,
             sessionId: session.id,
             kind: "details_ready",
-            title: "Verified Vendor Payment Details Ready",
-            preview: `Your ${methodDisplay} payment details for ${session.itemTitle} are now ready to view.`,
+            title: "Card Checkout Link Ready",
+            preview: `Your ${methodDisplay} checkout for ${session.itemTitle} is now ready.`,
             method: session.paymentMethod,
             createdAt: session.adminPaymentDetails.updatedAt || session.updatedAt || Date.now()
           });

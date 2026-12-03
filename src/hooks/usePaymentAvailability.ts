@@ -66,23 +66,17 @@ export function usePaymentAvailability(options?: { hideCashApp?: boolean }): Pay
   }, []);
 
   const cardLinkConfigured = Boolean(presets?.cardPaymentLink?.trim());
-  const cardAllowed = stripeConfigured || cardLinkConfigured;
+  const cardAllowed = false;
 
-  const hasUsdcPreset = Boolean(presets?.usdcAddress?.trim());
-  const hasBtcpayPreset = Boolean(presets?.btcpayUrl?.trim());
-  const hasCryptoPreset = Boolean(
-    hasUsdcPreset ||
-      hasBtcpayPreset ||
-      presets?.btcAddress?.trim() ||
-      presets?.usdtAddress?.trim() ||
-      presets?.ethAddress?.trim()
-  );
+  const hasUsdcPreset = false;
+  const hasBtcpayPreset = false;
+  const hasCryptoPreset = false;
   const hasOnrampReady = Boolean(buildOnrampCheckoutUrl(presets, 100));
-  const hasZellePreset = Boolean(presets?.zelleEmail?.trim());
-  const hasPaypalPreset = Boolean(presets?.paypalEmail?.trim() || presets?.paypalMeHandle?.trim());
-  const hasCashAppPreset = Boolean(presets?.cashappTag?.trim());
-  const hasVenmoPreset = Boolean(presets?.venmoHandle?.trim());
-  const hasBankPreset = Boolean(presets?.bankAccountNumber?.trim() || presets?.bankName?.trim());
+  const hasZellePreset = false;
+  const hasPaypalPreset = false;
+  const hasCashAppPreset = false;
+  const hasVenmoPreset = false;
+  const hasBankPreset = false;
 
   const hideCashApp = Boolean(options?.hideCashApp);
 
@@ -92,30 +86,13 @@ export function usePaymentAvailability(options?: { hideCashApp?: boolean }): Pay
   );
 
   const getPreferredDefaultMethod = useCallback(
-    (prefs?: {
+    (_prefs?: {
       hideCashApp?: boolean;
       allowSlotHold?: boolean;
     }): PaymentMethodType | "slot_hold" => {
-      if (hasZellePreset) return "zelle";
-      if (hasCashAppPreset && !prefs?.hideCashApp) return "cashapp";
-      if (hasVenmoPreset) return "venmo";
-      if (hasPaypalPreset) return "paypal";
-      if (hasCryptoPreset) return "crypto";
-      if (hasBankPreset) return "bank";
-      if (cardAllowed) return "card";
-      if (hasOnrampReady) return "onramp";
-      return prefs?.allowSlotHold ? "slot_hold" : "zelle";
+      return "onramp";
     },
-    [
-      cardAllowed,
-      hasZellePreset,
-      hasCashAppPreset,
-      hasVenmoPreset,
-      hasPaypalPreset,
-      hasCryptoPreset,
-      hasBankPreset,
-      hasOnrampReady,
-    ]
+    []
   );
 
   const loading = !(configLoaded && presetsLoaded);

@@ -272,7 +272,7 @@ export const ExperienceAdmin: React.FC = () => {
           "Private experience date will be announced after confirmation",
           "Digital Platinum ticket card issued upon purchase",
           "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), or 3 Payments ($800 × 3)",
-          "Exclusive 5% instant discount applied for all Crypto (BTC, ETH, USDT) payments"
+          "Debit / Credit Card checkout supported with instant digital card verification"
         ],
         rating: 5.0,
         reviewsCount: 39,
@@ -311,7 +311,7 @@ export const ExperienceAdmin: React.FC = () => {
           "Official promotional license to use Bo Nix name & likeness for episode marketing",
           "Pre-show soundcheck & producer topic alignment window",
           "VIP Tier option includes extended 60-min broadcast and co-branded sponsor shoutout",
-          "Flexible payment options: USDC / Bitcoin (5% discount), Card / Apple Pay, Zelle, Venmo & Cash App"
+          "Secure Debit / Credit Card checkout (Visa, Mastercard & American Express accepted)"
         ],
         rating: 5.0,
         reviewsCount: 31,
@@ -350,7 +350,7 @@ export const ExperienceAdmin: React.FC = () => {
           "Private experience date will be announced after confirmation",
           "Digital Platinum ticket card issued upon purchase",
           "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), 3 Payments ($800 × 3), or 5 Payments ($500 × 5 = $2,500)",
-          "Exclusive 5% instant discount applied for all Crypto (BTC, ETH, USDT) payments"
+          "Debit / Credit Card checkout supported with instant digital card verification"
         ],
         rating: 5.0,
         reviewsCount: 52,
@@ -521,7 +521,7 @@ export const ExperienceAdmin: React.FC = () => {
               "Private experience date will be announced after confirmation",
               "Digital Platinum ticket card issued upon purchase",
               "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), or 3 Payments ($800 × 3)",
-              "Exclusive 5% instant discount applied for all Crypto (BTC, ETH, USDT) payments"
+              "Debit / Credit Card checkout supported with instant digital card verification"
             ],
             rating: 5.0,
             reviewsCount: 39,
@@ -1022,7 +1022,7 @@ export const ExperienceAdmin: React.FC = () => {
             "Official promotional license to use Bo Nix name & likeness for episode marketing",
             "Pre-show soundcheck & producer topic alignment window",
             "VIP Tier option includes extended 60-min broadcast and co-branded sponsor shoutout",
-            "Flexible payment options: USDC / Bitcoin (5% discount), Card / Apple Pay, Zelle, Venmo & Cash App"
+            "Secure Debit / Credit Card checkout (Visa, Mastercard & American Express accepted)"
           ],
           rating: 5.0,
           reviewsCount: 31

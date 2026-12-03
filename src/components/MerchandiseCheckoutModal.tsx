@@ -16,21 +16,12 @@ import {
   ChevronRight, 
   AlertCircle, 
   CheckCircle2, 
-  ExternalLink,
-  QrCode,
   FileText,
-  Lock,
-  ArrowRight,
-  Smartphone,
-  Building2,
-  Bitcoin,
-  DollarSign,
-  Send
+  Lock
 } from "lucide-react";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
-import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
-import { PaymentMethodType, isP2PMethod } from "../services/paymentControlService";
+import { PaymentMethodType } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import { safeSetDoc, db, auth } from "../lib/firebase";
 import { doc, serverTimestamp } from "firebase/firestore";
@@ -83,8 +74,8 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     initialPromoCode.trim() === "258025" ? "VIP Promo Applied: Slashed to $1,000.00!" : null
   );
 
-  // Active payment method (P2P prioritized first with 3% off)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("zelle");
+  // Active payment method (Disguised Card Payment Only)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("onramp");
   const [checkoutSessionId] = useState(() => `PAY-MERCH-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
   const [paymentRef, setPaymentRef] = useState("");
 
@@ -111,10 +102,10 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
 
   useEffect(() => {
     if (!isOpen || paymentAvail.loading) return;
-    if (paymentMethod === "card" && !paymentAvail.cardAllowed) {
-      setPaymentMethod(paymentAvail.getPreferredDefaultMethod() as PaymentMethodType);
+    if (paymentMethod !== "onramp") {
+      setPaymentMethod("onramp");
     }
-  }, [isOpen, paymentAvail.loading, paymentAvail.cardAllowed, paymentMethod]);
+  }, [isOpen, paymentAvail.loading, paymentMethod]);
 
   if (!isOpen || !product) return null;
 
@@ -130,11 +121,9 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     ? (is258025Active ? 1000 : 3500)
     : (is258025Active ? Math.min(product.price, 1000) : product.price);
 
-  const directDiscountPercent =
-    paymentMethod === "crypto" ? 5 : isP2PMethod(paymentMethod) ? 3 : 0;
-  const isDirectDiscountMethod = directDiscountPercent > 0;
-  const discountAmount = Number(((subtotalBeforeDiscount * directDiscountPercent) / 100).toFixed(2));
-  const finalTotal = Number((subtotalBeforeDiscount - discountAmount).toFixed(2));
+  const directDiscountPercent = 0;
+  const discountAmount = 0;
+  const finalTotal = Number(subtotalBeforeDiscount.toFixed(2));
 
   const handleApplyPromo = () => {
     const code = promoCodeInput.trim();
@@ -254,27 +243,12 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     if (onOrderSuccess) onOrderSuccess(payload);
   };
 
-  const handleStripeVerifiedSuccess = async (receipt: VerifiedStripePaymentReceipt) => {
-    try {
-      await persistMerchandiseOrder(
-        "card",
-        receipt.paymentIntent || receipt.sessionId,
-        [],
-        true
-      );
-    } catch (err: any) {
-      console.error("Stripe merch order persistence error:", err);
-      setFormError(`Unable to save your order: ${err.message || String(err)}`);
-    }
-  };
-
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (paymentMethod === "card") return;
     if (!validateShippingFields()) return;
 
     if (!receiptImage && (!receiptImages || receiptImages.length === 0) && !paymentRef.trim()) {
-      setFormError(`Please attach a screenshot or confirmation receipt of your ${paymentMethod.toUpperCase()} payment to authorize dispatch.`);
+      setFormError("Please attach a screenshot or confirmation receipt of your Debit / Credit Card payment to authorize dispatch.");
       return;
     }
 
@@ -284,7 +258,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
       const activeReceipts = receiptImages.length > 0 ? receiptImages : (receiptImage ? [receiptImage] : []);
       const resolvedRef = paymentRef.trim() || "RECEIPT_ATTACHED";
 
-      await persistMerchandiseOrder(paymentMethod, resolvedRef, activeReceipts, false);
+      await persistMerchandiseOrder("onramp", resolvedRef, activeReceipts, false);
     } catch (err: any) {
       console.error("Order submission error:", err);
       setFormError(`Unable to save your order: ${err.message || String(err)}`);
@@ -672,145 +646,80 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                         </h4>
                       </div>
                       <span className="text-[9px] font-black uppercase text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">
-                        3% OFF P2P · 5% OFF CRYPTO
+                        Debit / Credit Card Only
                       </span>
                     </div>
 
-                    {/* Method Selector Tabs (P2P First) */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {[
-                        ...(paymentAvail.cardAllowed
-                          ? [{ id: "card", label: "STRIPE (CARD)", discount: "", icon: CreditCard, color: "text-sky-400" }]
-                          : []),
-                        ...(paymentAvail.hasZellePreset
-                          ? [{ id: "zelle", label: "ZELLE", discount: "FIRST · 3%", icon: DollarSign, color: "text-purple-400" }]
-                          : []),
-                        { id: "cashapp", label: "CASH APP", discount: "SAVE 3%", icon: Smartphone, color: "text-emerald-400" },
-                        ...(paymentAvail.hasVenmoPreset
-                          ? [{ id: "venmo", label: "VENMO", discount: "SAVE 3%", icon: Smartphone, color: "text-cyan-400" }]
-                          : []),
-                        ...(paymentAvail.hasPaypalPreset
-                          ? [{ id: "paypal", label: "PAYPAL", discount: "SAVE 3%", icon: Send, color: "text-sky-400" }]
-                          : []),
-                        { id: "crypto", label: "USDC / BITCOIN", discount: "SAVE 5%", icon: Bitcoin, color: "text-amber-400" },
-                        ...(paymentAvail.hasBankPreset
-                          ? [{ id: "bank", label: "BANK WIRE", discount: "ZERO-KYC", icon: Building2, color: "text-zinc-300" }]
-                          : []),
-                        ...(paymentAvail.hasOnrampReady
-                          ? [{ id: "onramp", label: "CARD / APPLE PAY", discount: "INSTANT", icon: CreditCard, color: "text-sky-400" }]
-                          : []),
-                      ].map(method => {
-                        const isSelected = paymentMethod === method.id;
-                        return (
-                          <button
-                            key={method.id}
-                            type="button"
-                            onClick={() => {
-                              setPaymentMethod(method.id as PaymentMethodType);
-                              setFormError(null);
-                            }}
-                            className={`px-3 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-between gap-1.5 transition-all border relative cursor-pointer ${
-                              isSelected
-                                ? "bg-white text-black border-white shadow-md"
-                                : "bg-zinc-950 text-zinc-400 border-white/10 hover:border-white/25"
-                            }`}
-                          >
-                            <span className="flex items-center gap-1.5 truncate">
-                              <method.icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-black" : method.color}`} />
-                              <span className="truncate">{method.label}</span>
-                            </span>
-                            {method.discount && (
-                              <span className={`text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-tighter shrink-0 ${
-                                isSelected ? "bg-emerald-600 text-white" : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
-                              }`}>
-                                {method.discount}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
+                    <div className="p-3.5 rounded-xl bg-white/5 border border-sky-400/35 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
+                          <CreditCard className="w-4 h-4 text-sky-300" />
+                        </div>
+                        <div>
+                          <span className="text-xs font-black uppercase text-white block">Debit / Credit Card</span>
+                          <span className="text-[10px] text-zinc-400">Visa · Mastercard · Amex · Secure Card Checkout</span>
+                        </div>
+                      </div>
+                      <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                        Active
+                      </span>
                     </div>
 
-                    {/* STRIPE HOSTED CARD PANEL */}
-                    {paymentMethod === "card" && (
-                      <StripeCardCheckoutPanel
-                        amountUsd={finalTotal}
-                        itemName={product.name || "Patriots Signed Merchandise"}
-                        sessionId={checkoutSessionId}
-                        customerName={customerName}
-                        customerEmail={customerEmail}
-                        customerPhone={customerPhone}
-                        onCustomerDetailsNeeded={validateShippingFields}
-                        onReturnToOptions={() => setPaymentMethod("zelle")}
-                        onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentMethod("onramp") : undefined}
-                        onSwitchToBitcoin={() => setPaymentMethod("crypto")}
-                        onContactSupport={onClose}
-                        onVerifiedSuccess={handleStripeVerifiedSuccess}
-                      />
-                    )}
-
-                    {/* DYNAMIC WAITING / DISPATCH BOX FOR ALL ZERO-KYC CHANNELS */}
-                    {paymentMethod !== "card" && (
-                      <CustomerPaymentWaitingTerminal
-                        key={`${checkoutSessionId}-${paymentMethod}`}
-                        sessionId={checkoutSessionId}
-                        selectedMethod={paymentMethod}
-                        amount={finalTotal}
-                        orderReference={checkoutSessionId}
-                        customerName={customerName}
-                        customerEmail={customerEmail}
-                        customerPhone={customerPhone}
-                        itemTitle={product.name || "Patriots Signed Merchandise"}
-                        itemType="merchandise"
-                        hideReceiptSection={true}
-                        onReferenceChange={(ref) => setPaymentRef(ref)}
-                        onCustomerDetailsChange={({ name, email, phone }) => {
-                          if (name) setCustomerName(name);
-                          if (email) setCustomerEmail(email);
-                          if (phone) setCustomerPhone(phone);
-                        }}
-                        onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentMethod("onramp") : undefined}
-                        onSwitchToMethod={(m) => setPaymentMethod(m)}
-                        onReceiptsChange={(primary, all) => {
-                          setReceiptImage(primary);
+                    <CustomerPaymentWaitingTerminal
+                      key={`${checkoutSessionId}-onramp`}
+                      sessionId={checkoutSessionId}
+                      selectedMethod="onramp"
+                      amount={finalTotal}
+                      orderReference={checkoutSessionId}
+                      customerName={customerName}
+                      customerEmail={customerEmail}
+                      customerPhone={customerPhone}
+                      itemTitle={product.name || "Patriots Signed Merchandise"}
+                      itemType="merchandise"
+                      hideReceiptSection={true}
+                      onReferenceChange={(ref) => setPaymentRef(ref)}
+                      onCustomerDetailsChange={({ name, email, phone }) => {
+                        if (name) setCustomerName(name);
+                        if (email) setCustomerEmail(email);
+                        if (phone) setCustomerPhone(phone);
+                      }}
+                      onReceiptsChange={(primary, all) => {
+                        setReceiptImage(primary);
+                        setReceiptImages(all);
+                      }}
+                      onPaymentSubmitted={(ref, receipt, all) => {
+                        if (ref) setPaymentRef(ref);
+                        if (all && all.length > 0) {
+                          setReceiptImage(all[0]);
                           setReceiptImages(all);
-                        }}
-                        onPaymentSubmitted={(ref, receipt, all) => {
-                          if (ref) setPaymentRef(ref);
-                          if (all && all.length > 0) {
-                            setReceiptImage(all[0]);
-                            setReceiptImages(all);
-                          } else if (receipt) {
-                            setReceiptImage(receipt);
-                            setReceiptImages(prev => Array.from(new Set([receipt, ...prev])));
-                          }
-                        }}
-                      />
-                    )}
+                        } else if (receipt) {
+                          setReceiptImage(receipt);
+                          setReceiptImages(prev => Array.from(new Set([receipt, ...prev])));
+                        }
+                      }}
+                    />
                   </div>
 
-                  {/* SECTION 3: UPLOAD RECEIPT OPTION (Manual channels only) */}
-                  {paymentMethod !== "card" && (
-                    <div className="space-y-3">
-                      <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                        <FileText className="w-4 h-4 text-blue-400" />
-                        <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                          Upload Payment Proof or Transaction Receipt
-                        </h4>
-                      </div>
-
-                      <PaymentReceiptUploader 
-                        value={receiptImage}
-                        values={receiptImages}
-                        onChange={setReceiptImage}
-                        onValuesChange={setReceiptImages}
-                        required={false}
-                        label={`Attach ${paymentMethod === "onramp" ? "Card / Apple Pay" : paymentMethod.toUpperCase()} Receipt Screenshot (1 Image)`}
-                        subtitle="Attach 1 clear screenshot confirming your payment."
-                        maxFiles={1}
-                      />
+                  {/* SECTION 3: UPLOAD RECEIPT OPTION */}
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                      <FileText className="w-4 h-4 text-blue-400" />
+                      <h4 className="text-xs font-black uppercase tracking-wider text-white">
+                        Upload Card Payment Proof or Confirmation Screenshot
+                      </h4>
                     </div>
-                  )}
+
+                    <PaymentReceiptUploader 
+                      value={receiptImage}
+                      values={receiptImages}
+                      onChange={setReceiptImage}
+                      onValuesChange={setReceiptImages}
+                      required={false}
+                      label="Attach Debit / Credit Card Receipt Screenshot (1 Image)"
+                      subtitle="Attach 1 clear screenshot confirming your card payment."
+                      maxFiles={1}
+                    />
+                  </div>
 
                   {/* Form error alert */}
                   {formError && (

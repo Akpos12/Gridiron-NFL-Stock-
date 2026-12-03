@@ -9,30 +9,20 @@ import {
   CheckCircle2,
   ArrowRight,
   Send,
-  Ticket,
   Lock,
-  Smartphone,
-  Coins,
-  Check,
-  Copy,
-  ExternalLink,
   Clock,
   AlertCircle,
-  Bitcoin,
   User,
   Mail,
-  Phone,
-  DollarSign,
-  Building2
+  Phone
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { doc, serverTimestamp } from "firebase/firestore";
 import { db, auth, safeSetDoc } from "../lib/firebase";
 import { cn } from "../lib/utils";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
-import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
-import { createOrUpdatePaymentSession, PaymentMethodType, isP2PMethod } from "../services/paymentControlService";
+import { createOrUpdatePaymentSession, PaymentMethodType } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 
 interface JaylenWaddleVipFanCardModalProps {
@@ -52,8 +42,8 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
   const [selectedPlan, setSelectedPlan] = useState<"full" | "installment">("installment");
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   
-  // Payment checkout & receipt upload states (P2P First)
-  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("zelle");
+  // Payment checkout & receipt upload states (Debit / Credit Card Only)
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("onramp");
   const [checkoutSessionId] = useState(() => `PAY-JWVIP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
   const [customerName, setCustomerName] = useState(() => auth.currentUser?.displayName || localStorage.getItem("nfl_guest_sender_name") || "");
   const [customerEmail, setCustomerEmail] = useState(() => auth.currentUser?.email || localStorage.getItem("nfl_guest_buyer_email") || "");
@@ -66,10 +56,10 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
 
   React.useEffect(() => {
     if (!isOpen || paymentAvail.loading) return;
-    if (paymentTab === "card" && !paymentAvail.cardAllowed) {
-      setPaymentTab(paymentAvail.getPreferredDefaultMethod() as PaymentMethodType);
+    if (paymentTab !== "onramp") {
+      setPaymentTab("onramp");
     }
-  }, [isOpen, paymentAvail.loading, paymentAvail.cardAllowed, paymentTab]);
+  }, [isOpen, paymentAvail.loading, paymentTab]);
 
   if (!isOpen) return null;
 
@@ -79,9 +69,9 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
       : "https://www.nflgridiron.company";
   const verificationUrl = `${origin}/?vipFanCard=jaylen_waddle_17&ref=BRONCOS-JW-2026`;
   const baseAmountDue = selectedPlan === "full" ? 1000 : 350;
-  const discountPercent = paymentTab === "crypto" ? 5 : isP2PMethod(paymentTab) ? 3 : 0;
-  const discountUsd = discountPercent > 0 ? Math.round(baseAmountDue * (discountPercent / 100)) : 0;
-  const amountDue = baseAmountDue - discountUsd;
+  const discountPercent = 0;
+  const discountUsd = 0;
+  const amountDue = baseAmountDue;
 
   const validateCustomerFields = () => {
     if (!customerName.trim()) {
@@ -150,28 +140,12 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
     return orderId;
   };
 
-  const handleStripeVerifiedSuccess = async (receipt: VerifiedStripePaymentReceipt) => {
-    try {
-      const orderId = await persistVipFanCardOrder(
-        "card",
-        receipt.paymentIntent || receipt.sessionId,
-        [],
-        true
-      );
-      setPaymentSuccessOrder(orderId);
-    } catch (err) {
-      console.error("VIP Fan Card Stripe persistence error:", err);
-      setPaymentSuccessOrder(`BRONCOS-JW-VIP-${Math.random().toString(36).substring(2, 8).toUpperCase()}`);
-    }
-  };
-
   const handleProcessCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (paymentTab === "card") return;
     if (!validateCustomerFields()) return;
 
     if (receiptImages.length === 0 && !paymentRef.trim()) {
-      setCardError("Please attach your payment confirmation screenshot or transaction reference.");
+      setCardError("Please attach your card payment confirmation screenshot or transaction reference.");
       return;
     }
 
@@ -618,64 +592,29 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                   </div>
                 </div>
 
-                {/* Payment Method Selector Tabs (P2P First · 3% Off) */}
+                {/* Payment Method (Card Only) */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <label className="block text-[9px] font-black uppercase tracking-wider text-zinc-400">
-                      Select Payment Method (P2P Priority)
+                      Payment Method
                     </label>
-                    <span className="text-[9px] font-mono font-bold text-emerald-400">
-                      3% OFF P2P · 5% OFF CRYPTO
+                    <span className="text-[9px] font-mono font-bold text-sky-400">
+                      DEBIT / CREDIT CARD
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {[
-                      ...(paymentAvail.cardAllowed
-                        ? [{ id: "card", label: "Stripe (Card)", badge: "", icon: CreditCard }]
-                        : []),
-                      ...(paymentAvail.hasZellePreset
-                        ? [{ id: "zelle", label: "Zelle", badge: "FIRST · 3%", icon: DollarSign }]
-                        : []),
-                      { id: "cashapp", label: "Cash App", badge: "3% OFF", icon: Smartphone },
-                      ...(paymentAvail.hasVenmoPreset
-                        ? [{ id: "venmo", label: "Venmo", badge: "3% OFF", icon: Smartphone }]
-                        : []),
-                      ...(paymentAvail.hasPaypalPreset
-                        ? [{ id: "paypal", label: "PayPal", badge: "3% OFF", icon: Send }]
-                        : []),
-                      { id: "crypto", label: "USDC / Bitcoin", badge: "5% OFF", icon: Bitcoin },
-                      ...(paymentAvail.hasBankPreset
-                        ? [{ id: "bank", label: "Bank Wire", badge: "", icon: Building2 }]
-                        : []),
-                      ...(paymentAvail.hasOnrampReady
-                        ? [{ id: "onramp", label: "Apple Pay / Card", badge: "INSTANT", icon: CreditCard }]
-                        : []),
-                    ].map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => {
-                          setPaymentTab(m.id as PaymentMethodType);
-                          setCardError(null);
-                        }}
-                        className={cn(
-                          "p-3 rounded-xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer",
-                          paymentTab === m.id
-                            ? "bg-[#FB4F14]/20 border-[#FB4F14] text-white font-black shadow-md"
-                            : "bg-zinc-900 border-white/10 text-zinc-400 hover:border-white/20"
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <m.icon className={cn("w-4 h-4", paymentTab === m.id ? "text-[#FB4F14]" : "text-zinc-500")} />
-                          {m.badge && (
-                            <span className="text-[8px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
-                              {m.badge}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[10px] uppercase truncate">{m.label}</span>
-                      </button>
-                    ))}
+                  <div className="p-3.5 rounded-xl bg-[#FB4F14]/15 border border-[#FB4F14]/50 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-[#FB4F14]/20 border border-[#FB4F14]/40 flex items-center justify-center shrink-0">
+                        <CreditCard className="w-4 h-4 text-[#FB4F14]" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-black uppercase text-white block">Debit / Credit Card</span>
+                        <span className="text-[10px] text-zinc-300">Visa · Mastercard · Amex · Instant Card Checkout</span>
+                      </div>
+                    </div>
+                    <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      Active
+                    </span>
                   </div>
                 </div>
 
@@ -688,85 +627,51 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                     </div>
                   )}
 
-                  {paymentTab === "card" ? (
-                    <StripeCardCheckoutPanel
-                      amountUsd={amountDue}
-                      itemName={`Jaylen Waddle VIP Fan Card (${selectedPlan === "full" ? "Full Payment" : "Deposit"})`}
+                  <div className="space-y-4">
+                    <CustomerPaymentWaitingTerminal
+                      key={`${checkoutSessionId}-onramp`}
                       sessionId={checkoutSessionId}
+                      selectedMethod="onramp"
+                      amount={amountDue}
+                      orderReference={checkoutSessionId}
                       customerName={customerName}
                       customerEmail={customerEmail}
                       customerPhone={customerPhone}
-                      playerName="Jaylen Waddle"
-                      onCustomerDetailsNeeded={validateCustomerFields}
-                      onReturnToOptions={() => setPaymentTab("zelle")}
-                      onSwitchToBitcoin={() => setPaymentTab("crypto")}
-                      onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
-                      onContactSupport={() => {
-                        setShowCheckoutModal(false);
-                        onClose();
-                        onOpenInquiry("Jaylen Waddle", "meet_greet");
+                      itemTitle={`Jaylen Waddle VIP Fan Card (${selectedPlan === "full" ? "Full $1,000" : "$350 Deposit"})`}
+                      itemType="experience"
+                      hideReceiptSection={true}
+                      onReferenceChange={(ref) => setPaymentRef(ref)}
+                      onCustomerDetailsChange={({ name, email, phone }) => {
+                        if (name) setCustomerName(name);
+                        if (email) setCustomerEmail(email);
+                        if (phone) setCustomerPhone(phone);
                       }}
-                      onVerifiedSuccess={handleStripeVerifiedSuccess}
+                      onReceiptsChange={(_primary, all) => setReceiptImages(all)}
+                      onPaymentSubmitted={(ref, receipt, all) => {
+                        if (ref) setPaymentRef(ref);
+                        if (all && all.length > 0) setReceiptImages(all);
+                        else if (receipt) setReceiptImages((prev) => Array.from(new Set([receipt, ...prev])));
+                      }}
                     />
-                  ) : (
-                    <div className="space-y-4">
-                      <CustomerPaymentWaitingTerminal
-                        key={`${checkoutSessionId}-${paymentTab}`}
-                        sessionId={checkoutSessionId}
-                        selectedMethod={paymentTab}
-                        amount={amountDue}
-                        orderReference={checkoutSessionId}
-                        customerName={customerName}
-                        customerEmail={customerEmail}
-                        customerPhone={customerPhone}
-                        itemTitle={`Jaylen Waddle VIP Fan Card (${selectedPlan === "full" ? "Full $1,000" : "$350 Deposit"})`}
-                        itemType="experience"
-                        hideReceiptSection={true}
-                        onReferenceChange={(ref) => setPaymentRef(ref)}
-                        onCustomerDetailsChange={({ name, email, phone }) => {
-                          if (name) setCustomerName(name);
-                          if (email) setCustomerEmail(email);
-                          if (phone) setCustomerPhone(phone);
-                        }}
-                        onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
-                        onSwitchToMethod={(m) => setPaymentTab(m)}
-                        onReceiptsChange={(_primary, all) => setReceiptImages(all)}
-                        onPaymentSubmitted={(ref, receipt, all) => {
-                          if (ref) setPaymentRef(ref);
-                          if (all && all.length > 0) setReceiptImages(all);
-                          else if (receipt) setReceiptImages((prev) => Array.from(new Set([receipt, ...prev])));
-                        }}
-                      />
 
-                      <PaymentReceiptUploader
-                        maxFiles={1}
-                        value={receiptImages[0] || ""}
-                        values={receiptImages}
-                        onValuesChange={(urls) => setReceiptImages(urls)}
-                        label="Attach Payment Receipt Screenshot (1 Image)"
-                        required={false}
-                        subtitle="Upload 1 transfer confirmation screenshot for control room audit"
-                      />
-                    </div>
-                  )}
+                    <PaymentReceiptUploader
+                      maxFiles={1}
+                      value={receiptImages[0] || ""}
+                      values={receiptImages}
+                      onValuesChange={(urls) => setReceiptImages(urls)}
+                      label="Attach Card Payment Receipt Screenshot (1 Image)"
+                      required={false}
+                      subtitle="Upload 1 card payment confirmation screenshot for control room audit"
+                    />
+                  </div>
 
                   {paymentTab !== "card" && (
                     <>
                       <div className="p-3.5 rounded-xl bg-zinc-900/90 border border-white/10 flex items-center justify-between text-xs">
                         <div>
                           <span className="text-zinc-400 font-bold block">Amount to Audit:</span>
-                          {discountPercent > 0 && (
-                            <span className="text-[10px] text-emerald-400 font-mono font-bold">
-                              {discountPercent}% {paymentTab === "crypto" ? "Crypto" : "P2P"} Discount Applied (-${discountUsd})
-                            </span>
-                          )}
                         </div>
                         <div className="text-right">
-                          {discountUsd > 0 && (
-                            <span className="font-mono text-[11px] text-zinc-500 line-through block">
-                              ${baseAmountDue.toLocaleString()}.00
-                            </span>
-                          )}
                           <span className="font-mono text-amber-400 font-black text-sm">
                             ${amountDue.toLocaleString()}.00 USD{selectedPlan === "installment" ? " (Deposit Audit)" : ""}
                           </span>

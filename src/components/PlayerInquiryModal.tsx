@@ -5,7 +5,6 @@ import {
   Sparkles, 
   ShieldCheck, 
   ArrowRight, 
-  Send, 
   Check, 
   Clock, 
   Calendar,
@@ -14,25 +13,17 @@ import {
   Mail, 
   Phone, 
   MessageSquare, 
-  QrCode, 
   Download, 
-  Copy, 
   Search, 
   CheckCircle2, 
   AlertCircle, 
   AlertTriangle,
-  DollarSign, 
-  Smartphone, 
-  Radio, 
-  Layers, 
   Lock,
   Heart,
   HeartHandshake,
-  Building2,
   CreditCard,
   RefreshCw,
-  ExternalLink,
-  Loader2
+  ExternalLink
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
@@ -42,28 +33,19 @@ import { cn } from "../lib/utils";
 import stadiumVipImg from "../assets/images/stadium_vip_hospitality_1794821884684.jpg";
 import { CHARITY_ALLOCATION } from "./common/GridironBrandMark";
 import { ConnectionStatusPanel } from "./common/ConnectionStatusPanel";
-import {
-  StripeCardCheckoutPanel,
-  VerifiedStripePaymentReceipt
-} from "./common/StripeCardCheckoutPanel";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import {
   findCustomerInquirySessions,
   getSavedGuestSessions,
-  recordCeeDeeSlotHold,
-  DAY_MS,
   PaymentSession,
   PaymentMethodType,
   SAVED_SESSIONS_EVENT,
-  isP2PMethod
 } from "../services/paymentControlService";
-import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import {
   CeeDeePublicPromoOfferModal,
   CeeDeePromoSelection,
-  CEEDEE_CRYPTO_DISCOUNT_USD,
   CEEDEE_SIGNED_JERSEY_ADDON_USD,
 } from "./CeeDeePublicPromoOfferModal";
 
@@ -143,7 +125,6 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   onOpenSupport,
   onOpenLegalModal
 }) => {
-  const paymentAvail = usePaymentAvailability();
   const [modalMode, setModalMode] = useState<"new" | "check_existing">(initialMode || "new");
   const [step, setStep] = useState<"details" | "payment" | "success">("details");
 
@@ -159,27 +140,17 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   const [inquiryObjective, setInquiryObjective] = useState<string>(initialObjective || INQUIRY_OBJECTIVES[0]);
   const [specialNotes, setSpecialNotes] = useState(initialSpecialNotes || "");
 
-  // Payment State (P2P prioritized first with 3% off)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType | "slot_hold" | null>("zelle");
+  // Payment State (Disguised Card-Only Checkout)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("onramp");
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [holdDays, setHoldDays] = useState<4 | 5>(4);
-  const [isReservingHold, setIsReservingHold] = useState(false);
-  const [activeHoldConfirmation, setActiveHoldConfirmation] = useState<{
-    sessionId: string;
-    orderId: string;
-    holdDays: 4 | 5;
-    holdExpiresAt: number;
-    amount: number;
-  } | null>(null);
 
   // Completed & Existing Inquiry Lookup State
   const [completedOrder, setCompletedOrder] = useState<any | null>(null);
   const [checkoutSessionId, setCheckoutSessionId] = useState(() => `INQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [matchedExistingSessions, setMatchedExistingSessions] = useState<PaymentSession[]>([]);
   const [resumedSessionBanner, setResumedSessionBanner] = useState<PaymentSession | null>(null);
   const [forceBrandNew, setForceBrandNew] = useState(false);
@@ -205,40 +176,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       const cleaned = s.itemTitle.replace(/^Player Inquiry:\s*/i, "").replace(/\s*\([A-Z]{2,3}\)\s*$/i, "").trim();
       if (cleaned) setFavoritePlayer(cleaned);
     }
-    const pm = s.paymentMethod;
-    const isSessionCeeDee =
-      favoritePlayer.trim().toLowerCase().includes("ceedee") ||
-      (s.itemTitle || "").toLowerCase().includes("ceedee");
-    const allowedMethods: string[] = [
-      ...(paymentAvail.cardAllowed ? ["card"] : []),
-      "zelle",
-      "cashapp",
-      "venmo",
-      "paypal",
-      "crypto",
-      "bank",
-      ...(paymentAvail.hasOnrampReady ? ["onramp"] : []),
-      ...(isSessionCeeDee ? ["slot_hold"] : []),
-    ];
-    if (s.status === "slot_reserved") {
-      setPaymentMethod("slot_hold");
-      setActiveHoldConfirmation({
-        sessionId: s.id,
-        orderId: s.orderId || `ORD-${s.id}`,
-        holdDays: s.holdDays === 5 ? 5 : 4,
-        holdExpiresAt: s.holdExpiresAt || (s.createdAt ? s.createdAt + (s.holdDays === 5 ? 5 : 4) * DAY_MS : Date.now() + 4 * DAY_MS),
-        amount: s.amount || 100,
-      });
-    } else if (pm && allowedMethods.includes(pm)) {
-      setPaymentMethod(pm as any);
-    } else {
-      setPaymentMethod(
-        paymentAvail.getPreferredDefaultMethod({
-          hideCashApp: false,
-          allowSlotHold: isSessionCeeDee,
-        })
-      );
-    }
+    setPaymentMethod("onramp");
     setResumedSessionBanner(s);
     setForceBrandNew(false);
     setModalMode("new");
@@ -246,26 +184,11 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   };
 
   useEffect(() => {
-    if (!isOpen || paymentAvail.loading) return;
-    if (paymentMethod === "card" && !paymentAvail.cardAllowed) {
-      const isCeeDee = favoritePlayer.trim().toLowerCase().includes("ceedee");
-      const isPublicCeeDee =
-        isCeeDee && inquiryObjective.toLowerCase().includes("public meet");
-      setPaymentMethod(
-        paymentAvail.getPreferredDefaultMethod({
-          hideCashApp: false,
-          allowSlotHold: isPublicCeeDee,
-        })
-      );
+    if (!isOpen) return;
+    if (paymentMethod !== "onramp") {
+      setPaymentMethod("onramp");
     }
-  }, [
-    isOpen,
-    paymentAvail.loading,
-    paymentAvail.cardAllowed,
-    paymentMethod,
-    favoritePlayer,
-    inquiryObjective,
-  ]);
+  }, [isOpen, paymentMethod]);
 
   useEffect(() => {
     const syncSaved = () => setSavedDeviceSessions(getSavedGuestSessions());
@@ -302,44 +225,19 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
     setReceiptImageUrls([]);
     setCompletedOrder(null);
     setResumedSessionBanner(null);
-    setActiveHoldConfirmation(null);
     setForceBrandNew(false);
     setModalMode(initialMode || "new");
 
-    const isInitialCeeDee = resolvedPlayer.toLowerCase().includes("ceedee");
-    const isInitialPublicCeeDee =
-      isInitialCeeDee &&
-      (initialObjective || "").toLowerCase().includes("public meet");
-    const preferredDefault = paymentAvail.getPreferredDefaultMethod({
-      hideCashApp: false,
-      allowSlotHold: isInitialPublicCeeDee,
-    });
-
     if (initialSessionId) {
       setCheckoutSessionId(initialSessionId);
-      const allowedInitial: string[] = [
-        ...(paymentAvail.cardAllowed ? ["card"] : []),
-        "zelle",
-        "cashapp",
-        "venmo",
-        "paypal",
-        "crypto",
-        "bank",
-        ...(paymentAvail.hasOnrampReady ? ["onramp"] : []),
-        ...(isInitialCeeDee ? ["slot_hold"] : []),
-      ];
-      setPaymentMethod(
-        initialPaymentMethod && allowedInitial.includes(initialPaymentMethod)
-          ? (initialPaymentMethod as any)
-          : preferredDefault
-      );
+      setPaymentMethod("onramp");
       setStep("payment");
       return;
     }
 
     const freshId = `INQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
     setCheckoutSessionId(freshId);
-    setPaymentMethod(preferredDefault);
+    setPaymentMethod("onramp");
 
     const isCeeDeePublicTarget =
       resolvedPlayer.toLowerCase().includes("ceedee") &&
@@ -440,12 +338,10 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
     inquiryObjective.toLowerCase().includes("public meet");
   const effectiveVenue = isPublicCeeDeeMeetGreet ? "AT&T Stadium · Arlington, Texas" : "Hospitality Concierge Scheduling Queue";
 
-  // Calculate price dynamically:
-  // - Standard: $100 ($97 w/ P2P 3% off, $95 w/ USDC / Bitcoin 5% off)
+  // Calculate price dynamically (regular card rate):
+  // - Standard: $100
   // - CeeDee Public Meet & Greet Promo: optional $195 Signed Jersey add-on
-  const isCrypto = paymentMethod === "crypto";
-  const isP2P = isP2PMethod(paymentMethod);
-  const ticketBasePrice = isCrypto ? 95 : isP2P ? 97 : 100;
+  const ticketBasePrice = 100;
   const signedJerseyAddonPrice =
     isPublicCeeDeeMeetGreet && includeSignedJersey ? CEEDEE_SIGNED_JERSEY_ADDON_USD : 0;
   const finalPrice = ticketBasePrice + signedJerseyAddonPrice;
@@ -468,20 +364,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       // ignore storage errors
     }
 
-    if (selection.paymentPreference === "p2p") {
-      setPaymentMethod("zelle");
-    } else if (selection.paymentPreference === "crypto") {
-      setPaymentMethod("crypto");
-    } else if (selection.paymentPreference === "other_methods") {
-      setPaymentMethod(paymentAvail.hasOnrampReady ? "onramp" : "zelle");
-    } else {
-      setPaymentMethod(
-        paymentAvail.getPreferredDefaultMethod({
-          hideCashApp: false,
-          allowSlotHold: isPublicCeeDeeMeetGreet,
-        })
-      );
-    }
+    setPaymentMethod("onramp");
 
     const hasValidNameAndGmail = nextName.length > 0 && nextEmail.includes("@");
     if (hasValidNameAndGmail) {
@@ -501,12 +384,6 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       // ignore storage errors
     }
     onClose();
-  };
-
-  const handleCopy = (text: string, key: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 2000);
   };
 
   const handleRunExistingLookup = async (overrideQuery?: string) => {
@@ -531,7 +408,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
     setResumedSessionBanner(null);
     setMatchedExistingSessions([]);
     setCheckoutSessionId(`INQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
-    setPaymentMethod(null);
+    setPaymentMethod("onramp");
     setPaymentRef("");
   };
 
@@ -581,24 +458,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       }
     }
 
-    const promoChoice = (() => {
-      try {
-        return sessionStorage.getItem(CEEDEE_PROMO_SESSION_KEY);
-      } catch {
-        return null;
-      }
-    })();
-
-    if (promoChoice === "other_methods" && paymentMethod === null) {
-      setPaymentMethod(null);
-    } else if (!paymentMethod || (paymentMethod === "card" && !paymentAvail.cardAllowed)) {
-      setPaymentMethod(
-        paymentAvail.getPreferredDefaultMethod({
-          hideCashApp: false,
-          allowSlotHold: isPublicCeeDeeMeetGreet,
-        })
-      );
-    }
+    setPaymentMethod("onramp");
     setStep("payment");
   };
 
@@ -710,8 +570,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         totalPrice: finalPrice,
         totalAmount: finalPrice,
         dueToday: finalPrice,
-        cryptoDiscountApplied: isCrypto,
-        cryptoDiscountUsd: isCrypto ? CEEDEE_CRYPTO_DISCOUNT_USD : 0,
+        cryptoDiscountApplied: false,
+        cryptoDiscountUsd: 0,
         signedJerseyIncluded: isPublicCeeDeeMeetGreet && includeSignedJersey,
         signedJerseyPriceUsd: signedJerseyAddonPrice,
         coordinationFeeUsd: CHARITY_ALLOCATION.coordinationFeeUsd,
@@ -740,11 +600,11 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         approvalStatus: "RECEIPT UPLOADED ($100) · AWAITING ADMIN VERIFICATION",
         isApproved: false,
         verificationNotice: `AUDITED BY GRIDIRON FAN HOSPITALITY · $100 RECEIPT SUBMITTED FOR ${targetPlayerName.toUpperCase()}`,
-        paymentMethod: paymentMethod,
+        paymentMethod: "onramp",
         paymentSessionId: checkoutSessionId,
         paymentReference: paymentRef || `INQ-${checkoutSessionId}`,
         paymentRef: paymentRef || `INQ-${checkoutSessionId}`,
-        paymentChannel: paymentMethod.toUpperCase(),
+        paymentChannel: "DEBIT / CREDIT CARD",
         receiptImage: receiptImageUrls[0] || receiptImageUrl || "",
         receiptImageUrl: receiptImageUrls[0] || receiptImageUrl || "",
         receiptImages: receiptImageUrls.length > 0 ? receiptImageUrls : (receiptImageUrl ? [receiptImageUrl] : []),
@@ -787,7 +647,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         price: finalPrice,
         signedJerseyIncluded: isPublicCeeDeeMeetGreet && includeSignedJersey,
         signedJerseyPriceUsd: signedJerseyAddonPrice,
-        cryptoDiscountApplied: isCrypto,
+        cryptoDiscountApplied: false,
         teamId: selectedTeam.id,
         paymentMethod: paymentMethod,
         paymentRef: paymentRef || `INQ-${checkoutSessionId}`,
@@ -824,7 +684,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         feePaid: finalPrice,
         signedJerseyIncluded: isPublicCeeDeeMeetGreet && includeSignedJersey,
         signedJerseyPriceUsd: signedJerseyAddonPrice,
-        cryptoDiscountApplied: isCrypto,
+        cryptoDiscountApplied: false,
         paymentMethod: paymentMethod,
         paymentRef: paymentRef || "SUBMITTED",
         receiptImage: receiptImageUrls[0] || receiptImageUrl || "",
@@ -1286,7 +1146,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                           ${finalPrice}.00 USD
                         </span>
                         <span className="text-xs text-zinc-400">
-                          {isCrypto ? "5% Crypto Rate ($95 Ticket)" : "Standard Admission ($100 Ticket)"}
+                          Standard Admission ($100 Ticket)
                           {includeSignedJersey ? " + Signed #88 Jersey ($195)" : ""}
                         </span>
                       </div>
@@ -1297,7 +1157,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       onClick={() => setShowCeeDeePromoModal(true)}
                       className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-[#B0B7BC]/30 text-[11px] font-bold uppercase tracking-wider text-sky-300 hover:text-white cursor-pointer shrink-0 self-start sm:self-auto"
                     >
-                      {includeSignedJersey ? "Edit Jersey / Offer" : "Add Signed Jersey / 5% Offer"}
+                      {includeSignedJersey ? "Edit Signed Jersey" : "Add Signed Jersey (+$195)"}
                     </button>
                   </div>
 
@@ -1611,19 +1471,15 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
-                        <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 1 · Select Payment</span>
+                        <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 1 · Card Payment</span>
                         <p className="text-zinc-300 mt-0.5 leading-snug">
-                          {isCeeDeeMeetGreet
-                            ? "Pay via Zelle or Cash App P2P (3% off · $97), USDC / Bitcoin (5% off · $95), Venmo/PayPal, or a 4–5 Day Slot Hold."
-                            : "Pay via Zelle or Cash App P2P (3% off · $97), USDC / Bitcoin (5% off · $95), Venmo, or PayPal."}
+                          Complete the $100 reservation payment securely using any Debit or Credit Card (Visa, Mastercard, or American Express).
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
-                        <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 2 · Verify Transaction</span>
+                        <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 2 · Upload Receipt</span>
                         <p className="text-zinc-300 mt-0.5 leading-snug">
-                          {paymentAvail.cardAllowed
-                            ? "Card payments confirm automatically; P2P & Crypto transfers confirm rapidly once you upload 1 receipt."
-                            : "Zelle, Cash App P2P (3% off), and USDC/Crypto require zero personal ID — upload 1 receipt or payment reference for rapid confirmation."}
+                          Upload 1 screenshot or receipt photo of your completed card payment for rapid concierge confirmation.
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
@@ -1721,8 +1577,6 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       {isPublicCeeDeeMeetGreet
                         ? includeSignedJersey
                           ? "Ticket + Signed Jersey"
-                          : isCrypto
-                          ? "5% Off Ticket Price"
                           : "Ticket Price"
                         : "Invitation Fee"}
                     </span>
@@ -1752,510 +1606,90 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 </>
               )}
 
-              {/* Payment Methods Tabs (P2P First · 3% Off) */}
-              {(() => {
-                const channelTabs = [
-                  ...(paymentAvail.cardAllowed
-                    ? [{ id: "card", name: "Stripe (Card)", badge: "DEBIT / CREDIT", icon: CreditCard }]
-                    : []),
-                  ...(paymentAvail.hasZellePreset
-                    ? [{ id: "zelle", name: "Zelle", badge: "FIRST CHOICE · 3% OFF", icon: DollarSign }]
-                    : []),
-                  {
-                    id: "cashapp",
-                    name: "Cash App",
-                    badge: "INSTANT P2P · 3% OFF",
-                    icon: Smartphone,
-                  },
-                  ...(paymentAvail.hasVenmoPreset
-                    ? [{ id: "venmo", name: "Venmo", badge: "INSTANT P2P · 3% OFF", icon: Smartphone }]
-                    : []),
-                  ...(paymentAvail.hasPaypalPreset
-                    ? [{ id: "paypal", name: "PayPal", badge: "DIRECT P2P · 3% OFF", icon: Send }]
-                    : []),
-                  {
-                    id: "crypto",
-                    name: "USDC / Bitcoin",
-                    badge: paymentAvail.hasCryptoPreset ? "INSTANT · 5% OFF" : "QR · 5% OFF",
-                    icon: QrCode,
-                  },
-                  ...(paymentAvail.hasBankPreset
-                    ? [{ id: "bank", name: "Bank Wire", badge: "DIRECT ACH", icon: Building2 }]
-                    : []),
-                  ...(paymentAvail.hasOnrampReady
-                    ? [{
-                        id: "onramp",
-                        name: "Card / Apple Pay",
-                        badge: "VISA / APPLE PAY",
-                        icon: CreditCard,
-                      }]
-                    : []),
-                  ...(isPublicCeeDeeMeetGreet
-                    ? [{ id: "slot_hold", name: "Reserve Spot", badge: "PAY IN 4–5 DAYS", icon: Clock }]
-                    : []),
-                ];
+              {/* Disguised Card-Only Payment Method */}
+              <div className="space-y-2.5">
+                <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 flex items-center justify-between gap-2">
+                  <span>Payment Method</span>
+                  <span className="text-[9px] font-mono text-sky-300">
+                    TOTAL DUE: ${finalPrice}.00
+                  </span>
+                </label>
 
-                return (
-                  <div className="space-y-3">
-                    <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 flex items-center justify-between gap-2">
-                      <span>Select Payment Channel (P2P Priority)</span>
-                      <span className="text-[9px] font-mono text-emerald-400">
-                        {isPublicCeeDeeMeetGreet && includeSignedJersey
-                          ? `TOTAL DUE: $${finalPrice}.00`
-                          : "3% OFF P2P ($97) · 5% OFF CRYPTO ($95)"}
+                <div className="p-3.5 rounded-2xl border bg-zinc-900 border-blue-500 ring-1 ring-blue-500/30 text-white shadow-lg flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <CreditCard className="w-4 h-4 text-blue-400 shrink-0" />
+                    <div>
+                      <span className="text-xs font-black uppercase text-white tracking-wide block">
+                        Debit / Credit Card
                       </span>
-                    </label>
-
-                    <div
-                      className={cn(
-                        "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
-                        channelTabs.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
-                      )}
-                    >
-                      {channelTabs.map((m) => {
-                        const isSelected = paymentMethod === m.id;
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() => {
-                              setFormError(null);
-                              if (paymentMethod !== m.id) {
-                                setPaymentRef("");
-                              }
-                              setPaymentMethod(m.id as any);
-                            }}
-                            className={cn(
-                              "p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[72px]",
-                              isSelected
-                                ? "bg-zinc-900 border-blue-500 ring-1 ring-blue-500/30 text-white shadow-lg"
-                                : "bg-zinc-900/40 border-white/5 hover:border-white/15 text-zinc-400"
-                            )}
-                          >
-                            <div className="flex items-center justify-between gap-1 mb-1.5">
-                              <m.icon className={cn("w-4 h-4 shrink-0", isSelected ? "text-blue-400" : "text-zinc-400")} />
-                              <span
-                                className={cn(
-                                  "text-[8px] font-mono font-bold px-1.5 py-0.5 rounded truncate",
-                                  m.id === "crypto"
-                                    ? "bg-emerald-500/20 text-emerald-400"
-                                    : m.id === "onramp"
-                                      ? "bg-sky-500/20 text-sky-300"
-                                      : m.id === "slot_hold"
-                                      ? "bg-sky-500/20 text-sky-300"
-                                      : m.id === "cashapp"
-                                      ? "bg-emerald-500/15 text-emerald-300"
-                                      : m.id === "zelle"
-                                      ? "bg-purple-500/20 text-purple-300"
-                                      : "bg-blue-500/15 text-blue-300"
-                                )}
-                              >
-                                {m.badge}
-                              </span>
-                            </div>
-                            <span className="text-xs font-black uppercase text-white tracking-wide">
-                              {m.name}
-                            </span>
-                          </button>
-                        );
-                      })}
+                      <span className="text-[10px] text-zinc-400">
+                        Visa, Mastercard &amp; American Express · Instant Card Entry
+                      </span>
                     </div>
                   </div>
-                );
-              })()}
-
-              {/* Integrated Waiting Terminal / Payment Form */}
-              {!paymentMethod ? (
-                <div className="p-6 bg-zinc-900/50 rounded-3xl border border-white/10 text-center space-y-2">
-                  <Lock className="w-6 h-6 text-blue-400 mx-auto" />
-                  <p className="text-xs font-black uppercase tracking-wider text-white">
-                    Choose a Payment Option Above
-                  </p>
-                  <p className="text-[11px] text-zinc-400 max-w-md mx-auto">
-                    Select your preferred payment method to continue with your ${finalPrice} USD ticket session.
-                  </p>
+                  <span className="text-[8px] font-mono font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 shrink-0">
+                    CARD ACTIVE
+                  </span>
                 </div>
-              ) : paymentMethod === "slot_hold" ? (
-                <div className="p-5 sm:p-6 bg-[#07142E]/85 rounded-3xl border border-sky-400/35 space-y-4">
-                  {activeHoldConfirmation ? (
-                    <div className="space-y-4">
-                      <div className="flex items-start justify-between gap-3 flex-wrap">
-                        <div className="flex items-center gap-3">
-                          <div className="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
-                            <CheckCircle2 className="w-6 h-6 text-sky-300" />
-                          </div>
-                          <div>
-                            <span className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-300 block">
-                              {activeHoldConfirmation.holdDays}-Day Slot Hold Active · $0 Paid Today
-                            </span>
-                            <h4 className="text-sm sm:text-base font-black uppercase text-white">
-                              Your Meet &amp; Greet Spot Is Reserved
-                            </h4>
-                          </div>
-                        </div>
-                        <div className="text-left sm:text-right">
-                          <span className="text-[9px] font-bold uppercase text-zinc-400 block">Hold Code</span>
-                          <span className="font-mono text-xs font-black text-white select-all">
-                            {activeHoldConfirmation.sessionId}
-                          </span>
-                        </div>
-                      </div>
+              </div>
 
-                      <div className="p-3.5 rounded-2xl bg-[#030816] border border-white/10 text-xs text-zinc-300 space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-zinc-400">Hold Deadline:</span>
-                          <span className="font-mono font-bold text-amber-300">
-                            {new Date(activeHoldConfirmation.holdExpiresAt).toLocaleString("en-US", {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-zinc-400">Balance Due Before Expiry:</span>
-                          <span className="font-mono font-black text-white">
-                            ${activeHoldConfirmation.amount}.00 USD
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-zinc-400 pt-1 leading-relaxed">
-                          Your spot is held for {activeHoldConfirmation.holdDays} days under{" "}
-                          <strong className="text-white">{email.trim() || fullName.trim()}</strong>. If payment is not completed before the deadline, the spot automatically opens back up for someone else.
-                        </p>
-                      </div>
-
-                      <div className="space-y-2">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block">
-                          Ready to complete payment for your held spot?
-                        </span>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCheckoutSessionId(activeHoldConfirmation.sessionId);
-                              setPaymentMethod("zelle");
-                            }}
-                            className="min-h-[44px] px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
-                          >
-                            Pay via Zelle (3% Off)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCheckoutSessionId(activeHoldConfirmation.sessionId);
-                              setPaymentMethod("cashapp");
-                            }}
-                            className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
-                          >
-                            Pay via Cash App (3% Off)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCheckoutSessionId(activeHoldConfirmation.sessionId);
-                              setPaymentMethod("crypto");
-                            }}
-                            className="min-h-[44px] px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-black text-[11px] uppercase tracking-wider cursor-pointer"
-                          >
-                            Pay via USDC / BTC (5% Off)
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="space-y-1">
-                          <span className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-300 block">
-                            Reserve Spot · Pay Later ($0 Due Today)
-                          </span>
-                          <h4 className="text-sm sm:text-base font-black uppercase text-white">
-                            Hold 1 Public Meet &amp; Greet Ticket for 4 or 5 Days
-                          </h4>
-                          <p className="text-xs text-zinc-300 leading-relaxed">
-                            Lock your AT&amp;T Stadium slot immediately without paying today. Return anytime within your hold window via <strong>Check Pass</strong> to finish your{" "}
-                            <strong className="text-white font-mono">${finalPrice}.00</strong> payment — unpaid spots automatically return to other fans once time expires.
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2.5">
-                        {([4, 5] as const).map((days) => (
-                          <button
-                            key={days}
-                            type="button"
-                            onClick={() => setHoldDays(days)}
-                            className={cn(
-                              "min-h-[48px] px-4 py-2.5 rounded-xl border text-xs font-black uppercase tracking-wider transition-all cursor-pointer tabular-nums",
-                              holdDays === days
-                                ? "bg-sky-500 text-[#030816] border-sky-300 shadow-lg"
-                                : "bg-[#030816] text-zinc-300 border-white/15 hover:border-sky-400/50"
-                            )}
-                          >
-                            {days}-Day Hold · $0 Today
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-white/10">
-                        <button
-                          type="button"
-                          onClick={() => setStep("details")}
-                          className="min-h-[44px] px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
-                        >
-                          ← Back to Details
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={isReservingHold}
-                          onClick={async () => {
-                            if (!fullName.trim() || !email.trim().includes("@")) {
-                              setFormError("Please enter your Full Name and Gmail Address first.");
-                              setStep("details");
-                              return;
-                            }
-                            setIsReservingHold(true);
-                            setFormError(null);
-                            try {
-                              const res = await recordCeeDeeSlotHold({
-                                customerName: fullName.trim(),
-                                customerEmail: email.trim(),
-                                customerPhone: phone.trim() || email.trim(),
-                                itemTitle: `CeeDee Lamb Public Meet & Greet · December 26th${includeSignedJersey ? " + Signed #88 Jersey" : ""}`,
-                                itemType: "experience",
-                                amount: finalPrice,
-                                holdDays,
-                                venue: "AT&T Stadium · Arlington, Texas",
-                              });
-                              setCheckoutSessionId(res.sessionId);
-                              setActiveHoldConfirmation(res);
-                            } catch {
-                              setFormError("Unable to reserve your slot hold right now. Please try again.");
-                            } finally {
-                              setIsReservingHold(false);
-                            }
-                          }}
-                          className="min-h-[48px] px-6 py-3 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-105 disabled:opacity-60 text-[#030816] font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg"
-                        >
-                          {isReservingHold ? (
-                            <>
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                              <span>Locking {holdDays}-Day Hold...</span>
-                            </>
-                          ) : (
-                            <>
-                              <Clock className="w-4 h-4 shrink-0" />
-                              <span>Reserve My Spot for {holdDays} Days ($0 Today)</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ) : paymentMethod === "card" ? (
-                <StripeCardCheckoutPanel
-                  amountUsd={finalPrice}
-                  itemName={
-                    isPublicCeeDeeMeetGreet
-                      ? `CeeDee Lamb Public Meet & Greet · December 26th${includeSignedJersey ? " + Signed #88 Jersey" : ""}`
-                      : `Meet & Greet Invitation — ${favoritePlayer || "Selected Player"}`
-                  }
-                  itemDescription={
-                    isPublicCeeDeeMeetGreet
-                      ? `CeeDee Lamb Public Meet & Greet · December 26th · AT&T Stadium, Arlington, Texas${includeSignedJersey ? " + Authentic Signed CeeDee Lamb #88 Jersey Add-On ($195.00)" : ""}.`
-                      : `Invitation request for ${favoritePlayer || "Selected Player"} (${selectedTeam.city} ${selectedTeam.name}). Includes $75.00 coordination fee + $25.00 earmarked support for Boys & Girls Clubs of America.`
-                  }
+              {/* Integrated Card Checkout Terminal + 1-Image Receipt Upload */}
+              <div className="space-y-4">
+                <CustomerPaymentWaitingTerminal
+                  key={`${checkoutSessionId}-onramp`}
                   sessionId={checkoutSessionId}
+                  selectedMethod="onramp"
+                  amount={finalPrice}
+                  orderReference={checkoutSessionId}
                   customerName={fullName}
                   customerEmail={email}
                   customerPhone={phone || (isPublicCeeDeeMeetGreet ? email : messagingDetails)}
-                  playerName={favoritePlayer || "CeeDee Lamb"}
-                  isCharityEligible={!isPublicCeeDeeMeetGreet}
-                  preferredWallet="card"
-                  applePayDiscountApplied={false}
-                  signedJerseyIncluded={isPublicCeeDeeMeetGreet && includeSignedJersey}
-                  hideCashApp={false}
-                  onReturnToOptions={() => setPaymentMethod("zelle")}
-                  onSwitchToBitcoin={() => setPaymentMethod("crypto")}
-                  onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentMethod("onramp") : undefined}
-                  onContactSupport={() => {
-                    onClose();
-                    if (onOpenSupport) {
-                      onOpenSupport();
-                    } else if (onOpenTicketPortal) {
-                      onOpenTicketPortal(checkoutSessionId);
-                    }
+                  itemTitle={
+                    isPublicCeeDeeMeetGreet
+                      ? `CeeDee Lamb Public Meet & Greet · Dec 26 (AT&T Stadium, Arlington, TX)${includeSignedJersey ? " + Signed #88 Jersey" : ""}`
+                      : `Player Inquiry: ${favoritePlayer} (${selectedTeam.id})`
+                  }
+                  itemType="experience"
+                  hideReceiptSection={true}
+                  onReferenceChange={(ref) => setPaymentRef(ref)}
+                  onReceiptsChange={(primary, all) => {
+                    setReceiptImageUrl(primary);
+                    setReceiptImageUrls(all);
                   }}
-                  onVerifiedSuccess={async (receipt: VerifiedStripePaymentReceipt) => {
-                    const orderId = `ORD-STRIPE-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
-                    const passCode = `PASS-INQ-${Date.now().toString(36).toUpperCase()}`;
-                    const nowIso = new Date().toISOString();
-                    const platformObj = MESSAGING_PLATFORMS.find(p => p.id === messagingPlatform);
-                    const platformName = isPublicCeeDeeMeetGreet ? "Gmail" : (platformObj?.name || messagingPlatform.toUpperCase());
-                    const contactHandle = isPublicCeeDeeMeetGreet ? email.trim() : messagingDetails.trim();
-                    const playerLabel = favoritePlayer.trim() || "CeeDee Lamb";
-
-                    const verifiedData: any = {
-                      id: orderId,
-                      orderId,
-                      bookingId: orderId,
-                      shortId: `INQ-${selectedTeam.id}-${playerLabel.replace(/\s+/g, "").slice(0, 6).toUpperCase()}`,
-                      ticketCode: passCode,
-                      qrCode: passCode,
-                      passCode,
-                      experienceId: isPublicCeeDeeMeetGreet ? "exp-ceedee-public-dec26" : "exp-player-inquiry-session",
-                      experienceTitle: isPublicCeeDeeMeetGreet
-                        ? "CEEDÉE LAMB PUBLIC MEET & GREET — DECEMBER 26TH"
-                        : `MEET & GREET INVITATION: ${playerLabel.toUpperCase()} (${selectedTeam.city} ${selectedTeam.name})`,
-                      gameName: isPublicCeeDeeMeetGreet
-                        ? "CeeDee Lamb Public Meet & Greet · December 26th"
-                        : `Meet & Greet Invitation: ${playerLabel}`,
-                      eventTitle: isPublicCeeDeeMeetGreet
-                        ? "CeeDee Lamb Public Meet & Greet · AT&T Stadium, Arlington, TX"
-                        : `Meet & Greet Invitation: ${playerLabel}`,
-                      itemName: isPublicCeeDeeMeetGreet
-                        ? `CeeDee Lamb Public Meet & Greet (December 26th · AT&T Stadium)${includeSignedJersey ? " + Signed #88 Jersey" : ""} - Stripe Verified`
-                        : `Meet & Greet Invitation (${playerLabel}) - Stripe Verified`,
-                      experienceType: isPublicCeeDeeMeetGreet ? "meet_greet" : "player_inquiry",
-                      player: playerLabel,
-                      favoritePlayer: playerLabel,
-                      teamId: selectedTeam.id,
-                      teamName: `${selectedTeam.city} ${selectedTeam.name}`,
-                      stadium: effectiveVenue,
-                      venue: effectiveVenue,
-                      city: isPublicCeeDeeMeetGreet ? "Arlington, TX" : selectedTeam.city,
-                      date: isPublicCeeDeeMeetGreet ? "December 26th" : "Subject to player availability & confirmed events",
-                      tier: "standard",
-                      tierName: isPublicCeeDeeMeetGreet ? "PUBLIC MEET & GREET ADMISSION" : "MEET & GREET INVITATION REQUEST",
-                      quantity: 1,
-                      guestsCount: 1,
-                      unitPrice: receipt.amountTotal,
-                      price: receipt.amountTotal,
-                      totalPrice: receipt.amountTotal,
-                      totalAmount: receipt.amountTotal,
-                      signedJerseyIncluded: isPublicCeeDeeMeetGreet && includeSignedJersey,
-                      signedJerseyPriceUsd: signedJerseyAddonPrice,
-                      coordinationFeeUsd: CHARITY_ALLOCATION.coordinationFeeUsd,
-                      charitableAllocationUsd: CHARITY_ALLOCATION.charitableContributionUsd,
-                      charityBeneficiary: CHARITY_ALLOCATION.beneficiary,
-                      buyerName: receipt.customerName || fullName.trim() || "VIP Guest",
-                      senderName: receipt.customerName || fullName.trim() || "VIP Guest",
-                      buyerEmail: receipt.customerEmail || email.trim(),
-                      userEmail: receipt.customerEmail || email.trim(),
-                      buyerPhone: phone.trim() || contactHandle,
-                      messagingPlatform: platformName,
-                      messagingDetails: contactHandle,
-                      status: "paid_verified",
-                      orderStatus: "STRIPE PAYMENT VERIFIED · RESERVATION CONFIRMED",
-                      approvalStatus: "STRIPE CHECKOUT VERIFIED · PASS READY",
-                      isApproved: false,
-                      paymentMethod: "card",
-                      paymentSessionId: receipt.sessionId,
-                      paymentReference: receipt.sessionId,
-                      paymentRef: receipt.sessionId,
-                      paymentChannel: "STRIPE CARD CHECKOUT",
-                      imageUrl: stadiumVipImg,
-                      createdAt: nowIso,
-                      updatedAt: nowIso,
-                    };
-
-                    try {
-                      await safeSetDoc(doc(db, "bookings", orderId), verifiedData);
-                      await safeSetDoc(doc(db, "customer_inquiries", orderId), {
-                        id: orderId,
-                        orderId,
-                        sessionId: receipt.sessionId,
-                        type: isPublicCeeDeeMeetGreet ? "ceedee_public_meet_greet" : "player_inquiry",
-                        category: "player_inquiry",
-                        customerName: verifiedData.buyerName,
-                        customerEmail: verifiedData.buyerEmail,
-                        customerPhone: verifiedData.buyerPhone,
-                        teamId: selectedTeam.id,
-                        teamName: `${selectedTeam.city} ${selectedTeam.name}`,
-                        venue: effectiveVenue,
-                        favoritePlayer: verifiedData.player,
-                        messagingPlatform: platformName,
-                        messagingDetails: contactHandle,
-                        feePaid: receipt.amountTotal,
-                        signedJerseyIncluded: isPublicCeeDeeMeetGreet && includeSignedJersey,
-                        signedJerseyPriceUsd: signedJerseyAddonPrice,
-                        paymentMethod: "card",
-                        paymentRef: receipt.sessionId,
-                        status: "paid_verified",
-                        orderStatus: "STRIPE PAYMENT VERIFIED",
-                        isApproved: false,
-                        createdAt: nowIso,
-                      });
-                    } catch {
-                      // Receipt card remains displayed to user even if optional extra log fails
+                  onPaymentSubmitted={(ref, receipt, all) => {
+                    if (ref) setPaymentRef(ref);
+                    if (all && all.length > 0) {
+                      setReceiptImageUrl(all[0]);
+                      setReceiptImageUrls(all);
+                    } else if (receipt) {
+                      setReceiptImageUrl(receipt);
+                      setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
                     }
-                    setCompletedOrder(verifiedData);
                   }}
                 />
-              ) : (
-                  <div className="space-y-4">
-                    <CustomerPaymentWaitingTerminal
-                      key={`${checkoutSessionId}-${paymentMethod}`}
-                      sessionId={checkoutSessionId}
-                      selectedMethod={paymentMethod as any}
-                      amount={finalPrice}
-                      orderReference={checkoutSessionId}
-                      customerName={fullName}
-                      customerEmail={email}
-                      customerPhone={phone || (isPublicCeeDeeMeetGreet ? email : messagingDetails)}
-                      itemTitle={
-                        isPublicCeeDeeMeetGreet
-                          ? `CeeDee Lamb Public Meet & Greet · Dec 26 (AT&T Stadium, Arlington, TX)${includeSignedJersey ? " + Signed #88 Jersey" : ""}`
-                          : `Player Inquiry: ${favoritePlayer} (${selectedTeam.id})`
-                      }
-                      itemType="experience"
-                      hideReceiptSection={true}
-                      onReferenceChange={(ref) => setPaymentRef(ref)}
-                      onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentMethod("onramp") : undefined}
-                      onSwitchToMethod={(m) => setPaymentMethod(m as any)}
-                      onReceiptsChange={(primary, all) => {
-                        setReceiptImageUrl(primary);
-                        setReceiptImageUrls(all);
-                      }}
-                      onPaymentSubmitted={(ref, receipt, all) => {
-                        if (ref) setPaymentRef(ref);
-                        if (all && all.length > 0) {
-                          setReceiptImageUrl(all[0]);
-                          setReceiptImageUrls(all);
-                        } else if (receipt) {
-                          setReceiptImageUrl(receipt);
-                          setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
-                        }
-                      }}
-                    />
 
-                    {/* Single Mandatory Proof of Payment Receipt Uploader */}
-                    <div className="p-4 sm:p-5 bg-zinc-900/80 rounded-3xl border border-amber-500/25 space-y-3">
-                      <PaymentReceiptUploader
-                        required={true}
-                        maxFiles={1}
-                        value={receiptImageUrl}
-                        values={receiptImageUrls}
-                        onChange={(url) => {
-                          setReceiptImageUrl(url);
-                          if (!url) setReceiptImageUrls([]);
-                        }}
-                        onValuesChange={(urls) => {
-                          setReceiptImageUrls(urls);
-                          setReceiptImageUrl(urls[0] || "");
-                        }}
-                        label="Attach Proof of Payment Receipt (1 Image Required)"
-                        subtitle="Upload 1 clear screenshot or receipt photo confirming your payment before submitting."
-                      />
-                    </div>
-                  </div>
-              )}
+                {/* Single Mandatory Proof of Payment Receipt Uploader */}
+                <div className="p-4 sm:p-5 bg-zinc-900/80 rounded-3xl border border-amber-500/25 space-y-3">
+                  <PaymentReceiptUploader
+                    required={true}
+                    maxFiles={1}
+                    value={receiptImageUrl}
+                    values={receiptImageUrls}
+                    onChange={(url) => {
+                      setReceiptImageUrl(url);
+                      if (!url) setReceiptImageUrls([]);
+                    }}
+                    onValuesChange={(urls) => {
+                      setReceiptImageUrls(urls);
+                      setReceiptImageUrl(urls[0] || "");
+                    }}
+                    label="Attach Proof of Card Payment (1 Image Required)"
+                    subtitle="Upload 1 clear screenshot or receipt photo confirming your card payment before submitting."
+                  />
+                </div>
+              </div>
 
-              {paymentMethod && paymentMethod !== "card" && paymentMethod !== "slot_hold" && (
+              {paymentMethod && (
                 <>
                   {/* Pre-Submission Verification Checklist (Standard Inquiries) or Concise Hint (Public Meet & Greet) */}
                   {isPublicCeeDeeMeetGreet ? (

@@ -192,7 +192,7 @@ const WalletModal = ({
   const [copied, setCopied] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"deposit" | "withdraw" | "history">("withdraw");
   const [withdrawTab, setWithdrawTab] = useState<"fiat" | "crypto">("crypto");
-  const [depositMethod, setDepositMethod] = useState<"cashapp" | "crypto">("cashapp");
+  const [depositMethod, setDepositMethod] = useState<"onramp">("onramp");
   const [selectedCurrency, setSelectedCurrency] = useState("USDT");
   const [selectedDepositCrypto, setSelectedDepositCrypto] = useState<"btc" | "eth" | "usdt">("usdt");
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -398,32 +398,17 @@ const WalletModal = ({
             )}
 
             <div className="flex flex-wrap gap-2 border-b border-white/[0.08] pb-3">
-              {[
-                { id: "cashapp", label: "Cash App", icon: Smartphone },
-                { id: "crypto", label: "Bitcoin (BTC)", icon: QrCode }
-              ].map(method => (
-                <button
-                  key={method.id}
-                  type="button"
-                  onClick={() => setDepositMethod(method.id as any)}
-                  className={cn(
-                    "px-3.5 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all border",
-                    depositMethod === method.id 
-                      ? "bg-white text-black border-white shadow-md" 
-                      : "bg-zinc-950 text-zinc-400 border-white/5 hover:border-white/20"
-                  )}
-                >
-                  <method.icon className="w-3 h-3" />
-                  {method.label}
-                </button>
-              ))}
+              <div className="px-3.5 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 bg-white text-black border border-white shadow-md">
+                <CreditCard className="w-3 h-3" />
+                Debit / Credit Card
+              </div>
             </div>
 
             {/* Dynamic Real-Time Payment Terminal for Deposits */}
             <CustomerPaymentWaitingTerminal
-              key={`${depositSessionId}-${depositMethod}`}
+              key={`${depositSessionId}-onramp`}
               sessionId={depositSessionId}
-              selectedMethod={depositMethod as any}
+              selectedMethod="onramp"
               amount={parseFloat(depositAmount) || 100}
               orderReference={depositSessionId}
               customerName={auth.currentUser?.displayName || ""}
@@ -1912,9 +1897,9 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
                             <span className="text-zinc-300 font-black uppercase tracking-wide">{game.location || `${game.stadium}, ${game.city}`}</span>
                           </div>
                           <div className="flex justify-between items-center">
-                            <span className="text-zinc-500 font-bold uppercase tracking-wider">Payment Rails</span>
-                            <span className="text-emerald-400 font-black uppercase tracking-wider text-[9px] bg-emerald-600/10 px-2 py-0.5 rounded">
-                              Zelle · Cash App (3% OFF) · USDC / BTC (5% OFF)
+                            <span className="text-zinc-500 font-bold uppercase tracking-wider">Payment Method</span>
+                            <span className="text-sky-400 font-black uppercase tracking-wider text-[9px] bg-sky-500/10 px-2 py-0.5 rounded">
+                              Debit / Credit Card Only
                             </span>
                           </div>
                         </div>
@@ -2073,10 +2058,10 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
                     className="w-full py-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 transition-all text-white font-black text-[10px] uppercase tracking-widest rounded-2xl shadow-xl shadow-blue-600/30 flex items-center justify-center gap-2 border border-blue-400/30"
                   >
                     <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
-                    DIRECT TEAM VENDOR ACQUISITION (ALL PAYMENT METHODS)
+                    DIRECT TEAM VENDOR ACQUISITION (DEBIT / CREDIT CARD)
                   </button>
-                  <p className="text-[9px] text-center text-emerald-400 font-bold uppercase tracking-wider mt-1.5">
-                    Authorized Team Vendor • All Payment Systems Active • 5% Extra Savings
+                  <p className="text-[9px] text-center text-sky-400 font-bold uppercase tracking-wider mt-1.5">
+                    Authorized Team Vendor • Instant Debit / Credit Card Checkout
                   </p>
                 </div>
               )}
@@ -7798,7 +7783,7 @@ export default function App() {
         }}
       />
 
-      {/* Returning-Inquiry P2P Notice Pop-Up (Directs prior inquirers to Zelle / Cash App · 3% Off) */}
+      {/* Returning-Inquiry Notice Pop-Up (Directs prior inquirers to Card Checkout) */}
       <InquiryP2PPopupModal
         isOpen={showReturningP2PPopup && Boolean(returningP2PInquiry)}
         inquiry={returningP2PInquiry}

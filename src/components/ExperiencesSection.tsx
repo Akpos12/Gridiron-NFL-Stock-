@@ -13,7 +13,6 @@ import {
   CreditCard, 
   CheckCircle2, 
   ShieldAlert, 
-  QrCode, 
   ArrowRight, 
   Lock, 
   Info,
@@ -26,7 +25,6 @@ import {
   Check,
   ExternalLink,
   ShieldCheck,
-  DollarSign,
   Wallet,
   Download,
   Percent,
@@ -37,7 +35,6 @@ import {
   Mic,
   Award,
   Heart,
-  Bitcoin
 } from "lucide-react";
 import { collection, onSnapshot, getDocs, setDoc, doc, addDoc, serverTimestamp, query, orderBy } from "firebase/firestore";
 import { db, auth, safeSetDoc, handleFirestoreError, OperationType } from "../lib/firebase";
@@ -46,9 +43,7 @@ import { cn, formatCurrency } from "../lib/utils";
 import { NFLImage } from "../utils/nflImages";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
-import { StripeCardCheckoutPanel, VerifiedStripePaymentReceipt } from "./common/StripeCardCheckoutPanel";
-import { PaymentMethodType, isP2PMethod } from "../services/paymentControlService";
-import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
+import { PaymentMethodType } from "../services/paymentControlService";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { PlayerInquiryModal } from "./PlayerInquiryModal";
@@ -431,8 +426,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private experience date will be announced after confirmation",
       "Digital Platinum ticket card issued upon purchase",
       "Flexible installment options: Pay in Full ($1,000), 2 Payments ($550 × 2), or 3 Payments ($400 × 3)",
-      "Accepted Payment Options: Zelle & Cash App P2P (3% off), Venmo, PayPal & USDC / Bitcoin (5% off)",
-      "Instant 3% discount on P2P (Zelle, Cash App, Venmo, PayPal) or 5% discount on Crypto (USDC, BTC, ETH, USDT)"
+      "Secure Debit / Credit Card Checkout (Visa, Mastercard, American Express)"
     ],
     rating: 5.0,
     reviewsCount: 48
@@ -459,7 +453,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private experience date will be announced after confirmation",
       "Digital Platinum ticket card issued upon purchase",
       "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), 3 Payments ($800 × 3), or 5 Payments ($500 × 5 = $2,500)",
-      "Exclusive 5% instant discount applied for all Crypto (BTC, ETH, USDT) payments"
+      "Secure Debit / Credit Card Checkout (Visa, Mastercard, American Express)"
     ],
     rating: 5.0,
     reviewsCount: 39
@@ -487,7 +481,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private experience date will be announced after confirmation",
       "Digital Platinum ticket card issued upon purchase",
       "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), 3 Payments ($800 × 3), or 5 Payments ($500 × 5 = $2,500)",
-      "Exclusive 5% instant discount applied for all Crypto (BTC, ETH, USDT) payments"
+      "Secure Debit / Credit Card Checkout (Visa, Mastercard, American Express)"
     ],
     rating: 5.0,
     reviewsCount: 52
@@ -555,11 +549,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
   const [bookingError, setBookingError] = useState("");
   const [completedBooking, setCompletedBooking] = useState<Booking | null>(null);
 
-  const paymentAvail = usePaymentAvailability();
-
-  // Official Payment Form State (P2P First)
-  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("zelle");
-  const [selectedCrypto, setSelectedCrypto] = useState<"btc" | "eth" | "usdt">("btc");
+  // Official Card Checkout State
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("onramp");
   const [senderName, setSenderName] = useState(() => localStorage.getItem("nfl_guest_sender_name") || "");
   const [buyerEmail, setBuyerEmail] = useState(() => localStorage.getItem("nfl_guest_buyer_email") || "");
   const [buyerPhone, setBuyerPhone] = useState(() => localStorage.getItem("nfl_guest_buyer_phone") || "");
@@ -579,11 +570,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
   const lastHandledDeepLinkRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!paymentAvail.loading && paymentTab === "card" && !paymentAvail.cardAllowed) {
-      const preferred = paymentAvail.getPreferredDefaultMethod();
-      setPaymentTab(preferred === "slot_hold" ? "zelle" : preferred);
+    if (paymentTab !== "onramp") {
+      setPaymentTab("onramp");
     }
-  }, [paymentAvail.loading, paymentAvail.cardAllowed, paymentTab]);
+  }, [paymentTab]);
 
   const handleCopy = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
@@ -1069,8 +1059,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     setInstallmentPlan("1x");
     setBookingStep("details");
     setBookingError("");
-    const preferred = paymentAvail.getPreferredDefaultMethod();
-    setPaymentTab(preferred === "slot_hold" ? "crypto" : preferred);
+    setPaymentTab("onramp");
     setReceiptImageUrl("");
     setReceiptImageUrls([]);
     setPaymentRef("");
@@ -1137,9 +1126,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     let installmentDetails: Partial<Booking> = {};
 
     if (isPrivateExp) {
-      const isCrypto = channel === "crypto";
-      const cryptoDiscount = isCrypto ? Math.round(privatePricing.dueTodayTotal * 0.05) : 0;
-      totalAmount = privatePricing.dueTodayTotal - cryptoDiscount;
+      totalAmount = privatePricing.dueTodayTotal;
       installmentDetails = {
         installmentPlan,
         installmentAmount: privatePricing.perPayment,
@@ -1148,17 +1135,12 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
         installmentsPaid: 1,
         installmentsTotal: privatePricing.numPayments,
         installmentRemaining: privatePricing.totalPlanGross - privatePricing.dueTodayTotal,
-        installmentTerms: isCrypto
-          ? `${privatePricing.summaryText} (5% Bitcoin Discount Applied: $${totalAmount.toLocaleString()} due today)`
-          : privatePricing.summaryText,
+        installmentTerms: privatePricing.summaryText,
         isPlayerCoordinatedDate: true
       };
     } else {
       const pricePerGuest = getEffectiveRate();
-      const grossTotal = pricePerGuest * guestsNum;
-      const isDirectPayDiscount = channel !== "card";
-      const directPaySavings = isDirectPayDiscount ? Math.round(grossTotal * 0.05) : 0;
-      totalAmount = grossTotal - directPaySavings;
+      totalAmount = pricePerGuest * guestsNum;
     }
 
     const newBookingId = `bk-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -1276,23 +1258,9 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     }
   };
 
-  const handleStripeExperienceVerified = async (receipt: VerifiedStripePaymentReceipt) => {
-    try {
-      await persistExperienceBooking(
-        "card",
-        receipt.paymentIntent || receipt.sessionId,
-        [],
-        true
-      );
-    } catch (err) {
-      console.error("Stripe experience booking persistence error:", err);
-      setBookingError("Payment processed, but confirmation logging encountered a network delay.");
-    }
-  };
-
   const handleExecutePayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedExp || paymentTab === "card") return;
+    if (!selectedExp) return;
 
     if (!validateExperienceFieldsForStripe()) return;
 
@@ -1561,13 +1529,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                     <div className="pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-1 text-[11px]">
                       <span className="text-zinc-400">Req: Valid Photo ID · Age 18+ / Adult Supervision</span>
                       <span className="text-emerald-400 font-mono truncate">
-                        {exp.id === "exp-jalen-pitre-meet" || exp.player?.toLowerCase().includes("pitre") || exp.title?.toLowerCase().includes("pitre")
-                          ? "Zelle · Cash App (3% OFF) · USDC / BTC (5% OFF)"
-                          : exp.id === "exp-bo-nix-meet" || exp.id === "exp-brock-purdy-meet" || ((exp.title?.toLowerCase().includes("bo nix") || exp.title?.toLowerCase().includes("brock purdy")) && (exp.title?.toLowerCase().includes("private") || exp.category?.toLowerCase().includes("private")))
-                            ? "Zelle · Cash App (3% OFF) · USDC / BTC (5% OFF)"
-                            : exp.id === "exp-bo-nix-podcast" || exp.title?.toLowerCase().includes("podcast")
-                              ? "Remote / Studio · P2P (3% OFF) · USDC / BTC (5% OFF)"
-                              : "Zelle · Cash App (3% OFF) · Venmo · USDC / BTC (5% OFF)"}
+                        Debit / Credit Card Checkout
                       </span>
                     </div>
                   </div>
@@ -2084,9 +2046,9 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                                       • 5-payment plan: ${fivePay.toLocaleString()} × 5 = ${(fivePay * 5).toLocaleString()} total
                                     </div>
                                   </div>
-                                  <div className="flex items-center gap-1.5 text-[9px] font-mono text-emerald-400 pt-1 border-t border-white/5">
-                                    <Percent className="w-3 h-3 shrink-0" />
-                                    <span>Crypto Payment Exclusive: Save 5% automatically when paying with Crypto (BTC, ETH, USDT)!</span>
+                                  <div className="flex items-center gap-1.5 text-[9px] font-mono text-sky-400 pt-1 border-t border-white/5">
+                                    <CreditCard className="w-3 h-3 shrink-0" />
+                                    <span>Secure Card Checkout: Pay seamlessly with Visa, Mastercard, or American Express!</span>
                                   </div>
                                   <p className="text-[8px] text-zinc-500 italic mt-0.5">
                                     Note: Installment plans allow flexible budgeting with convenient split payments.
@@ -2446,30 +2408,9 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                 {bookingStep === "checkout" && (() => {
                   if (isJalenPitreSelected) {
                     const pitrePricing = getJalenPitrePricing();
-                    const isCrypto = paymentTab === "crypto";
-                    const isP2P = isP2PMethod(paymentTab);
-                    const discountPercent = isCrypto ? 5 : isP2P ? 3 : 0;
-                    const cryptoDiscount = discountPercent > 0 ? Math.round(pitrePricing.dueTodayTotal * (discountPercent / 100)) : 0;
-                    const finalInvoiceTotal = pitrePricing.dueTodayTotal - cryptoDiscount;
-                    const pitrePaymentMethods = [
-                      ...(paymentAvail.hasZellePreset
-                        ? [{ id: "zelle", label: "Zelle", icon: Building2, badge: "FIRST · 3% OFF", subtext: "Instant P2P · 3% discount" }]
-                        : []),
-                      { id: "cashapp", label: "Cash App", icon: Smartphone, badge: "SAVE 3%", subtext: "Instant P2P · 3% discount" },
-                      ...(paymentAvail.hasVenmoPreset
-                        ? [{ id: "venmo", label: "Venmo", icon: Smartphone, badge: "SAVE 3%", subtext: "1-Tap P2P · 3% discount" }]
-                        : []),
-                      ...(paymentAvail.hasPaypalPreset
-                        ? [{ id: "paypal", label: "PayPal", icon: Wallet, badge: "SAVE 3%", subtext: "Direct P2P · 3% discount" }]
-                        : []),
-                      { id: "crypto", label: "USDC / Bitcoin", icon: Bitcoin, badge: "SAVE 5%", subtext: "QR wallet & 5% instant discount" },
-                      ...(paymentAvail.hasOnrampReady
-                        ? [{ id: "onramp", label: "Card / Apple Pay", icon: CreditCard, badge: "INSTANT", subtext: "Visa, Mastercard & Apple Pay" }]
-                        : []),
-                      ...(paymentAvail.cardAllowed
-                        ? [{ id: "card", label: "Card Checkout", icon: CreditCard, badge: "CARD", subtext: "Visa & Mastercard checkout" }]
-                        : [])
-                    ];
+                    const discountPercent = 0;
+                    const cryptoDiscount = 0;
+                    const finalInvoiceTotal = pitrePricing.dueTodayTotal;
 
                     return (
                     <form onSubmit={handleExecutePayment} className="space-y-6 text-left">
@@ -2515,16 +2456,6 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           </div>
                         )}
 
-                        {discountPercent > 0 && cryptoDiscount > 0 && (
-                          <div className="flex justify-between items-center text-xs font-bold uppercase tracking-wider text-emerald-400 bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-500/20">
-                            <span className="flex items-center gap-1.5">
-                              <Percent className="w-3.5 h-3.5 text-emerald-400" />
-                              {isCrypto ? "Crypto Payment Discount (5%)" : "P2P Instant Discount (3%)"}
-                            </span>
-                            <span className="font-mono font-black">-${cryptoDiscount.toLocaleString()} USD</span>
-                          </div>
-                        )}
-
                         <div className="flex justify-between text-sm font-black border-t border-white/5 pt-2.5">
                           <div>
                             <span className="text-zinc-400 uppercase tracking-widest block">
@@ -2535,11 +2466,6 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             </span>
                           </div>
                           <div className="text-right">
-                            {discountPercent > 0 && cryptoDiscount > 0 && (
-                              <span className="text-xs font-mono text-zinc-500 line-through block">
-                                ${pitrePricing.dueTodayTotal.toLocaleString()} USD
-                              </span>
-                            )}
                             <span className="text-emerald-400 font-mono text-xl font-black">
                               ${finalInvoiceTotal.toLocaleString()} USD
                             </span>
@@ -2614,11 +2540,11 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
                           <div className="space-y-1.5">
                             <label className="text-[9px] font-black uppercase tracking-widest text-zinc-500">
-                              Payment Ref / Transaction ID / Cashtag
+                              Payment Ref / Confirmation ID
                             </label>
                             <input
                               type="text"
-                              placeholder="e.g. Wire Ref #93821 / Cashtag / Sender Handle"
+                              placeholder="e.g. Card Confirmation # or Receipt ID"
                               value={paymentRef}
                               onChange={(e) => setPaymentRef(e.target.value)}
                               className="w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono text-zinc-300 focus:outline-none focus:ring-1 focus:ring-blue-500 uppercase tracking-wide"
@@ -2675,144 +2601,70 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         </div>
                       </div>
 
-                      {/* STEP 2: OFFICIAL PAYMENT OPTIONS */}
+                      {/* STEP 2: OFFICIAL CARD PAYMENT OPTION */}
                       <div className="space-y-4 pt-2">
                         <div className="flex items-center justify-between">
                           <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-300 flex items-center gap-1.5">
-                            <Building2 className="w-4 h-4 text-blue-500" />
-                            2. Official Payment Channel
+                            <CreditCard className="w-4 h-4 text-blue-500" />
+                            2. Payment Method
                           </h4>
                           <span className="text-[9px] font-black uppercase text-emerald-400 flex items-center gap-1">
                             <ShieldCheck className="w-3 h-3" /> Concierge Verified
                           </span>
                         </div>
 
-                        {/* All Payment Systems Active Banner */}
-                        <div className="p-3.5 bg-emerald-950/30 border border-emerald-500/30 rounded-2xl flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2 text-emerald-400 font-black text-[10px] uppercase tracking-wider">
-                            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-                            <span>All Payment Channels Active — Choose Any Preferred Option</span>
+                        <div className="p-3.5 rounded-xl bg-blue-600 border border-blue-400 text-white shadow-lg shadow-blue-600/20 ring-1 ring-blue-300 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <CreditCard className="w-4 h-4 text-white shrink-0" />
+                            <div>
+                              <span className="text-[11px] font-black uppercase tracking-wider block">
+                                Debit / Credit Card
+                              </span>
+                              <span className="text-[9px] text-blue-100">
+                                Visa, Mastercard &amp; American Express
+                              </span>
+                            </div>
                           </div>
-                          <span className="text-[9px] font-mono font-bold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded uppercase">
-                            3% Off P2P · 5% Off Crypto
+                          <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-white text-blue-900 shrink-0">
+                            ACTIVE
                           </span>
                         </div>
 
-                        {/* Payment Method Selector Tabs (Exact Order) */}
-                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                          {pitrePaymentMethods.map(method => {
-                            const isSelected = paymentTab === method.id;
-                            return (
-                              <button
-                                key={method.id}
-                                type="button"
-                                onClick={() => {
-                                  setPaymentTab(method.id as any);
-                                  setBookingError("");
-                                }}
-                                className={`p-3 rounded-xl text-left transition-all relative border flex flex-col justify-between gap-1.5 cursor-pointer ${
-                                  isSelected
-                                    ? "bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 ring-1 ring-blue-300"
-                                    : "bg-zinc-900 border-white/10 text-zinc-300 hover:border-white/20 hover:text-white"
-                                }`}
-                              >
-                                <div className="flex items-center justify-between gap-1">
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <method.icon className={`w-4 h-4 shrink-0 ${isSelected ? "text-white" : "text-emerald-400"}`} />
-                                    <span className="text-[11px] font-black uppercase tracking-wider truncate">{method.label}</span>
-                                  </div>
-                                  <span className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded shrink-0 ${isSelected ? "bg-white text-blue-900" : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"}`}>
-                                    {method.badge || "ACTIVE"}
-                                  </span>
-                                </div>
-                                <span className={`text-[9px] ${isSelected ? "text-blue-100" : "text-zinc-400"}`}>
-                                  {method.subtext}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* P2P 3% / Crypto 5% Instant Discount Banner */}
-                        {(isCrypto || isP2P) && cryptoDiscount > 0 && (
-                          <div className="p-3.5 bg-emerald-950/40 border border-emerald-500/30 rounded-2xl flex items-center justify-between">
-                            <div className="flex items-center gap-2.5">
-                              <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                                <Percent className="w-4 h-4 text-emerald-400" />
-                              </div>
-                              <div>
-                                <p className="text-[11px] font-black uppercase text-white tracking-wide flex items-center gap-1.5">
-                                  {discountPercent}% {isCrypto ? "Crypto" : "P2P"} Payment Discount Applied
-                                  <span className="text-[8px] px-1.5 py-0.5 bg-emerald-500 text-black font-black rounded">
-                                    SAVE ${cryptoDiscount} USD
-                                  </span>
-                                </p>
-                                <p className="text-[9px] text-zinc-400 font-medium">
-                                  Applied directly to your {paymentTab.toUpperCase()} booking for {selectedExp.title}.
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
                         {/* Payment Channel Details Box */}
                         <div className="space-y-3">
-                          {paymentTab === "card" && paymentAvail.cardAllowed && (
-                            <StripeCardCheckoutPanel
-                              amountUsd={finalInvoiceTotal}
-                              itemName={selectedExp.title}
-                              sessionId={checkoutSessionId}
-                              customerName={senderName}
-                              customerEmail={buyerEmail}
-                              customerPhone={buyerPhone}
-                              playerName={selectedExp.player}
-                              onCustomerDetailsNeeded={validateExperienceFieldsForStripe}
-                              onReturnToOptions={() => setPaymentTab("zelle")}
-                              onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
-                              onSwitchToBitcoin={() => setPaymentTab("crypto")}
-                              onContactSupport={() => setSelectedExp(null)}
-                              onVerifiedSuccess={handleStripeExperienceVerified}
-                            />
-                          )}
-
-                          {paymentTab !== "card" && (
-                            <CustomerPaymentWaitingTerminal
-                              key={`${checkoutSessionId}-${paymentTab}`}
-                              sessionId={checkoutSessionId}
-                              selectedMethod={paymentTab}
-                              amount={finalInvoiceTotal}
-                              orderReference={checkoutSessionId}
-                              customerName={senderName}
-                              customerEmail={buyerEmail}
-                              customerPhone={buyerPhone}
-                              itemTitle={selectedExp.title}
-                              itemType="experience"
-                              hideReceiptSection={true}
-                              onReferenceChange={(ref) => setPaymentRef(ref)}
-                              onCustomerDetailsChange={({ name, email, phone }) => {
-                                if (name) setSenderName(name);
-                                if (email) setBuyerEmail(email);
-                                if (phone) setBuyerPhone(phone);
-                              }}
-                              onSwitchToMethod={(m) => {
-                                if (m !== "card" || paymentAvail.cardAllowed) setPaymentTab(m);
-                              }}
-                              onReceiptsChange={(primary, all) => {
-                                setReceiptImageUrl(primary);
+                          <CustomerPaymentWaitingTerminal
+                            key={`${checkoutSessionId}-onramp`}
+                            sessionId={checkoutSessionId}
+                            selectedMethod="onramp"
+                            amount={finalInvoiceTotal}
+                            orderReference={checkoutSessionId}
+                            customerName={senderName}
+                            customerEmail={buyerEmail}
+                            customerPhone={buyerPhone}
+                            itemTitle={selectedExp.title}
+                            itemType="experience"
+                            hideReceiptSection={true}
+                            onReferenceChange={(ref) => setPaymentRef(ref)}
+                            onCustomerDetailsChange={({ name, email, phone }) => {
+                              if (name) setSenderName(name);
+                              if (email) setBuyerEmail(email);
+                              if (phone) setBuyerPhone(phone);
+                            }}
+                            onReceiptsChange={(primary, all) => {
+                              setReceiptImageUrl(primary);
+                              setReceiptImageUrls(all);
+                            }}
+                            onPaymentSubmitted={(ref, receipt, all) => {
+                              if (ref) setPaymentRef(ref);
+                              if (all && all.length > 0) {
+                                setReceiptImageUrl(all[0]);
                                 setReceiptImageUrls(all);
-                              }}
-                              onPaymentSubmitted={(ref, receipt, all) => {
-                                if (ref) setPaymentRef(ref);
-                                if (all && all.length > 0) {
-                                  setReceiptImageUrl(all[0]);
-                                  setReceiptImageUrls(all);
-                                } else if (receipt) {
-                                  setReceiptImageUrl(receipt);
-                                  setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
-                                }
-                              }}
-                            />
-                          )}
+                              } else if (receipt) {
+                                setReceiptImageUrl(receipt);
+                                setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
+                              }
+                            }}
+                          />
                         </div>
 
                         {paymentTab !== "card" && (
@@ -2900,11 +2752,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                   const originalGross = origRate * guestsNum;
                   const grossTotal = effRate * guestsNum;
                   const promoSavings = originalGross - grossTotal;
-                  const directDiscountPercent =
-                    paymentTab === "crypto" ? 5 : isP2PMethod(paymentTab) ? 3 : 0;
-                  const isDirectPay = directDiscountPercent > 0;
-                  const directSavings = isDirectPay ? Math.round(grossTotal * (directDiscountPercent / 100)) : 0;
-                  const finalInvoiceTotal = grossTotal - directSavings;
+                  const directDiscountPercent = 0;
+                  const isDirectPay = false;
+                  const directSavings = 0;
+                  const finalInvoiceTotal = grossTotal;
 
                   return (
                   <form onSubmit={handleExecutePayment} className="space-y-6 text-left">
@@ -3077,11 +2928,11 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
                         <div className="space-y-1.5">
                           <label className="text-[9px] font-black uppercase tracking-widest text-zinc-500">
-                            Payment Ref / Transaction ID / Cashtag
+                            Payment Ref / Confirmation ID
                           </label>
                           <input
                             type="text"
-                            placeholder="e.g. Wire Ref #93821 / Cashtag / Sender Handle"
+                            placeholder="e.g. Card Confirmation # or Receipt ID"
                             value={paymentRef}
                             onChange={(e) => setPaymentRef(e.target.value)}
                             className="w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono text-zinc-300 focus:outline-none focus:ring-1 focus:ring-blue-500 uppercase tracking-wide"
@@ -3137,185 +2988,98 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       </div>
                     </div>
 
-                    {/* STEP 2: OFFICIAL PAYMENT CHANNELS */}
+                    {/* STEP 2: OFFICIAL CARD PAYMENT METHOD */}
                     <div className="space-y-4 pt-2">
-                      {/* P2P 3% & Crypto 5% Direct-Pay Promo Banner */}
-                      <div className="p-3 bg-gradient-to-r from-emerald-950/80 via-emerald-900/40 to-zinc-950 border border-emerald-500/30 rounded-2xl flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                            <Percent className="w-4 h-4 text-emerald-400" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                              <span>SAVE 3% WITH P2P · 5% WITH CRYPTO</span>
-                              <span className="text-[9px] bg-emerald-500 text-black px-1.5 py-0.5 rounded font-black">INSTANT</span>
-                            </div>
-                            <p className="text-[10px] text-zinc-400 font-medium">
-                              Pay via <strong className="text-white">Zelle, Cash App, Venmo, or PayPal</strong> for 3% off instantly, or <strong className="text-white">USDC / Bitcoin</strong> for 5% off.
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
                       <div className="flex items-center justify-between">
                         <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-300 flex items-center gap-1.5">
-                          <Building2 className="w-4 h-4 text-blue-500" />
-                          2. Official Payment Channel
+                          <CreditCard className="w-4 h-4 text-blue-500" />
+                          2. Payment Method
                         </h4>
                         <span className="text-[9px] font-black uppercase text-emerald-400 flex items-center gap-1">
                           <ShieldCheck className="w-3 h-3" /> Concierge Verified
                         </span>
                       </div>
 
-                      {/* Payment Method Selector Tabs (P2P First) */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                        {[
-                          ...(paymentAvail.hasZellePreset
-                            ? [{ id: "zelle", label: "Zelle", badge: "FIRST · 3% OFF", icon: Building2 }]
-                            : []),
-                          { id: "cashapp", label: "Cash App", badge: "SAVE 3%", icon: Smartphone },
-                          ...(paymentAvail.hasVenmoPreset
-                            ? [{ id: "venmo", label: "Venmo", badge: "SAVE 3%", icon: Smartphone }]
-                            : []),
-                          ...(paymentAvail.hasPaypalPreset
-                            ? [{ id: "paypal", label: "PayPal", badge: "SAVE 3%", icon: Wallet }]
-                            : []),
-                          { id: "crypto", label: "USDC / BTC", badge: "SAVE 5%", icon: Bitcoin },
-                          ...(paymentAvail.hasOnrampReady
-                            ? [{ id: "onramp", label: "Card / Apple Pay", badge: "INSTANT", icon: CreditCard }]
-                            : []),
-                          ...(paymentAvail.cardAllowed
-                            ? [{ id: "card", label: "Card Checkout", badge: "", icon: CreditCard }]
-                            : [])
-                        ].map(method => {
-                          const isSelected = paymentTab === method.id;
-                          return (
-                            <button
-                              key={method.id}
-                              type="button"
-                              onClick={() => {
-                                setPaymentTab(method.id as PaymentMethodType);
-                                setBookingError("");
-                              }}
-                              className={`px-3 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-between gap-1.5 transition-all relative cursor-pointer ${
-                                isSelected
-                                  ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20 ring-1 ring-blue-400"
-                                  : "bg-zinc-900 text-zinc-400 hover:text-white border border-white/10"
-                              }`}
-                            >
-                              <span className="flex items-center gap-1.5 truncate">
-                                <method.icon className="w-3.5 h-3.5 shrink-0" />
-                                <span className="truncate">{method.label}</span>
-                              </span>
-                              {method.badge && (
-                                <span className={`text-[8px] font-black px-1.5 py-0.5 rounded-full shrink-0 ${
-                                  isSelected ? "bg-emerald-400 text-black" : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                                }`}>
-                                  {method.badge}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
+                      <div className="px-3.5 py-3 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-between gap-2 bg-blue-600 text-white shadow-lg shadow-blue-600/20 ring-1 ring-blue-400">
+                        <span className="flex items-center gap-2 truncate">
+                          <CreditCard className="w-4 h-4 shrink-0" />
+                          <span className="truncate">Debit / Credit Card (Visa · Mastercard · Amex)</span>
+                        </span>
+                        <span className="text-[8px] font-black px-2 py-0.5 rounded-full shrink-0 bg-emerald-400 text-black">
+                          ACTIVE
+                        </span>
                       </div>
 
                       {/* Payment Channel Details Box */}
                       <div className="space-y-3">
-                        {paymentTab === "card" && paymentAvail.cardAllowed && (
-                          <StripeCardCheckoutPanel
-                            amountUsd={finalInvoiceTotal}
-                            itemName={selectedExp.title}
-                            sessionId={checkoutSessionId}
-                            customerName={senderName}
-                            customerEmail={buyerEmail}
-                            customerPhone={buyerPhone}
-                            playerName={selectedExp.player}
-                            onCustomerDetailsNeeded={validateExperienceFieldsForStripe}
-                            onReturnToOptions={() => setPaymentTab("zelle")}
-                            onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentTab("onramp") : undefined}
-                            onSwitchToBitcoin={() => setPaymentTab("crypto")}
-                            onContactSupport={() => setSelectedExp(null)}
-                            onVerifiedSuccess={handleStripeExperienceVerified}
-                          />
-                        )}
-
-                        {paymentTab !== "card" && (
-                          <CustomerPaymentWaitingTerminal
-                            key={`${checkoutSessionId}-${paymentTab}`}
-                            sessionId={checkoutSessionId}
-                            selectedMethod={paymentTab}
-                            amount={finalInvoiceTotal}
-                            orderReference={checkoutSessionId}
-                            customerName={senderName}
-                            customerEmail={buyerEmail}
-                            customerPhone={buyerPhone}
-                            itemTitle={selectedExp.title}
-                            itemType="experience"
-                            hideReceiptSection={true}
-                            onReferenceChange={(ref) => setPaymentRef(ref)}
-                            onCustomerDetailsChange={({ name, email, phone }) => {
-                              if (name) setSenderName(name);
-                              if (email) setBuyerEmail(email);
-                              if (phone) setBuyerPhone(phone);
-                            }}
-                            onSwitchToMethod={(m) => {
-                              if (m !== "card" || paymentAvail.cardAllowed) setPaymentTab(m);
-                            }}
-                            onReceiptsChange={(primary, all) => {
-                              setReceiptImageUrl(primary);
+                        <CustomerPaymentWaitingTerminal
+                          key={`${checkoutSessionId}-onramp`}
+                          sessionId={checkoutSessionId}
+                          selectedMethod="onramp"
+                          amount={finalInvoiceTotal}
+                          orderReference={checkoutSessionId}
+                          customerName={senderName}
+                          customerEmail={buyerEmail}
+                          customerPhone={buyerPhone}
+                          itemTitle={selectedExp.title}
+                          itemType="experience"
+                          hideReceiptSection={true}
+                          onReferenceChange={(ref) => setPaymentRef(ref)}
+                          onCustomerDetailsChange={({ name, email, phone }) => {
+                            if (name) setSenderName(name);
+                            if (email) setBuyerEmail(email);
+                            if (phone) setBuyerPhone(phone);
+                          }}
+                          onReceiptsChange={(primary, all) => {
+                            setReceiptImageUrl(primary);
+                            setReceiptImageUrls(all);
+                          }}
+                          onPaymentSubmitted={(ref, receipt, all) => {
+                            if (ref) setPaymentRef(ref);
+                            if (all && all.length > 0) {
+                              setReceiptImageUrl(all[0]);
                               setReceiptImageUrls(all);
-                            }}
-                            onPaymentSubmitted={(ref, receipt, all) => {
-                              if (ref) setPaymentRef(ref);
-                              if (all && all.length > 0) {
-                                setReceiptImageUrl(all[0]);
-                                setReceiptImageUrls(all);
-                              } else if (receipt) {
-                                setReceiptImageUrl(receipt);
-                                setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
-                              }
-                            }}
-                          />
-                        )}
+                            } else if (receipt) {
+                              setReceiptImageUrl(receipt);
+                              setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
+                            }
+                          }}
+                        />
                       </div>
 
-                      {paymentTab !== "card" && (
-                        <>
-                          <div className="pt-1">
-                            <PaymentReceiptUploader
-                              required={true}
-                              maxFiles={1}
-                              value={receiptImageUrl}
-                              values={receiptImageUrls}
-                              onChange={(dataUrl) => {
-                                setReceiptImageUrl(dataUrl);
-                                if (!dataUrl) setReceiptImageUrls([]);
-                              }}
-                              onValuesChange={(dataUrls) => {
-                                setReceiptImageUrls(dataUrls);
-                                setReceiptImageUrl(dataUrls[0] || "");
-                              }}
-                              label="Upload Proof of Payment / Receipt (1 Image Required)"
-                              description="Attach 1 screenshot or photo of your payment confirmation before submitting your booking."
-                            />
-                          </div>
+                      <div className="pt-1">
+                        <PaymentReceiptUploader
+                          required={true}
+                          maxFiles={1}
+                          value={receiptImageUrl}
+                          values={receiptImageUrls}
+                          onChange={(dataUrl) => {
+                            setReceiptImageUrl(dataUrl);
+                            if (!dataUrl) setReceiptImageUrls([]);
+                          }}
+                          onValuesChange={(dataUrls) => {
+                            setReceiptImageUrls(dataUrls);
+                            setReceiptImageUrl(dataUrls[0] || "");
+                          }}
+                          label="Upload Proof of Payment / Receipt (1 Image Required)"
+                          description="Attach 1 screenshot or photo of your card payment confirmation before submitting your booking."
+                        />
+                      </div>
 
-                          <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-blue-300 text-[11px] flex items-center gap-2">
-                            <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0" />
-                            <span>No account needed to reserve. Your receipt will be verified by our administrator before confirmation.</span>
-                          </div>
+                      <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-blue-300 text-[11px] flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0" />
+                        <span>No account needed to reserve. Your receipt will be verified by our administrator before confirmation.</span>
+                      </div>
 
-                          {!canSubmitExperienceBooking && !isSubmittingBooking && (
-                            <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
-                              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                              <span>
-                                {!hasRequiredExperienceFields
-                                  ? "Complete all required buyer details above before submitting."
-                                  : "Upload proof of payment receipt above to unlock submission."}
-                              </span>
-                            </div>
-                          )}
-                        </>
+                      {!canSubmitExperienceBooking && !isSubmittingBooking && (
+                        <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                          <span>
+                            {!hasRequiredExperienceFields
+                              ? "Complete all required buyer details above before submitting."
+                              : "Upload proof of payment receipt above to unlock submission."}
+                          </span>
+                        </div>
                       )}
 
                       {bookingError && (

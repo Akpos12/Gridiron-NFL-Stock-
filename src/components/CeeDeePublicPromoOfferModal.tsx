@@ -13,20 +13,16 @@ import {
   AlertCircle,
   CreditCard,
   ShieldCheck,
-  Loader2,
-  Clock,
-  QrCode,
 } from "lucide-react";
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
-import { recordCeeDeeSlotHold, DEFAULT_ZELLE_EMAIL, DEFAULT_CASHAPP_TAG } from "../services/paymentControlService";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
 import { cn } from "../lib/utils";
 
 export const CEEDEE_REGULAR_TICKET_USD = 100;
-export const CEEDEE_P2P_DISCOUNT_USD = 3;
-export const CEEDEE_P2P_TICKET_USD = 97;
-export const CEEDEE_CRYPTO_DISCOUNT_USD = 5;
-export const CEEDEE_DISCOUNTED_TICKET_USD = 95;
+export const CEEDEE_P2P_DISCOUNT_USD = 0;
+export const CEEDEE_P2P_TICKET_USD = 100;
+export const CEEDEE_CRYPTO_DISCOUNT_USD = 0;
+export const CEEDEE_DISCOUNTED_TICKET_USD = 100;
 export const CEEDEE_SIGNED_JERSEY_ADDON_USD = 195;
 
 export interface CeeDeePromoSelection {
@@ -66,16 +62,6 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     () => initialCustomerEmail || localStorage.getItem("nfl_guest_buyer_email") || ""
   );
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [holdDays, setHoldDays] = useState<4 | 5>(4);
-  const [isReservingHold, setIsReservingHold] = useState<boolean>(false);
-  const [holdConfirmed, setHoldConfirmed] = useState<{
-    sessionId: string;
-    orderId: string;
-    holdDays: 4 | 5;
-    holdExpiresAt: number;
-    amount: number;
-  } | null>(null);
-  const [copiedHoldCode, setCopiedHoldCode] = useState<boolean>(false);
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
@@ -118,8 +104,6 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
   const hasValidForm = trimmedName.length >= 2 && isValidEmail;
 
   const jerseyAddonTotal = includeJersey ? CEEDEE_SIGNED_JERSEY_ADDON_USD : 0;
-  const p2pTotal = CEEDEE_P2P_TICKET_USD + jerseyAddonTotal;
-  const discountedTotal = CEEDEE_DISCOUNTED_TICKET_USD + jerseyAddonTotal;
   const regularTotal = CEEDEE_REGULAR_TICKET_USD + jerseyAddonTotal;
 
   const handleNameChange = (val: string) => {
@@ -157,7 +141,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     onCustomerDetailsChange?.(trimmedName, trimmedEmail);
   };
 
-  const handleClaimP2POffer = () => {
+  const handleContinueCardCheckout = () => {
     if (!hasValidForm) {
       handleValidationFailure();
       return;
@@ -165,80 +149,12 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     persistLocalCustomerDetails();
     onSelectOffer({
       includeJersey,
-      totalUsd: p2pTotal,
-      discountUsd: CEEDEE_P2P_DISCOUNT_USD,
-      paymentPreference: "p2p",
+      totalUsd: regularTotal,
+      discountUsd: 0,
+      paymentPreference: "regular",
       customerName: trimmedName,
       customerEmail: trimmedEmail,
     });
-  };
-
-  const handleClaimCryptoOffer = () => {
-    if (!hasValidForm) {
-      handleValidationFailure();
-      return;
-    }
-    persistLocalCustomerDetails();
-    onSelectOffer({
-      includeJersey,
-      totalUsd: discountedTotal,
-      discountUsd: CEEDEE_CRYPTO_DISCOUNT_USD,
-      paymentPreference: "crypto",
-      customerName: trimmedName,
-      customerEmail: trimmedEmail,
-    });
-  };
-
-  const handleSelectOtherMethods = (pref: "other_methods" | "regular") => {
-    if (!hasValidForm) {
-      handleValidationFailure();
-      return;
-    }
-    persistLocalCustomerDetails();
-    onSelectOffer({
-      includeJersey,
-      totalUsd: p2pTotal,
-      discountUsd: CEEDEE_P2P_DISCOUNT_USD,
-      paymentPreference: pref,
-      customerName: trimmedName,
-      customerEmail: trimmedEmail,
-    });
-  };
-
-  const handleReserveSlotHold = async () => {
-    if (!hasValidForm) {
-      handleValidationFailure();
-      return;
-    }
-    setIsReservingHold(true);
-    setValidationError(null);
-    try {
-      const res = await recordCeeDeeSlotHold({
-        customerName: trimmedName,
-        customerEmail: trimmedEmail,
-        customerPhone: trimmedEmail,
-        itemTitle: `CeeDee Lamb Public Meet & Greet · December 26th${includeJersey ? " + Signed #88 Jersey" : ""}`,
-        itemType: "experience",
-        amount: regularTotal,
-        holdDays,
-        venue: "AT&T Stadium · Arlington, Texas",
-      });
-      setHoldConfirmed(res);
-    } catch {
-      setValidationError("Unable to reserve your spot right now. Please try again.");
-    } finally {
-      setIsReservingHold(false);
-    }
-  };
-
-  const handleCopyHoldCode = (code: string) => {
-    try {
-      void navigator.clipboard.writeText(code);
-    } catch {
-      // ignore clipboard errors
-    }
-    setCopiedHoldCode(true);
-    window.setTimeout(() => setCopiedHoldCode(false), 2200);
   };
 
   return (
@@ -304,7 +220,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   CEEDÉE LAMB PUBLIC MEET &amp; GREET
                 </h2>
                 <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1.5 leading-relaxed max-w-2xl">
-                  In-person Cowboys fan event at AT&amp;T Stadium. Save <strong className="text-white">3% ($97)</strong> with instant P2P checkout via <strong className="text-white">Zelle</strong> ({DEFAULT_ZELLE_EMAIL}) or <strong className="text-white">Cash App</strong> ({DEFAULT_CASHAPP_TAG}), or save <strong className="text-white">5% ($95)</strong> with USDC / Bitcoin.
+                  In-person Cowboys fan event at AT&amp;T Stadium. Complete your pass registration securely by <strong className="text-white">Debit / Credit Card</strong> — instant entry confirmation, no account required.
                 </p>
               </div>
 
@@ -313,28 +229,26 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
 
             {/* 2. Pass Rate & Optional Signed Jersey Add-On */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-              {/* Left: Admission Details & 3% P2P Breakdown */}
+              {/* Left: Admission Details */}
               <div className="md:col-span-5 rounded-2xl border border-[#7DD3FC]/30 bg-gradient-to-br from-[#07142E] to-[#030917] p-4 sm:p-5 flex flex-col justify-between gap-4">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD]">
                       Event Admission
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black uppercase text-emerald-300">
-                      3% Off P2P
+                    <span className="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-[10px] font-black uppercase text-sky-300">
+                      Card Checkout
                     </span>
                   </div>
 
                   <div className="flex items-baseline gap-2.5 pt-1">
                     <span className="font-mono font-black text-white text-4xl leading-none tabular-nums">
-                      $97.00
-                    </span>
-                    <span className="font-mono text-sm text-[#94A3B8] line-through tabular-nums">
                       $100.00
                     </span>
+                    <span className="text-xs font-bold text-[#94A3B8]">USD</span>
                   </div>
                   <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
-                    Includes confirmed December 26th meet &amp; greet entry at AT&amp;T Stadium. Instant P2P via <strong className="text-white">Zelle</strong> or <strong className="text-white">Cash App</strong> is 3% off ($97.00); USDC / Bitcoin is 5% off ($95.00).
+                    Includes confirmed December 26th meet &amp; greet entry at AT&amp;T Stadium. Pay securely via Visa, Mastercard, or Amex debit/credit card.
                   </p>
                 </div>
 
@@ -440,13 +354,9 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   </p>
                 </div>
                 <div className="flex items-baseline gap-2 sm:text-right">
-                  <span className="text-xs font-mono text-[#94A3B8] line-through tabular-nums">
-                    ${regularTotal.toFixed(2)}
-                  </span>
                   <span className="text-lg font-mono font-black text-white tabular-nums">
-                    ${p2pTotal.toFixed(2)}
+                    ${regularTotal.toFixed(2)} USD
                   </span>
-                  <span className="text-[10px] font-bold uppercase text-emerald-300">w/ P2P (3% Off)</span>
                 </div>
               </div>
 
@@ -502,154 +412,17 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               )}
             </div>
 
-            {/* 4. Checkout Actions + 4/5-Day Slot Hold */}
+            {/* 4. Card Checkout CTA */}
             <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={handleClaimP2POffer}
-                  className="min-h-[52px] px-5 py-3.5 rounded-xl bg-gradient-to-r from-white via-[#E2E8F0] to-white hover:brightness-105 text-[#040B1A] font-black text-xs sm:text-sm uppercase tracking-wider shadow-[0_12px_28px_-8px_rgba(226,232,240,0.4)] border border-white flex items-center justify-center gap-2 transition-all cursor-pointer"
-                >
-                  <ShieldCheck className="w-4 h-4 shrink-0 text-[#003594]" />
-                  <span>Zelle / Cash App P2P (3% Off) — ${p2pTotal.toFixed(2)}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleClaimCryptoOffer}
-                  className="min-h-[52px] px-5 py-3.5 rounded-xl bg-[#003594] hover:bg-[#1D4ED8] border border-[#7DD3FC]/45 text-xs sm:text-sm font-black uppercase tracking-wider text-white transition-colors cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <QrCode className="w-4 h-4 shrink-0 text-[#93C5FD]" />
-                  <span>USDC / BTC (5% Off) — ${discountedTotal.toFixed(2)}</span>
-                </button>
-              </div>
-
-              {/* Compact Reserve Spot Later (4-Day or 5-Day Hold, $0 Due Today) */}
-              {holdConfirmed ? (
-                <motion.div
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="rounded-2xl bg-[#071A38] border border-sky-400/50 p-4 space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-3 flex-wrap">
-                    <div className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-5 h-5 text-sky-300 shrink-0" />
-                      <div>
-                        <span className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-300 block">
-                          {holdConfirmed.holdDays}-Day Slot Hold Active · $0 Paid Today
-                        </span>
-                        <h4 className="text-sm font-black uppercase text-white">
-                          Reserved Until{" "}
-                          {new Date(holdConfirmed.holdExpiresAt).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
-                        </h4>
-                      </div>
-                    </div>
-                    <div className="inline-flex items-center gap-1.5">
-                      <span className="font-mono text-xs font-black text-white select-all">
-                        {holdConfirmed.sessionId}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyHoldCode(holdConfirmed.sessionId)}
-                        className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-[#7DD3FC] cursor-pointer"
-                      >
-                        {copiedHoldCode ? "Copied" : "Copy"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    Held for <strong className="text-white">{trimmedName}</strong> ({trimmedEmail}). Complete your{" "}
-                    <strong className="text-white font-mono">${holdConfirmed.amount.toFixed(2)} USD</strong> payment via <strong>Check Pass</strong> before{" "}
-                    <strong className="text-amber-300 font-mono">
-                      {new Date(holdConfirmed.holdExpiresAt).toLocaleString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                    </strong>{" "}
-                    or your spot automatically reopens.
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSelectOffer({
-                          includeJersey,
-                          totalUsd: p2pTotal,
-                          discountUsd: CEEDEE_P2P_DISCOUNT_USD,
-                          paymentPreference: "p2p",
-                          customerName: trimmedName,
-                          customerEmail: trimmedEmail,
-                        })
-                      }
-                      className="min-h-[42px] px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#030816] font-black text-xs uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <span>Pay Now via P2P (${p2pTotal.toFixed(2)} · 3% Off)</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="min-h-[42px] px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold uppercase text-white cursor-pointer"
-                    >
-                      Done
-                    </button>
-                  </div>
-                </motion.div>
-              ) : (
-                <div className="rounded-xl bg-[#051024] border border-white/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs text-[#CBD5E1]">
-                    <Clock className="w-4 h-4 text-[#7DD3FC] shrink-0" />
-                    <span>
-                      <strong className="text-white">Pay Later Hold:</strong> Lock your slot for $0 today, pay within{" "}
-                      <button
-                        type="button"
-                        onClick={() => setHoldDays(4)}
-                        className={cn(
-                          "px-1.5 py-0.5 rounded font-bold cursor-pointer mx-0.5",
-                          holdDays === 4 ? "bg-[#003594] text-white" : "text-[#94A3B8] hover:text-white"
-                        )}
-                      >
-                        4 days
-                      </button>
-                      /
-                      <button
-                        type="button"
-                        onClick={() => setHoldDays(5)}
-                        className={cn(
-                          "px-1.5 py-0.5 rounded font-bold cursor-pointer mx-0.5",
-                          holdDays === 5 ? "bg-[#003594] text-white" : "text-[#94A3B8] hover:text-white"
-                        )}
-                      >
-                        5 days
-                      </button>
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={isReservingHold}
-                    onClick={handleReserveSlotHold}
-                    className="min-h-[38px] px-4 py-2 rounded-xl bg-[#091C3E] hover:bg-[#0E2756] disabled:opacity-60 border border-[#7DD3FC]/45 text-white font-black text-[11px] uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
-                  >
-                    {isReservingHold ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#7DD3FC]" />
-                        <span>Reserving...</span>
-                      </>
-                    ) : (
-                      <span>Hold {holdDays} Days ($0 Today)</span>
-                    )}
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={handleContinueCardCheckout}
+                className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-gradient-to-r from-white via-[#E2E8F0] to-white hover:brightness-105 text-[#040B1A] font-black text-xs sm:text-sm uppercase tracking-wider shadow-[0_12px_28px_-8px_rgba(226,232,240,0.4)] border border-white flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+              >
+                <CreditCard className="w-4 h-4 shrink-0 text-[#003594]" />
+                <span>Pay with Debit / Credit Card — ${regularTotal.toFixed(2)}</span>
+                <ArrowRight className="w-4 h-4 shrink-0 text-[#003594]" />
+              </button>
             </div>
           </div>
         </motion.div>

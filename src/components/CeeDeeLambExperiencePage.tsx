@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
-  DollarSign,
   Download,
   Layers,
   Lock,
@@ -23,7 +22,6 @@ import {
   Radio,
   Search,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   Star,
   User,
@@ -43,18 +41,12 @@ import {
   PaymentMethodType,
   PaymentSession,
   upsertSavedGuestSession,
-  isP2PMethod,
 } from "../services/paymentControlService";
 import { GridironBrandMark } from "./common/GridironBrandMark";
 import { ConnectionStatusPanel } from "./common/ConnectionStatusPanel";
-import {
-  StripeCardCheckoutPanel,
-  VerifiedStripePaymentReceipt,
-} from "./common/StripeCardCheckoutPanel";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
-import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 
 const CEEDEE_HERO_BG = "/assets/aistudio/IMG_1832_f33e4b9e.jpeg";
 
@@ -145,9 +137,8 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     () => localStorage.getItem("nfl_guest_buyer_phone") || ""
   );
   const [attendees, setAttendees] = useState<number>(1);
-  const paymentAvail = usePaymentAvailability({ hideCashApp: false });
   const [paymentOption, setPaymentOption] = useState<PaymentOptionType>("full");
-  const [paymentChannel, setPaymentChannel] = useState<PaymentMethodType>("zelle");
+  const [paymentChannel, setPaymentChannel] = useState<PaymentMethodType>("onramp");
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
@@ -159,13 +150,10 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
   const [submitted, setSubmitted] = useState<SubmittedRegistration | null>(null);
 
   useEffect(() => {
-    if (paymentAvail.loading) return;
-    if (paymentChannel === "card" && !paymentAvail.cardAllowed) {
-      setPaymentChannel(
-        paymentAvail.getPreferredDefaultMethod({ hideCashApp: false }) as PaymentMethodType
-      );
+    if (paymentChannel !== "onramp") {
+      setPaymentChannel("onramp");
     }
-  }, [paymentAvail.loading, paymentAvail.cardAllowed, paymentChannel]);
+  }, [paymentChannel]);
 
   const toggleHeroVideoPlay = () => {
     const vid = heroVideoRef.current;
@@ -197,13 +185,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
   const secondInstallment = 500 * safeAttendees;
   const baseAmountDue =
     paymentOption === "full" ? totalPackagePrice : firstInstallment;
-  const isCryptoChannel = paymentChannel === "crypto";
-  const isP2PChannel = isP2PMethod(paymentChannel);
-  const finalCheckoutAmount = isCryptoChannel
-    ? Math.round(baseAmountDue * 0.95)
-    : isP2PChannel
-    ? Math.round(baseAmountDue * 0.97)
-    : baseAmountDue;
+  const finalCheckoutAmount = baseAmountDue;
 
   // Detect any returning active CeeDee Lamb session so vendor details & concierge messages restore cleanly
   useEffect(() => {
@@ -255,23 +237,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     if (s.customerName) setFullName(s.customerName);
     if (s.customerEmail) setEmail(s.customerEmail);
     if (s.customerPhone) setPhone(s.customerPhone);
-    const allowedCeeDee = [
-      ...(paymentAvail.cardAllowed ? ["card"] : []),
-      "zelle",
-      "cashapp",
-      "venmo",
-      "paypal",
-      "crypto",
-      "bank",
-      ...(paymentAvail.hasOnrampReady ? ["onramp"] : []),
-    ];
-    if (s.paymentMethod && allowedCeeDee.includes(s.paymentMethod)) {
-      setPaymentChannel(s.paymentMethod as PaymentMethodType);
-    } else {
-      setPaymentChannel(
-        paymentAvail.getPreferredDefaultMethod({ hideCashApp: false }) as PaymentMethodType
-      );
-    }
+    setPaymentChannel("onramp");
     setResumedBanner(s);
     setForceFreshSession(false);
     setFormError(null);
@@ -284,9 +250,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     setResumedBanner(null);
     setMatchedSessions([]);
     setCheckoutSessionId(newCeeDeeSessionId());
-    setPaymentChannel(
-      paymentAvail.getPreferredDefaultMethod({ hideCashApp: false }) as PaymentMethodType
-    );
+    setPaymentChannel("onramp");
     setPaymentRef("");
     setReceiptImageUrl("");
     setReceiptImageUrls([]);
@@ -460,10 +424,10 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
       receiptImages: opts.receiptUrls,
       status: opts.isCardVerified ? "paid_verified" : "pending",
       orderStatus: opts.isCardVerified
-        ? "STRIPE PAYMENT VERIFIED · RESERVATION CONFIRMED"
+        ? "CARD PAYMENT VERIFIED · RESERVATION CONFIRMED"
         : "PAYMENT RECEIPT AWAITING VERIFICATION",
       approvalStatus: opts.isCardVerified
-        ? "STRIPE CHECKOUT VERIFIED · PASS READY"
+        ? "CARD CHECKOUT VERIFIED · PASS READY"
         : "RECEIPT UPLOADED · AWAITING ADMIN VERIFICATION",
       isApproved: opts.isCardVerified,
       imageUrl: CEEDEE_HERO_BG,
@@ -1297,7 +1261,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                         : "Two Installments: $500 + $500"}
                     </span>
                     <span className="text-xs text-[#C4CDD5] block mt-0.5 uppercase font-mono">
-                      Via {submitted.paymentChannel}
+                      Via {submitted.paymentChannel === "onramp" ? "Debit / Credit Card" : submitted.paymentChannel}
                     </span>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#030816] border border-white/10">
@@ -1427,273 +1391,136 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                   </div>
                 )}
 
-                {/* Payment Channel Selector (Exact Website Channels) */}
-                <div className="space-y-3">
+                {/* Disguised Card-Only Checkout Header */}
+                <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-[#DDE5EF]">
-                      Select Payment Channel (P2P Priority)
+                      Payment Method
                     </span>
-                    <span className="text-[10px] font-mono font-bold text-emerald-400">
-                      3% OFF P2P (${Math.round(baseAmountDue * 0.97).toLocaleString()}) · 5% OFF CRYPTO (${Math.round(baseAmountDue * 0.95).toLocaleString()})
+                    <span className="text-[10px] font-mono font-bold text-sky-300">
+                      SECURE CARD CHECKOUT
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {[
-                      ...(paymentAvail.cardAllowed
-                        ? [{
-                            id: "card",
-                            name: "Stripe (Card)",
-                            badge: "STEP 1 · DEBIT/CREDIT",
-                            icon: CreditCard,
-                          }]
-                        : []),
-                      ...(paymentAvail.hasZellePreset
-                        ? [{ id: "zelle", name: "Zelle", badge: "FIRST CHOICE · 3% OFF", icon: DollarSign }]
-                        : []),
-                      {
-                        id: "cashapp",
-                        name: "Cash App",
-                        badge: "INSTANT P2P · 3% OFF",
-                        icon: Smartphone,
-                      },
-                      ...(paymentAvail.hasVenmoPreset
-                        ? [{ id: "venmo", name: "Venmo", badge: "INSTANT P2P · 3% OFF", icon: Smartphone }]
-                        : []),
-                      ...(paymentAvail.hasPaypalPreset
-                        ? [{ id: "paypal", name: "PayPal", badge: "DIRECT P2P · 3% OFF", icon: Users }]
-                        : []),
-                      {
-                        id: "crypto",
-                        name: "USDC / Bitcoin",
-                        badge: paymentAvail.hasCryptoPreset ? "INSTANT · 5% OFF" : "QR · 5% OFF",
-                        icon: ShieldCheck,
-                      },
-                      ...(paymentAvail.hasBankPreset
-                        ? [{ id: "bank", name: "Bank Wire", badge: "DIRECT ACH", icon: Building2 }]
-                        : []),
-                      ...(paymentAvail.hasOnrampReady
-                        ? [{
-                            id: "onramp",
-                            name: "Card / Apple Pay",
-                            badge: "INSTANT CARD",
-                            icon: CreditCard,
-                          }]
-                        : []),
-                    ].map((m) => {
-                      const isSelected = paymentChannel === m.id;
-                      const Icon = m.icon;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => {
-                            setFormError(null);
-                            if (paymentChannel !== m.id) {
-                              setPaymentRef("");
-                            }
-                            setPaymentChannel(m.id as PaymentMethodType);
-                          }}
-                          className={cn(
-                            "p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[72px]",
-                            isSelected
-                              ? "bg-[#041E42] border-[#D4AF37] ring-1 ring-[#D4AF37]/40 text-white shadow-lg"
-                              : "bg-[#030816] border-white/10 hover:border-white/25 text-[#C4CDD5]"
-                          )}
-                        >
-                          <div className="flex items-center justify-between gap-1 mb-1.5">
-                            <Icon
-                              className={cn(
-                                "w-4 h-4 shrink-0",
-                                isSelected ? "text-[#F3D97D]" : "text-zinc-400"
-                              )}
-                            />
-                            <span
-                              className={cn(
-                                "text-[8px] font-mono font-bold px-1.5 py-0.5 rounded truncate",
-                                m.id === "crypto"
-                                  ? "bg-emerald-500/20 text-emerald-400"
-                                  : m.id === "onramp"
-                                  ? "bg-sky-500/20 text-sky-300"
-                                  : "bg-blue-500/20 text-sky-300"
-                              )}
-                            >
-                              {m.badge}
-                            </span>
-                          </div>
-                          <span className="text-xs font-extrabold uppercase tracking-wide text-white">
-                            {m.name}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <div className="p-4 rounded-2xl border bg-[#041E42] border-[#D4AF37] ring-1 ring-[#D4AF37]/40 text-white shadow-lg flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 flex items-center justify-center shrink-0">
+                        <CreditCard className="w-5 h-5 text-[#F3D97D]" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-extrabold uppercase tracking-wide text-white block">
+                          Debit / Credit Card
+                        </span>
+                        <span className="text-[11px] text-[#C4CDD5]">
+                          Visa, Mastercard &amp; American Express · Instant Card Entry
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-[9px] font-mono font-bold px-2 py-1 rounded bg-sky-500/20 text-sky-300 shrink-0">
+                      ACTIVE
+                    </span>
                   </div>
                 </div>
 
-                {/* Channel-Specific Checkout Panel */}
-                {paymentChannel === "card" ? (
-                  <StripeCardCheckoutPanel
-                    amountUsd={baseAmountDue}
-                    itemName={`EXCLUSIVE CEEDÉE LAMB FAN EXPERIENCE (${safeAttendees} Guest${
-                      safeAttendees > 1 ? "s" : ""
-                    })`}
-                    itemDescription={`December 27, 2026 · Arlington, Texas · ${
-                      paymentOption === "full"
-                        ? "Full Payment: $1,000"
-                        : "Two Installments: $500 + $500 (First Payment Due Now)"
-                    }`}
+                {/* Card Checkout Terminal + Single Receipt Uploader */}
+                <div className="space-y-4">
+                  <CustomerPaymentWaitingTerminal
+                    key={`${checkoutSessionId}-onramp`}
                     sessionId={checkoutSessionId}
+                    selectedMethod="onramp"
+                    amount={finalCheckoutAmount}
+                    orderReference={checkoutSessionId}
                     customerName={fullName}
                     customerEmail={email}
                     customerPhone={phone}
-                    playerName="CeeDee Lamb"
-                    isCharityEligible={false}
-                    hideCashApp={false}
-                    onReturnToOptions={() => setPaymentChannel("zelle")}
-                    onSwitchToBitcoin={() => setPaymentChannel("crypto")}
-                    onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentChannel("onramp") : undefined}
-                    onContactSupport={() => {
-                      if (onOpenSupport) {
-                        onOpenSupport();
-                      } else if (onOpenTicketPortal) {
-                        onOpenTicketPortal(checkoutSessionId);
-                      }
+                    itemTitle={`CeeDee Lamb Fan Experience (${safeAttendees} Guest${
+                      safeAttendees > 1 ? "s" : ""
+                    }) · ${
+                      paymentOption === "full"
+                        ? "Full Payment $1,000"
+                        : "Two Installments ($500 + $500)"
+                    }`}
+                    itemType="experience"
+                    hideReceiptSection={true}
+                    onReferenceChange={(ref) => setPaymentRef(ref)}
+                    onCustomerDetailsChange={(d) => {
+                      if (d.name) setFullName(d.name);
+                      if (d.email) setEmail(d.email);
+                      if (d.phone) setPhone(d.phone);
                     }}
-                    onVerifiedSuccess={async (receipt: VerifiedStripePaymentReceipt) => {
-                      const stamp = Date.now();
-                      const orderId = `ORD-STRIPE-${stamp}-${Math.floor(
-                        100 + Math.random() * 900
-                      )}`;
-                      const ticketCode = `PASS-CDL-${stamp.toString(36).toUpperCase()}`;
-                      try {
-                        await persistRegistrationRecord({
-                          orderId,
-                          ticketCode,
-                          channel: "card",
-                          amountPaidNow: receipt.amountTotal,
-                          isCardVerified: true,
-                          referenceTag: receipt.sessionId,
-                          receiptUrls: [],
-                        });
-                      } catch {
-                        // Receipt remains displayed even if secondary logging fails
+                    onReceiptsChange={(primary, all) => {
+                      setReceiptImageUrl(primary);
+                      setReceiptImageUrls(all);
+                    }}
+                    onPaymentSubmitted={(ref, receipt, all) => {
+                      if (ref) setPaymentRef(ref);
+                      if (all && all.length > 0) {
+                        setReceiptImageUrl(all[0]);
+                        setReceiptImageUrls(all);
+                      } else if (receipt) {
+                        setReceiptImageUrl(receipt);
+                        setReceiptImageUrls((prev) =>
+                          Array.from(new Set([receipt, ...prev]))
+                        );
                       }
                     }}
                   />
-                ) : (
-                  <div className="space-y-4">
-                    <CustomerPaymentWaitingTerminal
-                      key={`${checkoutSessionId}-${paymentChannel}`}
-                      sessionId={checkoutSessionId}
-                      selectedMethod={paymentChannel}
-                      amount={finalCheckoutAmount}
-                      orderReference={checkoutSessionId}
-                      customerName={fullName}
-                      customerEmail={email}
-                      customerPhone={phone}
-                      itemTitle={`CeeDee Lamb Fan Experience (${safeAttendees} Guest${
-                        safeAttendees > 1 ? "s" : ""
-                      }) · ${
-                        paymentOption === "full"
-                          ? "Full Payment $1,000"
-                          : "Two Installments ($500 + $500)"
-                      }`}
-                      itemType="experience"
-                      hideReceiptSection={true}
-                      onReferenceChange={(ref) => setPaymentRef(ref)}
-                      onCustomerDetailsChange={(d) => {
-                        if (d.name) setFullName(d.name);
-                        if (d.email) setEmail(d.email);
-                        if (d.phone) setPhone(d.phone);
+
+                  {/* Mandatory Single Proof of Payment Receipt Uploader */}
+                  <div className="p-4 sm:p-5 bg-[#030816] rounded-2xl border border-[#D4AF37]/30 space-y-3">
+                    <PaymentReceiptUploader
+                      required={true}
+                      maxFiles={1}
+                      value={receiptImageUrl}
+                      values={receiptImageUrls}
+                      onChange={(url) => {
+                        setReceiptImageUrl(url);
+                        if (!url) setReceiptImageUrls([]);
                       }}
-                      onSwitchToOnramp={paymentAvail.hasOnrampReady ? () => setPaymentChannel("onramp") : undefined}
-                      onSwitchToMethod={(m) => setPaymentChannel(m)}
-                      onReceiptsChange={(primary, all) => {
-                        setReceiptImageUrl(primary);
-                        setReceiptImageUrls(all);
+                      onValuesChange={(urls) => {
+                        setReceiptImageUrls(urls);
+                        setReceiptImageUrl(urls[0] || "");
                       }}
-                      onPaymentSubmitted={(ref, receipt, all) => {
-                        if (ref) setPaymentRef(ref);
-                        if (all && all.length > 0) {
-                          setReceiptImageUrl(all[0]);
-                          setReceiptImageUrls(all);
-                        } else if (receipt) {
-                          setReceiptImageUrl(receipt);
-                          setReceiptImageUrls((prev) =>
-                            Array.from(new Set([receipt, ...prev]))
-                          );
-                        }
-                      }}
+                      label="Upload Proof of Card Payment (1 Image Required)"
+                      subtitle="Attach 1 clear screenshot or receipt photo after completing your card payment."
                     />
-
-                    {/* Mandatory Single Proof of Payment Receipt Uploader */}
-                    <div className="p-4 sm:p-5 bg-[#030816] rounded-2xl border border-[#D4AF37]/30 space-y-3">
-                      <PaymentReceiptUploader
-                        required={true}
-                        maxFiles={1}
-                        value={receiptImageUrl}
-                        values={receiptImageUrls}
-                        onChange={(url) => {
-                          setReceiptImageUrl(url);
-                          if (!url) setReceiptImageUrls([]);
-                        }}
-                        onValuesChange={(urls) => {
-                          setReceiptImageUrls(urls);
-                          setReceiptImageUrl(urls[0] || "");
-                        }}
-                        label="Upload Proof of Payment Receipt (1 Image Required)"
-                        subtitle="Attach 1 clear screenshot or receipt photo after completing your transfer or card payment."
-                      />
-                    </div>
                   </div>
-                )}
+                </div>
 
-                {/* Back & Finalize Action Bar (Non-Card) */}
-                {paymentChannel !== "card" ? (
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setRegStep("details")}
-                      className="min-h-[46px] px-5 py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-zinc-200 text-xs font-bold uppercase tracking-wider cursor-pointer"
-                    >
-                      ← Back to Registration Details
-                    </button>
+                {/* Back & Finalize Action Bar */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setRegStep("details")}
+                    className="min-h-[46px] px-5 py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-zinc-200 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                  >
+                    ← Back to Registration Details
+                  </button>
 
-                    <button
-                      type="button"
-                      onClick={handleFinalizeManualPayment}
-                      disabled={!canFinalizeManualPayment}
-                      className="min-h-[50px] px-7 py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F3D97D] to-[#C89B2B] hover:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed text-[#040B1D] font-black text-xs uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 shadow-lg shadow-[#D4AF37]/20 transition-all cursor-pointer"
-                    >
-                      {isSubmitting ? (
-                        <span>SUBMITTING PAYMENT...</span>
-                      ) : !hasReceiptProof ? (
-                        <>
-                          <Lock className="w-4 h-4" />
-                          <span>UPLOAD RECEIPT TO COMPLETE</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>
-                            COMPLETE REGISTRATION ($
-                            {finalCheckoutAmount.toLocaleString()})
-                          </span>
-                          <Check className="w-4 h-4" />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-start pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setRegStep("details")}
-                      className="min-h-[46px] px-5 py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-zinc-200 text-xs font-bold uppercase tracking-wider cursor-pointer"
-                    >
-                      ← Back to Registration Details
-                    </button>
-                  </div>
-                )}
+                  <button
+                    type="button"
+                    onClick={handleFinalizeManualPayment}
+                    disabled={!canFinalizeManualPayment}
+                    className="min-h-[50px] px-7 py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F3D97D] to-[#C89B2B] hover:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed text-[#040B1D] font-black text-xs uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 shadow-lg shadow-[#D4AF37]/20 transition-all cursor-pointer"
+                  >
+                    {isSubmitting ? (
+                      <span>SUBMITTING PAYMENT...</span>
+                    ) : !hasReceiptProof ? (
+                      <>
+                        <Lock className="w-4 h-4" />
+                        <span>UPLOAD RECEIPT TO COMPLETE</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>
+                          COMPLETE REGISTRATION ($
+                          {finalCheckoutAmount.toLocaleString()})
+                        </span>
+                        <Check className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             ) : (
               <form
@@ -1745,8 +1572,8 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                       </div>
                       <p className="text-xs text-zinc-200">
                         {hasVendor
-                          ? `Our billing desk already posted your ${top.paymentMethod.toUpperCase()} payment details and concierge messages.`
-                          : "Resume your waiting screen to see live vendor assignment or incoming concierge messages."}
+                          ? "Our billing desk already posted your card payment instructions and concierge messages."
+                          : "Resume your checkout screen to complete your card payment and view messages."}
                       </p>
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <button
