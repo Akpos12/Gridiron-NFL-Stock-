@@ -1139,37 +1139,91 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
               {isPublicCeeDeeMeetGreet ? (
                 <div className="space-y-5">
                   {/* Single Crisp Event & Offer Summary Bar */}
-                  <div className="p-4 sm:p-5 rounded-3xl bg-[#040B1A] border border-[#60A5FA]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-[#93C5FD]">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-[#60A5FA]" />
-                          December 26th
-                        </span>
-                        <span aria-hidden="true" className="text-zinc-600">·</span>
-                        <span className="inline-flex items-center gap-1.5 text-zinc-200">
-                          <MapPin className="w-3.5 h-3.5 text-[#60A5FA]" />
-                          AT&amp;T Stadium, Arlington, TX
-                        </span>
+                  <div className="p-4 sm:p-5 rounded-3xl bg-[#040B1A] border border-[#60A5FA]/30 space-y-3.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-[#93C5FD]">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Calendar className="w-3.5 h-3.5 text-[#60A5FA]" />
+                            December 26th
+                          </span>
+                          <span aria-hidden="true" className="text-zinc-600">·</span>
+                          <span className="inline-flex items-center gap-1.5 text-zinc-200">
+                            <MapPin className="w-3.5 h-3.5 text-[#60A5FA]" />
+                            AT&amp;T Stadium, Arlington, TX
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-baseline gap-2.5">
+                          <span className="font-mono text-xl font-black text-white tabular-nums">
+                            ${finalPrice.toFixed(2)} USD
+                          </span>
+                          <span className="text-xs text-zinc-400">
+                            Meet &amp; Greet Ticket ($100.00)
+                            {includeSignedJersey ? " + Signed #88 Jersey ($195.00)" : ""}
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap items-baseline gap-2.5">
-                        <span className="font-mono text-xl font-black text-white tabular-nums">
-                          ${finalPrice}.00 USD
-                        </span>
-                        <span className="text-xs text-zinc-400">
-                          Standard Admission ($100 Ticket)
-                          {includeSignedJersey ? " + Signed #88 Jersey ($195)" : ""}
-                        </span>
-                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowCeeDeePromoModal(true)}
+                        className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-[#B0B7BC]/30 text-[11px] font-bold uppercase tracking-wider text-sky-300 hover:text-white cursor-pointer shrink-0 self-start sm:self-auto"
+                      >
+                        View Jersey Photo
+                      </button>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setShowCeeDeePromoModal(true)}
-                      className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-[#B0B7BC]/30 text-[11px] font-bold uppercase tracking-wider text-sky-300 hover:text-white cursor-pointer shrink-0 self-start sm:self-auto"
+                    {/* Direct 1-Click Signed Jersey Add-On Toggle */}
+                    <label
+                      htmlFor="ceedee-inline-jersey-toggle"
+                      className={cn(
+                        "flex items-center justify-between gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all select-none",
+                        includeSignedJersey
+                          ? "bg-[#003594]/45 border-[#7DD3FC] text-white"
+                          : "bg-zinc-950/80 border-white/10 hover:border-white/25 text-zinc-200"
+                      )}
                     >
-                      {includeSignedJersey ? "Edit Signed Jersey" : "Add Signed Jersey (+$195)"}
-                    </button>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <input
+                          id="ceedee-inline-jersey-toggle"
+                          type="checkbox"
+                          checked={includeSignedJersey}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setIncludeSignedJersey(checked);
+                            try {
+                              sessionStorage.setItem(CEEDEE_PROMO_JERSEY_KEY, String(checked));
+                            } catch {}
+                          }}
+                          className="sr-only"
+                        />
+                        <span
+                          className={cn(
+                            "w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors",
+                            includeSignedJersey
+                              ? "bg-[#38BDF8] border-[#38BDF8] text-[#030816]"
+                              : "bg-zinc-900 border-white/30 text-transparent"
+                          )}
+                        >
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </span>
+                        <div className="min-w-0">
+                          <span className="text-xs font-extrabold tracking-tight block">
+                            {includeSignedJersey
+                              ? "Signed CeeDee Lamb #88 Jersey Added"
+                              : "Add Authentic Signed CeeDee Lamb #88 Jersey"}
+                          </span>
+                          <span className="text-[10px] text-zinc-400 block">
+                            {includeSignedJersey
+                              ? "Updates your total below from $100.00 to $295.00 USD"
+                              : "Optional authenticated jersey (+$195.00 USD)"}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="font-mono text-xs font-black text-[#7DD3FC] shrink-0 tabular-nums">
+                        +${CEEDEE_SIGNED_JERSEY_ADDON_USD}.00
+                      </span>
+                    </label>
                   </div>
 
                   <div className="space-y-4 p-5 sm:p-6 bg-zinc-900/50 rounded-3xl border border-white/10">
@@ -1178,7 +1232,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         Enter Your Name &amp; Gmail to Proceed to Checkout
                       </h4>
                       <p className="text-xs text-zinc-400 mt-0.5">
-                        Quick registration — only your Name and Gmail are needed to secure your December 26th slot.
+                        Quick registration — review your total below before moving to card checkout.
                       </p>
                     </div>
 
@@ -1223,7 +1277,33 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                    {/* Clear Pre-Checkout Itemized Summary */}
+                    <div className="p-4 rounded-2xl bg-zinc-950 border border-amber-400/30 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between text-zinc-300">
+                        <span>Meet &amp; Greet Admission Ticket (Dec 26th)</span>
+                        <span className="font-mono font-bold text-white">${ticketBasePrice.toFixed(2)}</span>
+                      </div>
+                      {includeSignedJersey && (
+                        <div className="flex items-center justify-between text-sky-300">
+                          <span>Signed CeeDee Lamb #88 Jersey Add-On</span>
+                          <span className="font-mono font-bold">+${signedJerseyAddonPrice.toFixed(2)}</span>
+                        </div>
+                      )}
+                      <div className="pt-2 mt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-black uppercase tracking-wider text-amber-300 text-[11px]">
+                          Total You Will Pay at Card Checkout
+                        </span>
+                        <span className="font-mono font-black text-lg text-emerald-300 tabular-nums">
+                          ${finalPrice.toFixed(2)} USD
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        On the card checkout page, you will enter{" "}
+                        <strong className="text-white font-mono">${finalPrice.toFixed(2)}</strong> as your exact debit amount.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                       <button
                         type="button"
                         onClick={() => setInquiryObjective(INQUIRY_OBJECTIVES[1])}
@@ -1236,7 +1316,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         type="submit"
                         className="w-full sm:w-auto min-h-[52px] px-8 py-3.5 bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-extrabold uppercase text-xs tracking-wider rounded-2xl transition-all shadow-lg shadow-blue-900/40 flex items-center justify-center gap-2.5 cursor-pointer"
                       >
-                        <span>PROCEED TO CHECKOUT — ${finalPrice}.00</span>
+                        <span>PROCEED TO CHECKOUT — ${finalPrice.toFixed(2)}</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
                     </div>
@@ -1499,6 +1579,15 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       </div>
                     </div>
 
+                    <div className="p-3 rounded-xl bg-zinc-950 border border-amber-400/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-zinc-300">
+                        Enter <strong className="text-white font-mono">${finalPrice.toFixed(2)}</strong> on the card checkout page
+                      </span>
+                      <span className="font-mono font-black text-emerald-300">
+                        Total Due: ${finalPrice.toFixed(2)} USD
+                      </span>
+                    </div>
+
                     <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
                       {onOpenLegalModal && (
                         <button
@@ -1513,7 +1602,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         type="submit"
                         className="w-full sm:w-auto px-8 py-4 bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold uppercase text-xs tracking-wider rounded-2xl transition-all shadow-lg shadow-red-900/30 flex items-center justify-center gap-2.5 cursor-pointer"
                       >
-                        <span>GET YOUR INVITATION – $100</span>
+                        <span>PROCEED TO CHECKOUT — ${finalPrice.toFixed(2)}</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
                     </div>
@@ -1547,7 +1636,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 </div>
               )}
               {/* Order recap card */}
-              <div className="p-4 bg-zinc-900/60 rounded-2xl border border-white/10 flex items-center justify-between gap-3">
+              <div className="p-4 bg-zinc-900/60 rounded-2xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <img 
                     src={getLogoUrl(selectedTeam.id)} 
@@ -1565,22 +1654,28 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         ? "CeeDee Lamb · Public Meet & Greet"
                         : `${favoritePlayer} · ${selectedTeam.city} ${selectedTeam.name}`}
                     </h5>
-                    <p className="text-[9px] font-mono text-zinc-400 truncate">
+                    <p className="text-[10px] font-mono text-zinc-400 truncate">
                       {isPublicCeeDeeMeetGreet
-                        ? `AT&T Stadium, Arlington, TX · ${fullName} (${email})`
+                        ? `Ticket $100.00${includeSignedJersey ? " + Signed #88 Jersey $195.00" : ""} · ${fullName}`
                         : `Liaison Channel: ${MESSAGING_PLATFORMS.find(p => p.id === messagingPlatform)?.name} (${messagingDetails})`}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                   {isPublicCeeDeeMeetGreet && (
                     <button
                       type="button"
-                      onClick={() => setShowCeeDeePromoModal(true)}
+                      onClick={() => {
+                        const next = !includeSignedJersey;
+                        setIncludeSignedJersey(next);
+                        try {
+                          sessionStorage.setItem(CEEDEE_PROMO_JERSEY_KEY, String(next));
+                        } catch {}
+                      }}
                       className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-sky-300 hover:text-white cursor-pointer"
                     >
-                      {includeSignedJersey ? "Edit Jersey / Offer" : "Add Jersey (+$195)"}
+                      {includeSignedJersey ? "Remove Jersey (-$195)" : "Add Jersey (+$195)"}
                     </button>
                   )}
                   <div className="text-right">
@@ -1591,8 +1686,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                           : "Ticket Price"
                         : "Invitation Fee"}
                     </span>
-                    <span className="text-xl font-mono font-black text-white tabular-nums">
-                      ${finalPrice}.00 USD
+                    <span className="text-xl font-mono font-black text-emerald-300 tabular-nums">
+                      ${finalPrice.toFixed(2)} USD
                     </span>
                   </div>
                 </div>

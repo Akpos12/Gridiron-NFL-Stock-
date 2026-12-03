@@ -347,7 +347,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-white/10">
                 <div>
                   <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-white">
-                    Your Registration Details
+                    Your Registration Details &amp; Total
                   </h3>
                   <p className="text-[11px] text-[#94A3B8]">
                     Meet &amp; Greet Pass{includeJersey ? " + Signed #88 Jersey" : ""} for December 26th
@@ -358,6 +358,36 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     ${regularTotal.toFixed(2)} USD
                   </span>
                 </div>
+              </div>
+
+              {/* Itemized Price Breakdown Before Checkout */}
+              <div className="rounded-xl bg-[#030816]/90 border border-white/10 p-3.5 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between text-[#CBD5E1]">
+                  <span>Meet &amp; Greet Admission Pass (Dec 26th)</span>
+                  <span className="font-mono font-bold text-white tabular-nums">
+                    ${CEEDEE_REGULAR_TICKET_USD.toFixed(2)}
+                  </span>
+                </div>
+                {includeJersey && (
+                  <div className="flex items-center justify-between text-[#7DD3FC]">
+                    <span>Signed CeeDee Lamb #88 Jersey Add-On</span>
+                    <span className="font-mono font-bold tabular-nums">
+                      +${CEEDEE_SIGNED_JERSEY_ADDON_USD.toFixed(2)}
+                    </span>
+                  </div>
+                )}
+                <div className="pt-2 mt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-black uppercase tracking-wider text-amber-300 text-[11px]">
+                    Total You Will Enter at Card Checkout
+                  </span>
+                  <span className="font-mono font-black text-base text-emerald-300 tabular-nums">
+                    ${regularTotal.toFixed(2)} USD
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#94A3B8] pt-0.5">
+                  When the card checkout page opens, enter{" "}
+                  <strong className="text-white font-mono">${regularTotal.toFixed(2)}</strong> as your exact debit amount.
+                </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -420,7 +450,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                 className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-gradient-to-r from-white via-[#E2E8F0] to-white hover:brightness-105 text-[#040B1A] font-black text-xs sm:text-sm uppercase tracking-wider shadow-[0_12px_28px_-8px_rgba(226,232,240,0.4)] border border-white flex items-center justify-center gap-2.5 transition-all cursor-pointer"
               >
                 <CreditCard className="w-4 h-4 shrink-0 text-[#003594]" />
-                <span>Pay with Debit / Credit Card — ${regularTotal.toFixed(2)}</span>
+                <span>Proceed to Card Checkout — Total ${regularTotal.toFixed(2)}</span>
                 <ArrowRight className="w-4 h-4 shrink-0 text-[#003594]" />
               </button>
             </div>

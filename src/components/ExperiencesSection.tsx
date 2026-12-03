@@ -2343,13 +2343,13 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         const privatePricing = getPrivateExperiencePricing();
                         return (
                           <div className="pt-6 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-950/60 p-6 rounded-[2rem]">
-                            <div>
-                              <p className="text-[9px] font-black uppercase text-zinc-500 tracking-widest leading-none">
-                                {installmentPlan === "1x" ? "Total Due Today" : `Due Today (${privatePricing.planLabel})`}
+                            <div className="space-y-1">
+                              <p className="text-[9px] font-black uppercase text-amber-300 tracking-widest leading-none">
+                                {installmentPlan === "1x" ? "Total to Enter at Card Checkout" : `Due Today at Card Checkout (${privatePricing.planLabel})`}
                               </p>
                               <div className="flex items-baseline gap-2 mt-1.5">
-                                <h4 className="text-2xl font-mono font-black text-white leading-none">
-                                  {formatCurrency(privatePricing.dueTodayTotal)}
+                                <h4 className="text-2xl font-mono font-black text-emerald-300 leading-none">
+                                  {formatCurrency(privatePricing.dueTodayTotal)} USD
                                 </h4>
                                 {installmentPlan !== "1x" && (
                                   <span className="text-[10px] font-mono text-zinc-400">
@@ -2357,15 +2357,16 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[9px] text-zinc-400 font-bold block mt-1">
-                                {privatePricing.summaryText}
+                              <span className="text-[10px] text-zinc-300 font-bold block mt-1">
+                                {privatePricing.summaryText} · Enter ${privatePricing.dueTodayTotal.toFixed(2)} on the card checkout page.
                               </span>
                             </div>
                             <button
+                              type="button"
                               onClick={handleBookingDetailsConfirm}
-                              className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-blue-600/20"
+                              className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-blue-600/20 shrink-0"
                             >
-                              Proceed to Checkout
+                              Proceed to Checkout — {formatCurrency(privatePricing.dueTodayTotal)}
                               <ArrowRight className="w-4 h-4" />
                             </button>
                           </div>
@@ -2379,17 +2380,19 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       const hasDiscount = totalEff < totalOrig;
 
                       return (
-                        <div className="pt-6 border-t border-white/5 flex items-center justify-between bg-zinc-950/60 p-6 rounded-[2rem]">
-                          <div>
-                            <p className="text-[9px] font-black uppercase text-zinc-600 tracking-widest leading-none">Checkout Aggregate</p>
+                        <div className="pt-6 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-950/60 p-6 rounded-[2rem]">
+                          <div className="space-y-1">
+                            <p className="text-[9px] font-black uppercase text-amber-300 tracking-widest leading-none">
+                              Total to Enter at Card Checkout ({guestsCount} {guestsCount === 1 ? "Guest" : "Guests"} × {formatCurrency(effRate)})
+                            </p>
                             <div className="flex items-center gap-2 mt-1.5">
                               {hasDiscount && (
                                 <span className="text-sm font-mono line-through text-zinc-500">
                                   {formatCurrency(totalOrig)}
                                 </span>
                               )}
-                              <h4 className="text-2xl font-mono font-black text-white leading-none">
-                                {formatCurrency(totalEff)}
+                              <h4 className="text-2xl font-mono font-black text-emerald-300 leading-none">
+                                {formatCurrency(totalEff)} USD
                               </h4>
                               {hasDiscount && (
                                 <span className="text-[9px] font-mono font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
@@ -2397,12 +2400,16 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                                 </span>
                               )}
                             </div>
+                            <p className="text-[10px] text-zinc-400 font-medium">
+                              Enter <strong className="text-white font-mono">${totalEff.toFixed(2)}</strong> as your exact amount on the card checkout page.
+                            </p>
                           </div>
                           <button
+                            type="button"
                             onClick={handleBookingDetailsConfirm}
-                            className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-blue-600/20"
+                            className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-blue-600/20 shrink-0"
                           >
-                            Proceed to Checkout
+                            Proceed to Checkout — {formatCurrency(totalEff)}
                             <ArrowRight className="w-4 h-4" />
                           </button>
                         </div>

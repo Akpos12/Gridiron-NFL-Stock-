@@ -757,6 +757,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       ? "Debit / Credit Card"
       : selectedMethod.toUpperCase();
 
+  const safeAmount = Number.isFinite(Number(amount)) ? Math.max(0, Number(amount)) : 0;
+
   const normalizeLegacyOnrampUrl = (rawUrl: string) => {
     const clean = rawUrl.trim();
     if (!clean || /ramp\.network|rampnetwork\.com|transak\.com|moonpay\.com/i.test(clean)) {
@@ -766,8 +768,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
   };
 
   const resolvedOnramp =
-    selectedMethod === "onramp"
-      ? buildOnrampCheckoutUrl(livePresets, amount) || {
+    selectedMethod === "onramp" || selectedMethod === "card"
+      ? buildOnrampCheckoutUrl(livePresets, safeAmount) || {
           url: details?.identifier?.trim().startsWith("http")
             ? normalizeLegacyOnrampUrl(details.identifier)
             : DEFAULT_VULTA_CARD_URL,
@@ -777,6 +779,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
           walletLocked: true,
         }
       : null;
+
+  const cardCheckoutUrl = resolvedOnramp?.url || DEFAULT_VULTA_CARD_URL;
 
   return (
     <div className="space-y-4">
@@ -919,7 +923,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   <span>1. Request Saved</span>
                 </div>
                 <p className="text-[11px] text-zinc-300 leading-snug">
-                  Logged for <strong className="text-white">{effectiveName}</strong> ({displayMethodLabel} · ${amount.toLocaleString()}).
+                  Logged for <strong className="text-white">{effectiveName}</strong> ({displayMethodLabel} · ${safeAmount.toLocaleString()}).
                 </p>
               </div>
 
@@ -1088,7 +1092,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                     <p className="text-[10px] text-zinc-300 font-medium">
                       {recoveredFromPrevious
                         ? `Welcome back ${effectiveName || ""}! Your secure ${displayMethodLabel} checkout is ready.`
-                        : `Pay $${amount.toLocaleString()} securely using your Debit or Credit Card — no site account needed.`}
+                        : `Pay $${safeAmount.toFixed(2)} USD securely using your Debit or Credit Card — no site account needed.`}
                     </p>
                 </div>
               </div>
@@ -1110,12 +1114,12 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   <Lock className="w-3.5 h-3.5 text-blue-400" /> Official Payment Destination Details
                 </span>
                 <span className="text-xs font-black font-mono text-white">
-                  ${amount.toLocaleString()} Due
+                  ${safeAmount.toFixed(2)} USD Due
                 </span>
               </div>
 
-              {/* Bank Details */}
-              {details.bankName || details.accountNumber ? (
+              {/* Bank Details (guarded against null details) */}
+              {details && (details.bankName || details.accountNumber) ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   {details.bankName && (
                     <div className="p-3 bg-zinc-900 rounded-xl border border-white/5 flex items-center justify-between">
@@ -1184,145 +1188,109 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               ) : null}
 
               {/* White-Labeled Debit / Credit Card Checkout Card */}
-              {(selectedMethod === "onramp" || selectedMethod === "card") && resolvedOnramp ? (
-                <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="text-[9px] font-black uppercase tracking-wider text-sky-300 block">
-                        Secure Card Payment
-                      </span>
-                      <h5 className="text-xs sm:text-sm font-black text-white">
-                        Debit / Credit Card
-                      </h5>
-                    </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
-                      ${amount.toLocaleString()} USD
+              <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[9px] font-black uppercase tracking-wider text-sky-300 block">
+                      Secure Card Payment
                     </span>
+                    <h5 className="text-xs sm:text-sm font-black text-white">
+                      Debit / Credit Card
+                    </h5>
                   </div>
-
-                  <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    Click below to enter your Debit or Credit Card details and pay <strong className="text-white font-mono">${amount.toFixed(2)}</strong> securely. Once your card payment completes, click <strong className="text-emerald-300">I Have Made the Payment</strong> to confirm automatically (receipt upload is optional).
-                  </p>
-
-                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
-                    <a
-                      href={resolvedOnramp.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
-                    >
-                      <CreditCard className="w-4 h-4 shrink-0" />
-                      <span>Enter Card Details &amp; Pay ${amount.toFixed(2)}</span>
-                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={handleQuickConfirmCardPayment}
-                      disabled={isSubmitting || isConfirmingExternal}
-                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
-                    >
-                      {isSubmitting || isConfirmingExternal ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                          <span>Confirming Payment...</span>
-                        </>
-                      ) : hasConfirmedCardPayment ? (
-                        <>
-                          <CheckCircle2 className="w-4 h-4 shrink-0" />
-                          <span>Payment Confirmed!</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-4 h-4 shrink-0" />
-                          <span>{quickConfirmLabel || "I Have Made the Payment"}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {submitError && (
-                    <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-[11px] font-bold">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span>{submitError}</span>
-                    </div>
-                  )}
-
-                  {hasConfirmedCardPayment && !onQuickConfirmPayment && (
-                    <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/35 rounded-xl flex items-center gap-2 text-emerald-300 text-[11px] font-bold">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Card payment confirmed automatically — no receipt upload needed.</span>
-                    </div>
-                  )}
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
+                    ${safeAmount.toFixed(2)} USD
+                  </span>
                 </div>
-              ) : (
-                <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="text-[9px] font-black uppercase tracking-wider text-sky-300 block">
-                        Secure Card Payment
-                      </span>
-                      <h5 className="text-xs sm:text-sm font-black text-white">
-                        Debit / Credit Card
-                      </h5>
-                    </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
-                      ${amount.toLocaleString()} USD
+
+                {/* Highlighted Amount-to-Enter Reminder for External Card Page */}
+                <div className="p-3 rounded-xl bg-zinc-950/90 border border-amber-400/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div>
+                    <span className="text-[9px] font-black uppercase tracking-wider text-amber-300 block">
+                      Exact Total to Enter on Card Page
                     </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    Click below to enter your Debit or Credit Card details and pay <strong className="text-white font-mono">${amount.toFixed(2)}</strong> securely. Once your card payment completes, click <strong className="text-emerald-300">I Have Made the Payment</strong> to confirm automatically (receipt upload is optional).
-                  </p>
-                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
-                    <a
-                      href={DEFAULT_VULTA_CARD_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
-                    >
-                      <CreditCard className="w-4 h-4 shrink-0" />
-                      <span>Enter Card Details &amp; Pay ${amount.toFixed(2)}</span>
-                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={handleQuickConfirmCardPayment}
-                      disabled={isSubmitting || isConfirmingExternal}
-                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
-                    >
-                      {isSubmitting || isConfirmingExternal ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                          <span>Confirming Payment...</span>
-                        </>
-                      ) : hasConfirmedCardPayment ? (
-                        <>
-                          <CheckCircle2 className="w-4 h-4 shrink-0" />
-                          <span>Payment Confirmed!</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-4 h-4 shrink-0" />
-                          <span>{quickConfirmLabel || "I Have Made the Payment"}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {submitError && (
-                    <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-[11px] font-bold">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span>{submitError}</span>
+                    <div className="flex items-baseline gap-2 mt-0.5">
+                      <span className="text-lg font-mono font-black text-white select-all">
+                        ${safeAmount.toFixed(2)} USD
+                      </span>
+                      <span className="text-[10px] text-zinc-400">
+                        (Type <strong className="text-white font-mono">{safeAmount.toFixed(2)}</strong> when asked for amount)
+                      </span>
                     </div>
-                  )}
-
-                  {hasConfirmedCardPayment && !onQuickConfirmPayment && (
-                    <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/35 rounded-xl flex items-center gap-2 text-emerald-300 text-[11px] font-bold">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Card payment confirmed automatically — no receipt upload needed.</span>
-                    </div>
-                  )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(safeAmount.toFixed(2), "cardAmount")}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-[10px] font-bold text-sky-300 inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0"
+                  >
+                    {copiedKey === "cardAmount" ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <span className="text-emerald-300">Amount Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy {safeAmount.toFixed(2)}</span>
+                      </>
+                    )}
+                  </button>
                 </div>
-              )}
+
+                <p className="text-[11px] text-zinc-300 leading-relaxed">
+                  Click <strong className="text-white">Enter Card Details &amp; Pay</strong> below, enter <strong className="text-white font-mono">${safeAmount.toFixed(2)}</strong> as your payment amount, complete your card payment, then return here and click <strong className="text-emerald-300">I Have Made the Payment</strong> to confirm automatically (receipt upload is optional).
+                </p>
+
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
+                  <a
+                    href={cardCheckoutUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
+                  >
+                    <CreditCard className="w-4 h-4 shrink-0" />
+                    <span>Enter Card Details &amp; Pay ${safeAmount.toFixed(2)}</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleQuickConfirmCardPayment}
+                    disabled={isSubmitting || isConfirmingExternal}
+                    className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
+                  >
+                    {isSubmitting || isConfirmingExternal ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        <span>Confirming Payment...</span>
+                      </>
+                    ) : hasConfirmedCardPayment ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>Payment Confirmed!</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>{quickConfirmLabel || "I Have Made the Payment"}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {submitError && (
+                  <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-[11px] font-bold">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
+                {hasConfirmedCardPayment && !onQuickConfirmPayment && (
+                  <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/35 rounded-xl flex items-center gap-2 text-emerald-300 text-[11px] font-bold">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>Card payment confirmed automatically — no receipt upload needed.</span>
+                  </div>
+                )}
+              </div>
 
               {/* Special Instructions or Memo from Control Room (sanitized on card checkout) */}
               {details?.instructions &&
@@ -1487,7 +1455,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
         customerName={effectiveName || session?.customerName}
         customerEmail={effectiveEmail || session?.customerEmail}
         itemTitle={itemTitle || session?.itemTitle}
-        amount={amount}
+        amount={safeAmount}
         currentMethod={selectedMethod}
         elapsedMinutes={
           session?.createdAt

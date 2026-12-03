@@ -1758,12 +1758,35 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                   </div>
                 </div>
 
+                {/* Pre-Checkout Price Summary */}
+                <div className="rounded-2xl bg-[#030816] border border-[#D4AF37]/35 p-4 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between text-[#C4CDD5]">
+                    <span>
+                      {safeAttendees} × CeeDee Lamb Experience ({paymentOption === "full" ? "Full Payment" : "Installment 1 of 2"})
+                    </span>
+                    <span className="font-mono font-bold text-white tabular-nums">
+                      ${finalCheckoutAmount.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+                    <span className="font-black uppercase tracking-wider text-[#F3D97D] text-[11px]">
+                      Total to Enter at Card Checkout
+                    </span>
+                    <span className="font-mono font-black text-base text-emerald-300 tabular-nums">
+                      ${finalCheckoutAmount.toFixed(2)} USD
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#9FB0C3]">
+                    You will enter <strong className="text-white font-mono">${finalCheckoutAmount.toFixed(2)}</strong> when paying on the secure card checkout page.
+                  </p>
+                </div>
+
                 {/* Required Exact Registration Submit Button */}
                 <button
                   type="submit"
                   className="w-full min-h-[54px] px-7 py-4 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F3D97D] to-[#C89B2B] hover:brightness-105 text-[#040B1D] font-black text-sm uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2.5 shadow-[0_18px_44px_-10px_rgba(212,175,55,0.4)] transition-all cursor-pointer"
                 >
-                  <span>REGISTER FOR THE EXPERIENCE</span>
+                  <span>REGISTER FOR THE EXPERIENCE — ${finalCheckoutAmount.toLocaleString()}</span>
                   <ArrowRight className="w-4 h-4 shrink-0" />
                 </button>
               </form>
