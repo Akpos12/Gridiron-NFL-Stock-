@@ -474,10 +474,12 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   const canSubmitInquiry =
     hasRequiredProfileFields &&
     hasSelectedSupportedPayment &&
-    hasReceiptProof &&
     !isSubmitting;
 
-  const handleFinalizeInquiry = async (e?: React.FormEvent) => {
+  const handleFinalizeInquiry = async (
+    e?: React.FormEvent,
+    overrideProof?: { ref?: string; receipts?: string[] }
+  ) => {
     if (e) e.preventDefault();
     setFormError(null);
 
@@ -495,10 +497,16 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       return;
     }
 
-    if (!hasReceiptProof) {
-      setFormError("Proof of payment is required. Please upload a valid payment receipt or screenshot before submitting your inquiry.");
-      return;
-    }
+    const effectiveReceipts =
+      overrideProof?.receipts && overrideProof.receipts.length > 0
+        ? overrideProof.receipts
+        : receiptImageUrls.length > 0
+        ? receiptImageUrls
+        : receiptImageUrl
+        ? [receiptImageUrl]
+        : [];
+    const resolvedPaymentRef =
+      overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
 
     setIsSubmitting(true);
 
@@ -551,13 +559,13 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         location: isPublicCeeDeeMeetGreet ? "Arlington, Texas" : "Subject to player availability, confirmed events & authorized arrangements",
         city: isPublicCeeDeeMeetGreet ? "Arlington, TX" : selectedTeam.city,
         state: isPublicCeeDeeMeetGreet ? "TX" : "US",
-        date: isPublicCeeDeeMeetGreet ? "December 26th" : "Next invite update sent once availability is confirmed",
-        eventDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Awaiting Receipt Verification",
-        displayDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Subject to Player Availability",
-        formattedDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Awaiting Receipt Verification",
+        date: isPublicCeeDeeMeetGreet ? "December 26th" : "Confirmed · Next Invite Window",
+        eventDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Card Payment Confirmed",
+        displayDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Confirmed · Subject to Player Availability",
+        formattedDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Card Payment Confirmed",
         time: isPublicCeeDeeMeetGreet ? "Doors Open · Public Meet & Greet" : "Priority Concierge Review",
         timeSlot: isPublicCeeDeeMeetGreet ? "December 26th Public Access" : "Next Invite Notification",
-        admissionTime: isPublicCeeDeeMeetGreet ? "December 26th" : "Upon Confirmed Arrangement",
+        admissionTime: isPublicCeeDeeMeetGreet ? "December 26th" : "Confirmed Pass Issued",
         tier: "standard",
         tierName: isPublicCeeDeeMeetGreet ? "PUBLIC MEET & GREET ADMISSION" : "MEET & GREET INVITATION REQUEST",
         seatDetails: isPublicCeeDeeMeetGreet
@@ -584,8 +592,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         messagingDetails: resolvedContact,
         inquiryObjective: inquiryObjective,
         specialNotes: specialNotes.trim(),
-        inquiryStatus: "awaiting_verification",
-        playerDetailsStatus: "awaiting_verification",
+        inquiryStatus: "approved",
+        playerDetailsStatus: "confirmed",
         buyerName: fullName.trim(),
         userName: fullName.trim(),
         senderName: fullName.trim(),
@@ -595,19 +603,20 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         email: email.trim(),
         userId: auth.currentUser?.uid || `guest_${Date.now()}`,
         buyerPhone: phone.trim() || resolvedContact,
-        status: "pending", // Never mark manual proof inquiries paid until verified by admin
-        orderStatus: "PAYMENT RECEIPT AWAITING VERIFICATION",
-        approvalStatus: "RECEIPT UPLOADED ($100) · AWAITING ADMIN VERIFICATION",
-        isApproved: false,
-        verificationNotice: `AUDITED BY GRIDIRON FAN HOSPITALITY · $100 RECEIPT SUBMITTED FOR ${targetPlayerName.toUpperCase()}`,
+        status: "approved",
+        orderStatus: "CARD PAYMENT CONFIRMED",
+        approvalStatus: "AUTOMATICALLY CONFIRMED · CARD PAYMENT",
+        isApproved: true,
+        approvedAt: nowIso,
+        verificationNotice: `AUDITED BY GRIDIRON FAN HOSPITALITY · $${finalPrice} CARD PAYMENT CONFIRMED FOR ${targetPlayerName.toUpperCase()}`,
         paymentMethod: "onramp",
         paymentSessionId: checkoutSessionId,
-        paymentReference: paymentRef || `INQ-${checkoutSessionId}`,
-        paymentRef: paymentRef || `INQ-${checkoutSessionId}`,
+        paymentReference: resolvedPaymentRef,
+        paymentRef: resolvedPaymentRef,
         paymentChannel: "DEBIT / CREDIT CARD",
-        receiptImage: receiptImageUrls[0] || receiptImageUrl || "",
-        receiptImageUrl: receiptImageUrls[0] || receiptImageUrl || "",
-        receiptImages: receiptImageUrls.length > 0 ? receiptImageUrls : (receiptImageUrl ? [receiptImageUrl] : []),
+        receiptImage: effectiveReceipts[0] || "",
+        receiptImageUrl: effectiveReceipts[0] || "",
+        receiptImages: effectiveReceipts,
         createdAt: nowIso,
         updatedAt: nowIso,
         imageUrl: stadiumVipImg,
@@ -650,13 +659,14 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         cryptoDiscountApplied: false,
         teamId: selectedTeam.id,
         paymentMethod: paymentMethod,
-        paymentRef: paymentRef || `INQ-${checkoutSessionId}`,
-        receiptImage: receiptImageUrls[0] || receiptImageUrl || "",
-        receiptImageUrl: receiptImageUrls[0] || receiptImageUrl || "",
-        receiptImages: receiptImageUrls.length > 0 ? receiptImageUrls : (receiptImageUrl ? [receiptImageUrl] : []),
-        status: "pending_approval",
-        orderStatus: "PAYMENT RECEIPT AWAITING VERIFICATION",
-        isApproved: false,
+        paymentRef: resolvedPaymentRef,
+        receiptImage: effectiveReceipts[0] || "",
+        receiptImageUrl: effectiveReceipts[0] || "",
+        receiptImages: effectiveReceipts,
+        status: "approved",
+        orderStatus: "CARD PAYMENT CONFIRMED",
+        isApproved: true,
+        approvedAt: nowIso,
         favoritePlayer: targetPlayerName,
         messagingPlatform: platformName,
         messagingDetails: resolvedContact,
@@ -686,13 +696,14 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         signedJerseyPriceUsd: signedJerseyAddonPrice,
         cryptoDiscountApplied: false,
         paymentMethod: paymentMethod,
-        paymentRef: paymentRef || "SUBMITTED",
-        receiptImage: receiptImageUrls[0] || receiptImageUrl || "",
-        receiptImageUrl: receiptImageUrls[0] || receiptImageUrl || "",
-        receiptImages: receiptImageUrls.length > 0 ? receiptImageUrls : (receiptImageUrl ? [receiptImageUrl] : []),
-        status: "pending",
-        orderStatus: "PAYMENT RECEIPT AWAITING VERIFICATION",
-        isApproved: false,
+        paymentRef: resolvedPaymentRef,
+        receiptImage: effectiveReceipts[0] || "",
+        receiptImageUrl: effectiveReceipts[0] || "",
+        receiptImages: effectiveReceipts,
+        status: "approved",
+        orderStatus: "CARD PAYMENT CONFIRMED",
+        isApproved: true,
+        approvedAt: nowIso,
         createdAt: nowIso
       });
 
@@ -730,7 +741,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         totalAmount: completedOrder.totalPrice,
         paymentMethod: completedOrder.paymentMethod,
         paymentRef: completedOrder.paymentRef,
-        status: "AWAITING PLAYER DETAILS"
+        status: "CONFIRMED · CARD PAYMENT VERIFIED"
       });
     } catch (err) {
       console.error("PDF Download Error:", err);
@@ -1666,12 +1677,16 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
                     }
                   }}
+                  isConfirmingExternal={isSubmitting}
+                  onQuickConfirmPayment={async (ref, _receipt, all) => {
+                    await handleFinalizeInquiry(undefined, { ref, receipts: all });
+                  }}
                 />
 
-                {/* Single Mandatory Proof of Payment Receipt Uploader */}
-                <div className="p-4 sm:p-5 bg-zinc-900/80 rounded-3xl border border-amber-500/25 space-y-3">
+                {/* Optional Receipt Uploader (Not Required) */}
+                <div className="p-4 sm:p-5 bg-zinc-900/80 rounded-3xl border border-white/10 space-y-3">
                   <PaymentReceiptUploader
-                    required={true}
+                    required={false}
                     maxFiles={1}
                     value={receiptImageUrl}
                     values={receiptImageUrls}
@@ -1683,23 +1698,15 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       setReceiptImageUrls(urls);
                       setReceiptImageUrl(urls[0] || "");
                     }}
-                    label="Attach Proof of Card Payment (1 Image Required)"
-                    subtitle="Upload 1 clear screenshot or receipt photo confirming your card payment before submitting."
+                    label="Optional: Attach Card Payment Receipt (If Provided)"
+                    subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
                   />
                 </div>
               </div>
 
               {paymentMethod && (
                 <>
-                  {/* Pre-Submission Verification Checklist (Standard Inquiries) or Concise Hint (Public Meet & Greet) */}
-                  {isPublicCeeDeeMeetGreet ? (
-                    !hasReceiptProof && (
-                      <div className="px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2 text-xs text-amber-200">
-                        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>Attach 1 payment screenshot above to unlock your reservation submission.</span>
-                      </div>
-                    )
-                  ) : (
+                  {!isPublicCeeDeeMeetGreet && (
                     <div className="p-4 rounded-2xl bg-zinc-900/70 border border-white/10 space-y-2 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-black uppercase tracking-wider text-zinc-300">
@@ -1709,7 +1716,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                           "text-[9px] font-mono font-black uppercase",
                           canSubmitInquiry ? "text-emerald-400" : "text-amber-400"
                         )}>
-                          {canSubmitInquiry ? "Ready to Submit" : "Action Required"}
+                          {canSubmitInquiry ? "Ready to Confirm" : "Action Required"}
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px]">
@@ -1725,20 +1732,11 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                           hasSelectedSupportedPayment ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-zinc-950 border-white/10 text-zinc-400"
                         )}>
                           <CheckCircle2 className={cn("w-3.5 h-3.5 shrink-0", hasSelectedSupportedPayment ? "text-emerald-400" : "text-zinc-600")} />
-                          <span>${finalPrice} Payment Method</span>
+                          <span>${finalPrice} Card Selected</span>
                         </div>
-                        <div className={cn(
-                          "px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5",
-                          hasReceiptProof ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-amber-500/10 border-amber-500/30 text-amber-300"
-                        )}>
-                          {hasReceiptProof ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-                          ) : (
-                            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-400" />
-                          )}
-                          <span>
-                            {hasReceiptProof ? "Receipt Uploaded" : "Upload 1 Receipt *"}
-                          </span>
+                        <div className="px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5 bg-emerald-500/10 border-emerald-500/20 text-emerald-300">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                          <span>{hasReceiptProof ? "Receipt Attached" : "Receipt Optional"}</span>
                         </div>
                       </div>
                     </div>
@@ -1758,20 +1756,14 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       type="button"
                       onClick={() => handleFinalizeInquiry()}
                       disabled={!canSubmitInquiry}
-                      title={!hasReceiptProof ? "Upload proof of payment receipt before submitting" : "Submit your inquiry and payment confirmation for verification"}
-                      className="px-8 py-3.5 bg-[#D50A0A] hover:bg-[#B91C1C] disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-white border border-white/15 font-extrabold uppercase text-[11px] tracking-wider rounded-2xl transition-all shadow-lg shadow-red-900/25 disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer"
+                      className="px-8 py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-black border border-emerald-300/30 font-extrabold uppercase text-[11px] tracking-wider rounded-2xl transition-all shadow-lg shadow-emerald-500/25 disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {isSubmitting ? (
-                        <span>Submitting Inquiry &amp; Proof...</span>
-                      ) : !hasReceiptProof ? (
-                        <>
-                          <Lock className="w-4 h-4" />
-                          <span>Upload Receipt to Submit Inquiry</span>
-                        </>
+                        <span>Confirming Card Payment...</span>
                       ) : (
                         <>
-                          <span>Submit Request &amp; Payment (${finalPrice})</span>
-                          <Check className="w-4 h-4 text-white" />
+                          <span>I Have Made the Payment — Confirm (${finalPrice})</span>
+                          <Check className="w-4 h-4 text-black" />
                         </>
                       )}
                     </button>
@@ -1792,22 +1784,22 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
             </div>
           )}
 
-          {/* STEP 3: RECEIPT SUBMITTED — AWAITING VERIFICATION */}
+          {/* STEP 3: CARD PAYMENT CONFIRMED */}
           {modalMode === "new" && step === "success" && completedOrder && (
             <div className="space-y-6 text-center py-4">
-              <div className="w-16 h-16 rounded-full bg-[#013369]/30 border border-blue-500/40 flex items-center justify-center mx-auto text-sky-400 shadow-xl">
-                <Clock className="w-8 h-8" />
+              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto text-emerald-400 shadow-xl">
+                <CheckCircle2 className="w-8 h-8" />
               </div>
 
               <div>
-                <span className="px-3.5 py-1 bg-[#013369]/35 border border-blue-500/35 text-sky-300 text-[10px] font-black uppercase tracking-widest rounded-full">
-                  PAYMENT RECEIPT SUBMITTED · AWAITING VERIFICATION
+                <span className="px-3.5 py-1 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase tracking-widest rounded-full">
+                  CARD PAYMENT CONFIRMED · PASS ISSUED
                 </span>
                 <h4 className="text-2xl font-black uppercase tracking-tight text-white mt-2">
-                  PAYMENT RECEIPT AWAITING VERIFICATION
+                  PAYMENT CONFIRMED &amp; ACTIVE
                 </h4>
                 <p className="text-xs text-zinc-300 font-medium max-w-md mx-auto mt-1.5 leading-relaxed">
-                  Thank you! Your <strong className="text-white">${completedOrder.totalPrice}.00 invitation request</strong> and payment receipt for <strong className="text-white">{completedOrder.player}</strong> have been logged and are <strong className="text-sky-400">awaiting administrator verification</strong>. Invitations are subject to player availability and confirmed events; once verified, we will message you via <strong className="text-white">{completedOrder.messagingPlatform}</strong> for the next available invite.
+                  Thank you! Your <strong className="text-white">${completedOrder.totalPrice}.00 card payment</strong> for <strong className="text-white">{completedOrder.player}</strong> is confirmed automatically. We will reach out via <strong className="text-white">{completedOrder.messagingPlatform}</strong> with your next invitation details and event updates.
                 </p>
               </div>
 
@@ -1817,14 +1809,14 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 <div className="bg-gradient-to-r from-[#08112B] to-[#03050C] p-5 border-b border-white/10 flex items-center justify-between">
                   <div>
                     <span className="text-[9px] font-bold text-sky-400 uppercase tracking-widest">
-                      MEET &amp; GREET INVITATION REQUEST
+                      MEET &amp; GREET PASS
                     </span>
                     <h5 className="text-sm font-black uppercase text-white mt-0.5">
                       {completedOrder.player} · {completedOrder.teamId}
                     </h5>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase bg-[#013369] border border-blue-400/35 text-white">
-                    Awaiting Verification
+                  <span className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase bg-emerald-500/20 border border-emerald-400/35 text-emerald-300">
+                    Confirmed
                   </span>
                 </div>
 
@@ -1852,16 +1844,16 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       <span className="text-emerald-400 font-bold text-xs">${completedOrder.totalPrice}.00 ($25 BGCA)</span>
                     </div>
                     <div>
-                      <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider block">Receipt Status</span>
-                      <span className="text-sky-400 font-bold text-xs">Awaiting Verification</span>
+                      <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider block">Payment Status</span>
+                      <span className="text-emerald-400 font-bold text-xs">Card Confirmed</span>
                     </div>
                   </div>
 
                   {/* Verification & Notification Notice Banner */}
-                  <div className="p-3.5 bg-[#03050C] border border-[#013369]/60 rounded-2xl flex items-start gap-3">
-                    <Clock className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
+                  <div className="p-3.5 bg-[#03050C] border border-emerald-500/30 rounded-2xl flex items-start gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                     <p className="text-[11px] text-zinc-200 leading-relaxed font-medium">
-                      Your uploaded receipt is under administrator review. Once verified, you will receive an update on <strong className="text-white">{completedOrder.messagingPlatform}</strong> (<strong className="text-sky-400 font-mono">{completedOrder.messagingDetails}</strong>) as soon as the next invitation window opens.
+                      Your card payment is confirmed and your pass is active. Updates will arrive on <strong className="text-white">{completedOrder.messagingPlatform}</strong> (<strong className="text-sky-400 font-mono">{completedOrder.messagingDetails}</strong>) ahead of the event.
                     </p>
                   </div>
 

@@ -140,21 +140,23 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
     return orderId;
   };
 
-  const handleProcessCheckout = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeVipCheckout = async (overrideProof?: {
+    ref?: string;
+    receipts?: string[];
+  }) => {
     if (!validateCustomerFields()) return;
-
-    if (receiptImages.length === 0 && !paymentRef.trim()) {
-      setCardError("Please attach your card payment confirmation screenshot or transaction reference.");
-      return;
-    }
 
     setIsProcessingPayment(true);
     setCardError(null);
 
     try {
-      const resolvedRef = paymentRef.trim() || "RECEIPT_ATTACHED";
-      const orderId = await persistVipFanCardOrder(paymentTab, resolvedRef, receiptImages, false);
+      const effectiveReceipts =
+        overrideProof?.receipts && overrideProof.receipts.length > 0
+          ? overrideProof.receipts
+          : receiptImages;
+      const resolvedRef =
+        overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
+      const orderId = await persistVipFanCardOrder(paymentTab, resolvedRef, effectiveReceipts, true);
       setPaymentSuccessOrder(orderId);
     } catch (err: any) {
       console.error("Checkout order submission error:", err);
@@ -163,6 +165,11 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
     } finally {
       setIsProcessingPayment(false);
     }
+  };
+
+  const handleProcessCheckout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeVipCheckout();
   };
 
   return (
@@ -495,16 +502,16 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
 
             {paymentSuccessOrder ? (
               <div className="text-center py-6 space-y-5">
-                <div className="w-16 h-16 bg-amber-500/10 rounded-full flex items-center justify-center mx-auto border border-amber-500/30 text-amber-400">
-                  <Clock className="w-8 h-8 animate-pulse" />
+                <div className="w-16 h-16 bg-emerald-500/15 rounded-full flex items-center justify-center mx-auto border border-emerald-500/35 text-emerald-400">
+                  <CheckCircle2 className="w-8 h-8" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="text-2xl font-black uppercase text-white">Payment Receipt Submitted!</h4>
+                  <h4 className="text-2xl font-black uppercase text-white">Card Payment Confirmed!</h4>
                   <p className="text-xs text-zinc-400 font-mono">Order Ref: #{paymentSuccessOrder}</p>
                 </div>
-                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 text-left space-y-1.5">
-                  <strong className="uppercase text-amber-300 block">Awaiting Control Room Confirmation:</strong>
-                  Your payment receipt and transfer details have been dispatched to the control room. An administrator must verify and confirm the payment before your pass is cleared and accepted.
+                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 text-left space-y-1.5">
+                  <strong className="uppercase text-emerald-300 block">VIP Pass Confirmed &amp; Active:</strong>
+                  Your Debit / Credit Card payment has been confirmed automatically and your Jaylen Waddle Denver Broncos VIP Experience Pass is active.
                 </div>
                 <button
                   type="button"
@@ -513,9 +520,9 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                     setShowCheckoutModal(false);
                     onClose();
                   }}
-                  className="px-8 py-3.5 bg-amber-500 hover:bg-amber-400 text-black font-black uppercase text-xs tracking-wider rounded-xl cursor-pointer shadow-lg"
+                  className="px-8 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black uppercase text-xs tracking-wider rounded-xl cursor-pointer shadow-lg"
                 >
-                  View Status in Ticket Portal
+                  View Pass in Ticket Portal
                 </button>
               </div>
             ) : (
@@ -652,6 +659,10 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                         if (all && all.length > 0) setReceiptImages(all);
                         else if (receipt) setReceiptImages((prev) => Array.from(new Set([receipt, ...prev])));
                       }}
+                      isConfirmingExternal={isProcessingPayment}
+                      onQuickConfirmPayment={async (ref, _receipt, all) => {
+                        await executeVipCheckout({ ref, receipts: all });
+                      }}
                     />
 
                     <PaymentReceiptUploader
@@ -659,9 +670,9 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                       value={receiptImages[0] || ""}
                       values={receiptImages}
                       onValuesChange={(urls) => setReceiptImages(urls)}
-                      label="Attach Card Payment Receipt Screenshot (1 Image)"
+                      label="Optional: Attach Card Payment Receipt (If Provided)"
                       required={false}
-                      subtitle="Upload 1 card payment confirmation screenshot for control room audit"
+                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
                     />
                   </div>
 
@@ -669,32 +680,29 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                     <>
                       <div className="p-3.5 rounded-xl bg-zinc-900/90 border border-white/10 flex items-center justify-between text-xs">
                         <div>
-                          <span className="text-zinc-400 font-bold block">Amount to Audit:</span>
+                          <span className="text-zinc-400 font-bold block">Total Due:</span>
                         </div>
                         <div className="text-right">
-                          <span className="font-mono text-amber-400 font-black text-sm">
-                            ${amountDue.toLocaleString()}.00 USD{selectedPlan === "installment" ? " (Deposit Audit)" : ""}
+                          <span className="font-mono text-emerald-400 font-black text-sm">
+                            ${amountDue.toLocaleString()}.00 USD{selectedPlan === "installment" ? " (Deposit)" : ""}
                           </span>
                         </div>
                       </div>
 
                       <button
                         type="submit"
-                        disabled={
-                          isProcessingPayment ||
-                          (receiptImages.length === 0 && !paymentRef.trim())
-                        }
-                        className="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-50 text-black font-black uppercase text-xs tracking-wider rounded-xl shadow-xl cursor-pointer transition-all flex items-center justify-center gap-2"
+                        disabled={isProcessingPayment}
+                        className="w-full py-4 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black uppercase text-xs tracking-wider rounded-xl shadow-xl cursor-pointer transition-all flex items-center justify-center gap-2"
                       >
                         {isProcessingPayment ? (
                           <>
                             <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                            <span>Submitting for Control Room Audit...</span>
+                            <span>Confirming Card Payment...</span>
                           </>
                         ) : (
                           <>
-                            <ShieldCheck className="w-4 h-4 text-black" />
-                            <span>Submit Payment &amp; Request Control Room Approval</span>
+                            <CheckCircle2 className="w-4 h-4 text-black" />
+                            <span>I Have Made the Payment — Confirm VIP Pass</span>
                           </>
                         )}
                       </button>

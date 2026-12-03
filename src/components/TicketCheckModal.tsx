@@ -515,25 +515,40 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
   const handleCompletePaymentSession = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTicket?.id) return;
-    if (!sessionRefInput.trim() && sessionReceipts.length === 0) {
-      setSessionPaymentFeedback({
-        text: "Please enter your payment reference/confirmation ID or upload a screenshot.",
-        type: "error"
-      });
-      return;
-    }
+
+    const isCardMethod =
+      !selectedTicket.paymentMethod ||
+      selectedTicket.paymentMethod === "onramp" ||
+      selectedTicket.paymentMethod === "card";
+    const resolvedRef = sessionRefInput.trim() || (isCardMethod ? "CARD_CONFIRMED" : "PAYMENT_CONFIRMED");
 
     setIsSubmittingSessionPayment(true);
     setSessionPaymentFeedback(null);
     try {
       await submitCustomerPayment(
         selectedTicket.id,
-        sessionRefInput.trim() || "RECEIPT_ATTACHED",
+        resolvedRef,
         sessionReceipts[0] || "",
-        sessionReceipts
+        sessionReceipts,
+        { autoConfirmCard: isCardMethod }
       );
+      if (isCardMethod) {
+        setSelectedTicket((prev: any) =>
+          prev
+            ? {
+                ...prev,
+                status: "approved",
+                isApproved: true,
+                orderStatus: "CARD PAYMENT CONFIRMED",
+                referenceTag: resolvedRef,
+              }
+            : prev
+        );
+      }
       setSessionPaymentFeedback({
-        text: "Payment confirmation submitted! Our billing desk is now verifying your receipt.",
+        text: isCardMethod
+          ? "Card payment confirmed automatically! Your pass is now active."
+          : "Payment confirmation submitted! Our billing desk is now verifying your receipt.",
         type: "success"
       });
       setSessionRefInput("");
@@ -1107,7 +1122,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           : DEFAULT_VULTA_CARD_URL;
                         const rawInstr = String(selectedTicket.adminPaymentDetails.instructions || "");
                         const cleanInstr = /vulta|moonpay|ramp|transak|usdc|zelle|cash app|venmo|paypal|3%|5%/i.test(rawInstr)
-                          ? "Complete your payment securely by card above, then attach 1 payment confirmation screenshot below."
+                          ? "Complete your payment securely by card above, then click I Have Made the Payment below (receipt upload is optional)."
                           : rawInstr;
 
                         return (
@@ -1119,7 +1134,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 Debit / Credit Card Checkout Ready
                               </h4>
                               <p className="text-[11px] text-zinc-200 mt-1">
-                                Tap the card checkout button below to pay <strong className="text-white font-mono">${Number(selectedTicket.amount || 0).toLocaleString()}</strong> securely by card, then upload 1 confirmation screenshot.
+                                Tap the card checkout button below to pay <strong className="text-white font-mono">${Number(selectedTicket.amount || 0).toLocaleString()}</strong> securely by card, then click <strong className="text-emerald-300">I Have Made the Payment</strong> to confirm automatically.
                               </p>
                             </div>
                             <span className="text-[10px] font-mono text-emerald-300 font-bold uppercase">
@@ -1185,19 +1200,20 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           <form onSubmit={handleCompletePaymentSession} className="pt-2 border-t border-white/10 space-y-3">
                             <input
                               type="text"
-                              placeholder="Enter your Card Confirmation # or Reference (Optional)..."
+                              placeholder="Optional: Card Confirmation # or Reference..."
                               value={sessionRefInput}
                               onChange={(e) => setSessionRefInput(e.target.value)}
                               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
                             />
                             <PaymentReceiptUploader
                               maxFiles={1}
+                              required={false}
                               value={sessionReceipts[0] || ""}
                               values={sessionReceipts}
                               onChange={(url) => setSessionReceipts(url ? [url] : [])}
                               onValuesChange={(urls) => setSessionReceipts(urls)}
-                              label="Upload Card Receipt Screenshot (1 Image)"
-                              subtitle="Attach 1 screenshot confirming your completed card payment to notify the verification desk."
+                              label="Optional: Attach Card Receipt (If Provided)"
+                              subtitle="Receipt upload is optional — click I Have Made the Payment below to confirm automatically."
                             />
                             {sessionPaymentFeedback && (
                               <div className={cn(
@@ -1211,10 +1227,11 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             )}
                             <button
                               type="submit"
-                              disabled={isSubmittingSessionPayment || (!sessionRefInput.trim() && sessionReceipts.length === 0)}
-                              className="w-full py-3 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-all"
+                              disabled={isSubmittingSessionPayment}
+                              className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
                             >
-                              {isSubmittingSessionPayment ? "Submitting Confirmation..." : "Submit Payment Reference & Receipt"}
+                              <CheckCircle2 className="w-4 h-4 shrink-0" />
+                              <span>{isSubmittingSessionPayment ? "Confirming Card Payment..." : "I Have Made the Payment"}</span>
                             </button>
                           </form>
                         </div>

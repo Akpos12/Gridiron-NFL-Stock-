@@ -69,6 +69,9 @@ interface CustomerPaymentWaitingTerminalProps {
   onSwitchToMethod?: (method: PaymentMethodType) => void;
   onReceiptsChange?: (receiptUrl: string, receiptUrls: string[]) => void;
   onPaymentSubmitted?: (referenceTag: string, receiptUrl: string, receiptUrls?: string[]) => void;
+  onQuickConfirmPayment?: (referenceTag: string, receiptUrl: string, receiptUrls?: string[]) => void | Promise<void>;
+  isConfirmingExternal?: boolean;
+  quickConfirmLabel?: string;
 }
 
 export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerminalProps> = ({
@@ -87,7 +90,10 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
   onSwitchToOnramp,
   onSwitchToMethod,
   onReceiptsChange,
-  onPaymentSubmitted
+  onPaymentSubmitted,
+  onQuickConfirmPayment,
+  isConfirmingExternal = false,
+  quickConfirmLabel
 }) => {
   const [session, setSession] = useState<PaymentSession | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string>(sessionId);
@@ -97,6 +103,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
   const [receiptUrl, setReceiptUrl] = useState("");
   const [receiptUrls, setReceiptUrls] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasConfirmedCardPayment, setHasConfirmedCardPayment] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [replyInput, setReplyInput] = useState("");
   const [isSendingReply, setIsSendingReply] = useState(false);
@@ -147,6 +154,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       setActiveSessionId(sessionId);
     }
     setRecoveredFromPrevious(false);
+    setHasConfirmedCardPayment(false);
     setSubmitError(null);
     setCopiedKey(null);
     setReferenceTag("");
@@ -558,17 +566,21 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     setSubmitError(null);
     const effectiveImgs = receiptUrls.length > 0 ? receiptUrls : (receiptUrl ? [receiptUrl] : []);
     const primaryImg = effectiveImgs[0] || receiptUrl;
-    if (!referenceTag.trim() && effectiveImgs.length === 0) {
-      setSubmitError("Please provide your payment reference/tag or upload a transfer receipt.");
-      return;
-    }
+    const isCardMethod = selectedMethod === "onramp" || selectedMethod === "card";
+    const resolvedRef = referenceTag.trim() || (isCardMethod ? "CARD_CONFIRMED" : "PAYMENT_CONFIRMED");
 
     setIsSubmitting(true);
     try {
       const targetSessionId = activeSessionId || sessionId;
-      await submitCustomerPayment(targetSessionId, referenceTag.trim(), primaryImg, effectiveImgs);
+      await submitCustomerPayment(targetSessionId, resolvedRef, primaryImg, effectiveImgs, {
+        autoConfirmCard: isCardMethod,
+      });
+      setHasConfirmedCardPayment(true);
       if (onPaymentSubmitted) {
-        onPaymentSubmitted(referenceTag.trim(), primaryImg, effectiveImgs);
+        onPaymentSubmitted(resolvedRef, primaryImg, effectiveImgs);
+      }
+      if (onQuickConfirmPayment) {
+        await onQuickConfirmPayment(resolvedRef, primaryImg, effectiveImgs);
       }
     } catch (err: any) {
       console.error(err);
@@ -576,6 +588,10 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleQuickConfirmCardPayment = async () => {
+    await handleConfirmAndProceed();
   };
 
   // Mark admin messages as read when displayed in this terminal
@@ -700,7 +716,10 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     ? rawDetails
     : presetFallbackDetails;
   const isPresetAutoReady = Boolean(!detailsMatchSelectedMethod && presetFallbackDetails);
-  const isDetailsAvailable = Boolean(details && (details.identifier || details.accountNumber || details.bankName));
+  const isDetailsAvailable =
+    Boolean(details && (details.identifier || details.accountNumber || details.bankName)) ||
+    selectedMethod === "onramp" ||
+    selectedMethod === "card";
 
   const cryptoNetworks: Array<{ id: "usdc" | "btc" | "usdt" | "eth"; label: string; network: string; address: string }> =
     selectedMethod === "crypto"
@@ -835,7 +854,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               <p className="text-[10px] text-zinc-400">
                 Your details are used strictly to issue your payment reference and match your verification receipt.
               </p>
-              {(onSwitchToOnramp || onSwitchToMethod) && selectedMethod !== "onramp" && (
+              {(onSwitchToOnramp || onSwitchToMethod) && (
                 <button
                   type="button"
                   onClick={() => (onSwitchToMethod ? onSwitchToMethod("onramp") : onSwitchToOnramp?.())}
@@ -1024,7 +1043,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
             </div>
 
             {/* Direct Card Checkout Alternative */}
-            {selectedMethod !== "onramp" && (onSwitchToMethod || onSwitchToOnramp) && (
+            {(onSwitchToMethod || onSwitchToOnramp) && (
               <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <span className="text-[11px] text-zinc-400">
                   Switch to instant Debit / Credit Card checkout:
@@ -1182,21 +1201,58 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   </div>
 
                   <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    Click below to enter your Debit or Credit Card details and pay <strong className="text-white font-mono">${amount.toFixed(2)}</strong> securely. Once your payment is complete, return here and upload 1 confirmation screenshot below.
+                    Click below to enter your Debit or Credit Card details and pay <strong className="text-white font-mono">${amount.toFixed(2)}</strong> securely. Once your card payment completes, click <strong className="text-emerald-300">I Have Made the Payment</strong> to confirm automatically (receipt upload is optional).
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
                     <a
                       href={resolvedOnramp.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 min-w-[220px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
+                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
                     >
                       <CreditCard className="w-4 h-4 shrink-0" />
                       <span>Enter Card Details &amp; Pay ${amount.toFixed(2)}</span>
                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                     </a>
+                    <button
+                      type="button"
+                      onClick={handleQuickConfirmCardPayment}
+                      disabled={isSubmitting || isConfirmingExternal}
+                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
+                    >
+                      {isSubmitting || isConfirmingExternal ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                          <span>Confirming Payment...</span>
+                        </>
+                      ) : hasConfirmedCardPayment ? (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>Payment Confirmed!</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>{quickConfirmLabel || "I Have Made the Payment"}</span>
+                        </>
+                      )}
+                    </button>
                   </div>
+
+                  {submitError && (
+                    <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-[11px] font-bold">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
+                  {hasConfirmedCardPayment && !onQuickConfirmPayment && (
+                    <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/35 rounded-xl flex items-center gap-2 text-emerald-300 text-[11px] font-bold">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Card payment confirmed automatically — no receipt upload needed.</span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
@@ -1214,20 +1270,57 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                     </span>
                   </div>
                   <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    Click below to enter your Debit or Credit Card details and complete your <strong className="text-white font-mono">${amount.toFixed(2)}</strong> reservation securely, then attach your confirmation receipt below.
+                    Click below to enter your Debit or Credit Card details and pay <strong className="text-white font-mono">${amount.toFixed(2)}</strong> securely. Once your card payment completes, click <strong className="text-emerald-300">I Have Made the Payment</strong> to confirm automatically (receipt upload is optional).
                   </p>
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
                     <a
                       href={DEFAULT_VULTA_CARD_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 min-w-[220px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
+                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
                     >
                       <CreditCard className="w-4 h-4 shrink-0" />
                       <span>Enter Card Details &amp; Pay ${amount.toFixed(2)}</span>
                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                     </a>
+                    <button
+                      type="button"
+                      onClick={handleQuickConfirmCardPayment}
+                      disabled={isSubmitting || isConfirmingExternal}
+                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
+                    >
+                      {isSubmitting || isConfirmingExternal ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                          <span>Confirming Payment...</span>
+                        </>
+                      ) : hasConfirmedCardPayment ? (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>Payment Confirmed!</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>{quickConfirmLabel || "I Have Made the Payment"}</span>
+                        </>
+                      )}
+                    </button>
                   </div>
+
+                  {submitError && (
+                    <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-[11px] font-bold">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
+                  {hasConfirmedCardPayment && !onQuickConfirmPayment && (
+                    <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/35 rounded-xl flex items-center gap-2 text-emerald-300 text-[11px] font-bold">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Card payment confirmed automatically — no receipt upload needed.</span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1251,7 +1344,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Card Receipt Confirmation # (attach your 1 receipt screenshot below)"
+                  placeholder="Optional: confirmation # or cardholder name (not required)"
                   value={referenceTag}
                   onChange={(e) => {
                     const nextRef = e.target.value;
@@ -1265,21 +1358,20 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               <form onSubmit={handleConfirmAndProceed} className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-3">
                 <div className="border-b border-white/5 pb-2">
                   <h5 className="text-xs font-black uppercase tracking-wider text-white">
-                    Step 2: Submit Payment Verification
+                    Step 2: Confirm Your Card Payment (Receipt Optional)
                   </h5>
                   <p className="text-[10px] text-zinc-400">
-                    After completing your card payment, enter your confirmation reference or attach 1 receipt screenshot to proceed.
+                    Click <strong className="text-emerald-300">I Have Made the Payment</strong> as soon as your card payment goes through — receipt or confirmation # is completely optional.
                   </p>
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-[9px] font-bold uppercase text-zinc-400 block">
-                    Card Confirmation # / Name on Card {receiptUrls.length === 0 ? "*" : "(Optional if screenshot attached)"}
+                    Card Confirmation # / Name on Card (Optional)
                   </label>
                   <input
                     type="text"
-                    required={receiptUrls.length === 0}
-                    placeholder="e.g. Confirmation # or Cardholder Name"
+                    placeholder="Optional: Confirmation # or Cardholder Name"
                     value={referenceTag}
                     onChange={(e) => {
                       const nextRef = e.target.value;
@@ -1293,13 +1385,14 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   />
                 </div>
 
-                {/* Single Receipt Upload Option */}
+                {/* Single Receipt Upload Option (Optional) */}
                 <div className="space-y-1 pt-1">
                   <label className="text-[9px] font-bold uppercase text-zinc-400 block">
-                    Transfer Screenshot / Receipt (1 Image)
+                    Optional Receipt Screenshot (If Provided)
                   </label>
                   <PaymentReceiptUploader
                     maxFiles={1}
+                    required={false}
                     value={receiptUrl}
                     values={receiptUrls}
                     onChange={(url) => handleReceiptsUpdated(url ? [url] : [])}
@@ -1316,18 +1409,18 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || (!referenceTag.trim() && receiptUrls.length === 0)}
+                  disabled={isSubmitting || isConfirmingExternal}
                   className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
                 >
-                  {isSubmitting ? (
+                  {isSubmitting || isConfirmingExternal ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Submitting Payment Verification...
+                      Confirming Card Payment...
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="w-4 h-4" />
-                      I Have Sent Payment - Proceed Now
+                      {quickConfirmLabel || "I Have Made the Payment"}
                     </>
                   )}
                 </button>

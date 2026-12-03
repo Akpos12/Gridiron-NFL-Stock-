@@ -1089,7 +1089,6 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
         shippingAddress.zipCode.trim().length > 0));
   const canSubmitExperienceBooking =
     hasRequiredExperienceFields &&
-    hasExperienceReceipt &&
     !isSubmittingBooking;
 
   const validateExperienceFieldsForStripe = () => {
@@ -1258,31 +1257,40 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     }
   };
 
-  const handleExecutePayment = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeExperienceConfirm = async (overrideProof?: {
+    ref?: string;
+    receipts?: string[];
+  }) => {
     if (!selectedExp) return;
-
     if (!validateExperienceFieldsForStripe()) return;
-
-    if (!hasExperienceReceipt) {
-      setBookingError("Proof of payment is required. Please upload a screenshot or receipt photo before submitting.");
-      return;
-    }
 
     setIsSubmittingBooking(true);
     setBookingError("");
 
     try {
-      const bookingReceipts = receiptImageUrls.length > 0 ? receiptImageUrls : (receiptImageUrl ? [receiptImageUrl] : []);
-      const resolvedRef = paymentRef || "PENDING_CONTROL_ROOM_VERIFICATION";
+      const bookingReceipts =
+        overrideProof?.receipts && overrideProof.receipts.length > 0
+          ? overrideProof.receipts
+          : receiptImageUrls.length > 0
+          ? receiptImageUrls
+          : receiptImageUrl
+          ? [receiptImageUrl]
+          : [];
+      const resolvedRef =
+        overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
 
-      await persistExperienceBooking(paymentTab, resolvedRef, bookingReceipts, false);
+      await persistExperienceBooking(paymentTab, resolvedRef, bookingReceipts, true);
     } catch (err: any) {
       console.error("Booking write error:", err);
       setBookingError("Reservation transaction declined. Contact box office operations.");
     } finally {
       setIsSubmittingBooking(false);
     }
+  };
+
+  const handleExecutePayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeExperienceConfirm();
   };
 
   // Filters
@@ -2664,6 +2672,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                                 setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
                               }
                             }}
+                            isConfirmingExternal={isSubmittingBooking}
+                            onQuickConfirmPayment={async (ref, _receipt, all) => {
+                              await executeExperienceConfirm({ ref, receipts: all });
+                            }}
                           />
                         </div>
 
@@ -2671,10 +2683,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           <>
                             <div className="pt-1">
                               <PaymentReceiptUploader
-                                required={true}
+                                required={false}
                                 maxFiles={1}
-                                label="Upload Proof of Payment / Receipt (1 Image Required)"
-                                subtitle="Attach 1 clear payment screenshot or receipt photo before submitting your booking."
+                                label="Optional: Attach Card Payment Receipt (If Provided)"
+                                subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
                                 value={receiptImageUrl}
                                 values={receiptImageUrls}
                                 onChange={(dataUrl) => {
@@ -2688,19 +2700,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               />
                             </div>
 
-                            <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-blue-300 text-[11px] flex items-center gap-2">
-                              <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0" />
-                              <span>No account needed to reserve. Your receipt will be verified by our administrator before confirmation.</span>
-                            </div>
-
-                            {!canSubmitExperienceBooking && !isSubmittingBooking && (
+                            {!hasRequiredExperienceFields && !isSubmittingBooking && (
                               <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
                                 <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                                <span>
-                                  {!hasRequiredExperienceFields
-                                    ? "Complete all required buyer details above before submitting."
-                                    : "Upload proof of payment receipt above to unlock submission."}
-                                </span>
+                                <span>Complete all required buyer details above before confirming.</span>
                               </div>
                             )}
                           </>
@@ -2726,17 +2729,17 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           <button
                             type="submit"
                             disabled={!canSubmitExperienceBooking}
-                            className="flex-1 px-8 py-4 bg-emerald-600 hover:bg-emerald-700 text-white disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer"
+                            className="flex-1 px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-black disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-emerald-500/20"
                           >
                             {isSubmittingBooking ? (
                               <>
-                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                RECORDING PAYMENT...
+                                <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                                CONFIRMING PAYMENT...
                               </>
                             ) : (
                               <>
-                                <Lock className="w-4 h-4 text-emerald-100" />
-                                SUBMIT PAYMENT &amp; REQUEST VERIFICATION
+                                <CheckCircle2 className="w-4 h-4 text-black" />
+                                I HAVE MADE THE PAYMENT — CONFIRM BOOKING
                               </>
                             )}
                           </button>
@@ -3044,12 +3047,16 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
                             }
                           }}
+                          isConfirmingExternal={isSubmittingBooking}
+                          onQuickConfirmPayment={async (ref, _receipt, all) => {
+                            await executeExperienceConfirm({ ref, receipts: all });
+                          }}
                         />
                       </div>
 
                       <div className="pt-1">
                         <PaymentReceiptUploader
-                          required={true}
+                          required={false}
                           maxFiles={1}
                           value={receiptImageUrl}
                           values={receiptImageUrls}
@@ -3061,24 +3068,15 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             setReceiptImageUrls(dataUrls);
                             setReceiptImageUrl(dataUrls[0] || "");
                           }}
-                          label="Upload Proof of Payment / Receipt (1 Image Required)"
-                          description="Attach 1 screenshot or photo of your card payment confirmation before submitting your booking."
+                          label="Optional: Attach Card Payment Receipt (If Provided)"
+                          description="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
                         />
                       </div>
 
-                      <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-blue-300 text-[11px] flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0" />
-                        <span>No account needed to reserve. Your receipt will be verified by our administrator before confirmation.</span>
-                      </div>
-
-                      {!canSubmitExperienceBooking && !isSubmittingBooking && (
+                      {!hasRequiredExperienceFields && !isSubmittingBooking && (
                         <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
                           <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span>
-                            {!hasRequiredExperienceFields
-                              ? "Complete all required buyer details above before submitting."
-                              : "Upload proof of payment receipt above to unlock submission."}
-                          </span>
+                          <span>Complete all required buyer details above before confirming.</span>
                         </div>
                       )}
 
@@ -3102,17 +3100,17 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         <button
                           type="submit"
                           disabled={!canSubmitExperienceBooking}
-                          className="flex-1 px-8 py-4 bg-emerald-600 hover:bg-emerald-700 text-white disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer"
+                          className="flex-1 px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-black disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-emerald-500/20"
                         >
                           {isSubmittingBooking ? (
                             <>
-                              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                              RECORDING PAYMENT...
+                              <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                              CONFIRMING PAYMENT...
                             </>
                           ) : (
                             <>
-                              <Lock className="w-4 h-4 text-emerald-100" />
-                              SUBMIT PAYMENT &amp; REQUEST VERIFICATION
+                              <CheckCircle2 className="w-4 h-4 text-black" />
+                              I HAVE MADE THE PAYMENT — CONFIRM BOOKING
                             </>
                           )}
                         </button>
@@ -3122,24 +3120,46 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                   );
                 })()}
 
-                {/* STEP 3: Booking Success — Payment Receipt Awaiting Verification */}
+                {/* STEP 3: Booking Success — Card Payment Confirmed or Pending */}
                 {bookingStep === "success" && completedBooking && (
                   <div className="space-y-6 text-center py-6">
-                    <div className="w-16 h-16 bg-amber-500/10 rounded-full flex items-center justify-center mx-auto border border-amber-500/20">
-                      <Clock className="w-10 h-10 text-amber-400 animate-pulse" />
-                    </div>
+                    {completedBooking.status === "approved" ? (
+                      <>
+                        <div className="w-16 h-16 bg-emerald-500/15 rounded-full flex items-center justify-center mx-auto border border-emerald-500/35">
+                          <CheckCircle2 className="w-10 h-10 text-emerald-400" />
+                        </div>
 
-                    <div>
-                      <span className="px-3 py-1 bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-black uppercase tracking-widest rounded-full">
-                        PAYMENT RECEIPT SUBMITTED · AWAITING VERIFICATION
-                      </span>
-                      <h4 className="text-xl font-black italic uppercase tracking-tighter text-white mt-2">
-                        PAYMENT RECEIPT AWAITING VERIFICATION
-                      </h4>
-                      <p className="text-xs text-zinc-300 font-medium max-w-md mx-auto mt-1 leading-relaxed">
-                        Your proof of payment has been submitted to the administrator for review. Once your receipt is verified, your pass will be approved and activated.
-                      </p>
-                    </div>
+                        <div>
+                          <span className="px-3 py-1 bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 text-[10px] font-black uppercase tracking-widest rounded-full">
+                            CARD PAYMENT CONFIRMED · OFFICIAL PASS ACTIVE
+                          </span>
+                          <h4 className="text-xl font-black italic uppercase tracking-tighter text-white mt-2">
+                            EXPERIENCE RESERVATION CONFIRMED
+                          </h4>
+                          <p className="text-xs text-zinc-300 font-medium max-w-md mx-auto mt-1 leading-relaxed">
+                            Your card payment has been confirmed and your official digital pass is active. You can download your pass PDF below anytime.
+                          </p>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="w-16 h-16 bg-amber-500/10 rounded-full flex items-center justify-center mx-auto border border-amber-500/20">
+                          <Clock className="w-10 h-10 text-amber-400 animate-pulse" />
+                        </div>
+
+                        <div>
+                          <span className="px-3 py-1 bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-black uppercase tracking-widest rounded-full">
+                            PAYMENT RECEIPT SUBMITTED · AWAITING VERIFICATION
+                          </span>
+                          <h4 className="text-xl font-black italic uppercase tracking-tighter text-white mt-2">
+                            PAYMENT RECEIPT AWAITING VERIFICATION
+                          </h4>
+                          <p className="text-xs text-zinc-300 font-medium max-w-md mx-auto mt-1 leading-relaxed">
+                            Your proof of payment has been submitted to the administrator for review. Once your receipt is verified, your pass will be approved and activated.
+                          </p>
+                        </div>
+                      </>
+                    )}
 
                     {/* Virtual Box Office Ticket */}
                     <div className="max-w-md mx-auto bg-zinc-900 rounded-[2.5rem] border border-white/5 overflow-hidden shadow-2xl">
@@ -3151,8 +3171,13 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             {completedBooking.experienceTitle || "NFL ARENA PASS"}
                           </h5>
                         </div>
-                        <span className="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-400 text-black">
-                          Pending Approval
+                        <span className={cn(
+                          "px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider",
+                          completedBooking.status === "approved"
+                            ? "bg-emerald-400 text-black"
+                            : "bg-amber-400 text-black"
+                        )}>
+                          {completedBooking.status === "approved" ? "Confirmed" : "Pending Approval"}
                         </span>
                       </div>
 

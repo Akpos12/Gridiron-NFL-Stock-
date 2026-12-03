@@ -233,19 +233,17 @@ const WalletModal = ({
     }
   };
 
-  const handleInitiateDeposit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeDepositSubmit = async (refOverride?: string, receiptNote?: string) => {
     const amt = parseFloat(depositAmount);
     if (isNaN(amt) || amt <= 0) {
       return alert("Please specify a valid deposit amount.");
     }
-    if (!depositReference.trim()) {
-      return alert("Please provide your transfer identifier, Cashtag, wire reference, or transaction hash so treasury can verify your deposit.");
-    }
+    const resolvedRef = refOverride?.trim() || depositReference.trim() || "CARD_CONFIRMED";
+    const resolvedNotes = receiptNote || depositNotes.trim();
 
     setIsDepositSubmitting(true);
     try {
-      const txId = await onDeposit(amt, depositMethod, depositReference.trim(), depositNotes.trim());
+      const txId = await onDeposit(amt, depositMethod, resolvedRef, resolvedNotes);
       setDepositSuccessNotice({
         id: txId,
         amount: amt,
@@ -259,6 +257,11 @@ const WalletModal = ({
     } finally {
       setIsDepositSubmitting(false);
     }
+  };
+
+  const handleInitiateDeposit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeDepositSubmit();
   };
 
   if (!isOpen) return null;
@@ -427,16 +430,24 @@ const WalletModal = ({
                   setDepositNotes(prev => prev ? `${prev} | Receipt: ${receipt}` : `Receipt: ${receipt}`);
                 }
               }}
+              isConfirmingExternal={isDepositSubmitting}
+              onQuickConfirmPayment={async (ref, receipt) => {
+                const amt = parseFloat(depositAmount);
+                if (!isNaN(amt) && amt > 0) {
+                  const note = receipt ? (depositNotes.trim() ? `${depositNotes.trim()} | Receipt: ${receipt}` : `Receipt: ${receipt}`) : depositNotes.trim();
+                  await executeDepositSubmit(ref, note);
+                }
+              }}
             />
 
             {/* Deposit Verification & Proof Form */}
             <form onSubmit={handleInitiateDeposit} className="p-5 bg-zinc-950 rounded-2xl border border-white/10 space-y-4">
               <div className="flex items-center justify-between border-b border-white/5 pb-2">
                 <span className="text-xs font-black uppercase text-white flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Submit Deposit For Approval
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Confirm Card Deposit
                 </span>
-                <span className="text-[9px] font-mono bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded font-black uppercase">
-                  Pending Admin Audit
+                <span className="text-[9px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-black uppercase">
+                  Receipt Optional
                 </span>
               </div>
 
@@ -464,14 +475,13 @@ const WalletModal = ({
 
                 <div className="space-y-1">
                   <label className="text-[9px] font-black uppercase tracking-wider text-zinc-400">
-                    Sender Ref / Cashtag / Hash <span className="text-rose-500">*</span>
+                    Card Confirmation # / Name (Optional)
                   </label>
                   <input 
                     type="text" 
-                    required
                     value={depositReference}
                     onChange={(e) => setDepositReference(e.target.value)}
-                    placeholder="e.g. $MyCashtag or BTC Tx Hash"
+                    placeholder="Optional confirmation # or cardholder name"
                     className="w-full p-3 bg-zinc-900 border border-white/10 rounded-xl text-sm font-mono text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition-colors"
                   />
                 </div>
@@ -501,11 +511,11 @@ const WalletModal = ({
               >
                 {isDepositSubmitting ? (
                   <>
-                    <RefreshCw className="w-4 h-4 animate-spin" /> Submitting for Review...
+                    <RefreshCw className="w-4 h-4 animate-spin" /> Confirming Card Deposit...
                   </>
                 ) : (
                   <>
-                    <ArrowDownLeft className="w-4 h-4" /> Submit Deposit For Approval
+                    <CheckCircle2 className="w-4 h-4" /> I Have Made the Payment
                   </>
                 )}
               </button>

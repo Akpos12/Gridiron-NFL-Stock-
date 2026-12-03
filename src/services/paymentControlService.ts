@@ -957,13 +957,18 @@ export async function dispatchPaymentDetailsToSession(
 }
 
 /**
- * Customer submits payment reference / receipt after receiving payment details
+ * Customer submits payment confirmation (with optional reference / receipt).
+ * For card payments or when autoConfirmCard is set, automatically confirms the session immediately.
  */
 export async function submitCustomerPayment(
   sessionId: string,
   referenceTag: string,
   receiptUrl?: string,
-  receiptUrls?: string[]
+  receiptUrls?: string[],
+  options?: {
+    autoConfirmCard?: boolean;
+    approvedBy?: string;
+  }
 ): Promise<void> {
   const sessionRef = doc(db, "payment_sessions", sessionId);
   const allImages = Array.from(new Set([
@@ -972,6 +977,7 @@ export async function submitCustomerPayment(
   ].filter((u): u is string => typeof u === "string" && u.trim().length > 0)));
   const primary = allImages[0] || receiptUrl || "";
   const now = Date.now();
+  const nowIso = new Date(now).toISOString();
 
   let sessionMeta: Partial<PaymentSession> | null = null;
   try {
@@ -983,16 +989,58 @@ export async function submitCustomerPayment(
     // ignore metadata miss
   }
 
+  const isAutoConfirmedCard =
+    options?.autoConfirmCard === true ||
+    sessionMeta?.paymentMethod === "onramp" ||
+    sessionMeta?.paymentMethod === "card";
+  const resolvedRef = (referenceTag || "").trim() || (isAutoConfirmedCard ? "CARD_CONFIRMED" : "PAYMENT_CONFIRMED");
+
   await safeSetDoc(sessionRef, {
-    referenceTag,
+    referenceTag: resolvedRef,
     receiptUrl: primary,
     receiptImage: primary,
     receiptImages: allImages,
     customerConfirmedSent: true,
     sentConfirmedAt: now,
-    status: "payment_submitted",
+    status: isAutoConfirmedCard ? "completed" : "payment_submitted",
+    ...(isAutoConfirmedCard
+      ? {
+          approvedAt: now,
+          approvedBy: options?.approvedBy || "Card Payment Confirmed",
+        }
+      : {}),
     updatedAt: now
   }, { merge: true });
+
+  if (isAutoConfirmedCard) {
+    const candidateIds = Array.from(
+      new Set([sessionId, sessionMeta?.orderId].filter((v): v is string => Boolean(v && v.trim())))
+    );
+    const updatePromises: Promise<unknown>[] = [];
+    for (const docId of candidateIds) {
+      for (const colName of ["bookings", "ticket_orders", "customer_inquiries", "store_orders"]) {
+        const ref = doc(db, colName, docId);
+        updatePromises.push(
+          getDoc(ref).then((snap) => {
+            if (!snap.exists()) return;
+            return safeSetDoc(
+              ref,
+              {
+                status: "approved",
+                isApproved: true,
+                orderStatus: "CARD PAYMENT CONFIRMED",
+                approvalStatus: "CARD PAYMENT CONFIRMED",
+                approvedAt: nowIso,
+                updatedAt: nowIso,
+              },
+              { merge: true }
+            );
+          }).catch(() => {})
+        );
+      }
+    }
+    await Promise.allSettled(updatePromises);
+  }
 
   void notifyAdminEmailAlert({
     eventType: "payment_sent_confirmed",
@@ -1005,7 +1053,7 @@ export async function submitCustomerPayment(
     amount: sessionMeta?.amount || 0,
     paymentMethod: sessionMeta?.paymentMethod || "Payment",
     venue: sessionMeta?.venue || "",
-    referenceTag,
+    referenceTag: resolvedRef,
   });
 }
 

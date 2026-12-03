@@ -243,28 +243,38 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     if (onOrderSuccess) onOrderSuccess(payload);
   };
 
-  const handleSubmitOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeSubmitMerchandiseOrder = async (overrideProof?: {
+    ref?: string;
+    receipts?: string[];
+  }) => {
     if (!validateShippingFields()) return;
-
-    if (!receiptImage && (!receiptImages || receiptImages.length === 0) && !paymentRef.trim()) {
-      setFormError("Please attach a screenshot or confirmation receipt of your Debit / Credit Card payment to authorize dispatch.");
-      return;
-    }
 
     setIsSubmitting(true);
 
     try {
-      const activeReceipts = receiptImages.length > 0 ? receiptImages : (receiptImage ? [receiptImage] : []);
-      const resolvedRef = paymentRef.trim() || "RECEIPT_ATTACHED";
+      const activeReceipts =
+        overrideProof?.receipts && overrideProof.receipts.length > 0
+          ? overrideProof.receipts
+          : receiptImages.length > 0
+          ? receiptImages
+          : receiptImage
+          ? [receiptImage]
+          : [];
+      const resolvedRef =
+        overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
 
-      await persistMerchandiseOrder("onramp", resolvedRef, activeReceipts, false);
+      await persistMerchandiseOrder("onramp", resolvedRef, activeReceipts, true);
     } catch (err: any) {
       console.error("Order submission error:", err);
       setFormError(`Unable to save your order: ${err.message || String(err)}`);
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmitOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeSubmitMerchandiseOrder();
   };
 
   return (
@@ -328,8 +338,8 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                   </span>
                 </div>
                 <div className="flex justify-between pt-1">
-                  <span className="text-zinc-500 font-bold uppercase">Tracking Status:</span>
-                  <span className="text-amber-400 font-black uppercase">Pending Courier Verification</span>
+                  <span className="text-zinc-500 font-bold uppercase">Order Status:</span>
+                  <span className="text-emerald-400 font-black uppercase">Card Confirmed · Preparing Dispatch</span>
                 </div>
               </div>
 
@@ -697,15 +707,19 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                           setReceiptImages(prev => Array.from(new Set([receipt, ...prev])));
                         }
                       }}
+                      isConfirmingExternal={isSubmitting}
+                      onQuickConfirmPayment={async (ref, _receipt, all) => {
+                        await executeSubmitMerchandiseOrder({ ref, receipts: all });
+                      }}
                     />
                   </div>
 
-                  {/* SECTION 3: UPLOAD RECEIPT OPTION */}
+                  {/* SECTION 3: OPTIONAL RECEIPT UPLOAD */}
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 border-b border-white/10 pb-2">
                       <FileText className="w-4 h-4 text-blue-400" />
                       <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                        Upload Card Payment Proof or Confirmation Screenshot
+                        Optional: Attach Card Payment Receipt (If Provided)
                       </h4>
                     </div>
 
@@ -715,8 +729,8 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                       onChange={setReceiptImage}
                       onValuesChange={setReceiptImages}
                       required={false}
-                      label="Attach Debit / Credit Card Receipt Screenshot (1 Image)"
-                      subtitle="Attach 1 clear screenshot confirming your card payment."
+                      label="Optional: Attach Debit / Credit Card Receipt Screenshot"
+                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
                       maxFiles={1}
                     />
                   </div>
@@ -729,23 +743,23 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                     </div>
                   )}
 
-                  {/* Submit Button (Non-Stripe channels) */}
+                  {/* Submit Button */}
                   {paymentMethod !== "card" && (
                     <div className="pt-2">
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black text-xs uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 transition-all shadow-xl shadow-emerald-600/20 cursor-pointer"
+                        className="w-full py-4 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 transition-all shadow-xl shadow-emerald-500/20 cursor-pointer"
                       >
                         {isSubmitting ? (
                           <>
-                            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            <span>Transmitting Order to Vault Dispatch...</span>
+                            <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                            <span>Confirming Card Payment...</span>
                           </>
                         ) : (
                           <>
-                            <Lock className="w-4 h-4" />
-                            <span>Submit &amp; Confirm Signed Memorabilia Order (${finalTotal.toFixed(2)})</span>
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>I Have Made the Payment — Confirm Order (${finalTotal.toFixed(2)})</span>
                           </>
                         )}
                       </button>

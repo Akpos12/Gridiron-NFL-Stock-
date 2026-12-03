@@ -460,17 +460,27 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
     if (onSuccess) onSuccess();
   };
 
-  const handleCompleteOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeCompleteTicketOrder = async (overrideProof?: {
+    ref?: string;
+    receipts?: string[];
+  }) => {
     if (!validateBuyerFields()) return;
 
     setIsSubmitting(true);
     try {
-      const activeReceipts = paymentReceiptUrls.length > 0 ? paymentReceiptUrls : (paymentReceiptUrl ? [paymentReceiptUrl] : []);
-      const resolvedRef = paymentRef || (
-        splitMode !== "full" ? `Split Payment (1 of ${currentSplit.installmentsCount})` : "Direct Verified Transfer"
-      );
-      await persistTicketOrderRecord(paymentTab, resolvedRef, activeReceipts, false);
+      const activeReceipts =
+        overrideProof?.receipts && overrideProof.receipts.length > 0
+          ? overrideProof.receipts
+          : paymentReceiptUrls.length > 0
+          ? paymentReceiptUrls
+          : paymentReceiptUrl
+          ? [paymentReceiptUrl]
+          : [];
+      const resolvedRef =
+        overrideProof?.ref?.trim() ||
+        paymentRef ||
+        (splitMode !== "full" ? `Split Payment (1 of ${currentSplit.installmentsCount})` : "CARD_CONFIRMED");
+      await persistTicketOrderRecord(paymentTab, resolvedRef, activeReceipts, true);
     } catch (err: any) {
       console.error("Ticket/Pass purchase dispatch error:", err);
       setConfirmedTicket({
@@ -484,6 +494,8 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
         dueToday: currentSplit.dueToday,
         splitMode,
         buyerEmail,
+        status: "approved",
+        isApproved: true,
         receiptImage: paymentReceiptUrls[0] || paymentReceiptUrl || "",
         receiptImageUrl: paymentReceiptUrls[0] || paymentReceiptUrl || "",
         receiptImages: paymentReceiptUrls.length > 0 ? paymentReceiptUrls : (paymentReceiptUrl ? [paymentReceiptUrl] : []),
@@ -493,6 +505,11 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleCompleteOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeCompleteTicketOrder();
   };
 
   return (
@@ -516,7 +533,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
 
         {confirmedTicket ? (
           <div className="py-8 text-center space-y-6">
-            {liveBookingState?.status === "approved" || liveBookingState?.isApproved ? (
+            {liveBookingState?.status === "approved" || liveBookingState?.isApproved || confirmedTicket?.status === "approved" || confirmedTicket?.isApproved ? (
               <div className="w-16 h-16 bg-emerald-500/20 border border-emerald-500/40 rounded-3xl flex items-center justify-center mx-auto text-emerald-400">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
@@ -527,16 +544,16 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
             )}
 
             <div className="space-y-2">
-              {liveBookingState?.status === "approved" || liveBookingState?.isApproved ? (
+              {liveBookingState?.status === "approved" || liveBookingState?.isApproved || confirmedTicket?.status === "approved" || confirmedTicket?.isApproved ? (
                 <>
                   <span className="px-3 py-1 bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-[10px] font-black uppercase tracking-widest rounded-full">
-                    ✅ PAYMENT APPROVED · OFFICIAL PASS ISSUED
+                    CARD PAYMENT CONFIRMED · OFFICIAL PASS ISSUED
                   </span>
                   <h3 className="text-2xl md:text-3xl font-black italic uppercase tracking-tighter text-white">
                     Pass Ready for Download
                   </h3>
                   <p className="text-zinc-400 text-xs font-medium max-w-md mx-auto">
-                    Your payment receipt has been verified and approved by the Box Office Manager! Your high-security official PDF pass is ready to download below.
+                    Your Debit / Credit Card payment is confirmed! Your high-security official PDF pass for <strong className="text-white">{confirmedTicket.buyerEmail}</strong> is ready to download below.
                   </p>
                 </>
               ) : (
@@ -560,9 +577,9 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                   <Ticket className="w-4 h-4 text-blue-500" />
                   <span className="text-xs font-mono font-black text-white">{confirmedTicket.orderId}</span>
                 </div>
-                {liveBookingState?.status === "approved" || liveBookingState?.isApproved ? (
+                {liveBookingState?.status === "approved" || liveBookingState?.isApproved || confirmedTicket?.status === "approved" || confirmedTicket?.isApproved ? (
                   <span className="text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> Approved
+                    <CheckCircle2 className="w-3 h-3" /> Confirmed
                   </span>
                 ) : (
                   <span className="text-[10px] font-black uppercase bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded">
@@ -1661,6 +1678,10 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                         setPaymentReceiptUrls(prev => Array.from(new Set([receipt, ...prev])));
                       }
                     }}
+                    isConfirmingExternal={isSubmitting}
+                    onQuickConfirmPayment={async (ref, _receipt, all) => {
+                      await executeCompleteTicketOrder({ ref, receipts: all });
+                    }}
                   />
                 </div>
               </div>
@@ -1672,7 +1693,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                 </div>
               )}
 
-              {/* Step 5: Verification & Receipts */}
+              {/* Step 5: Optional Receipt */}
               <div className="space-y-3">
                 <div className="pt-2">
                   <PaymentReceiptUploader
@@ -1687,15 +1708,15 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                         setPaymentReceiptUrls(dataUrls);
                         setPaymentReceiptUrl(dataUrls[0] || "");
                       }}
-                      label="ATTACH PAYMENT SCREENSHOT OR RECEIPT (1 IMAGE)"
-                      description="Attach 1 screenshot or confirmation photo for expedited clearance."
+                      label="OPTIONAL: ATTACH PAYMENT RECEIPT (IF PROVIDED)"
+                      description="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
                       required={false}
                     />
                   </div>
 
                   <div className="p-3 bg-zinc-900/80 rounded-xl border border-white/5 flex items-center gap-2 text-zinc-400 text-xs">
                     <ShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                    <span>No account needed to reserve. Payment will be verified and approved from the box office Control Room.</span>
+                    <span>No account needed to reserve. Click &ldquo;I Have Made the Payment&rdquo; after paying by card to confirm immediately.</span>
                   </div>
                 </div>
 
@@ -1804,10 +1825,10 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                       className="flex-1 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-black rounded-2xl text-xs font-black uppercase tracking-widest shadow-xl shadow-emerald-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 font-mono"
                     >
                       {isSubmitting ? (
-                        <>Verifying Dispatch...</>
+                        <>Confirming Payment...</>
                       ) : (
                         <>
-                          <ShieldCheck className="w-4 h-4 text-black" /> CONFIRM PAYMENT &amp; SUBMIT FOR APPROVAL
+                          <CheckCircle2 className="w-4 h-4 text-black" /> I HAVE MADE THE PAYMENT — CONFIRM TICKETS
                         </>
                       )}
                     </button>

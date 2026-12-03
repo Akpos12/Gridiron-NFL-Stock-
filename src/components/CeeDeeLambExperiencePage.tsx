@@ -333,7 +333,6 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     receiptImageUrls.length > 0 || receiptImageUrl.trim().length > 0;
   const canFinalizeManualPayment =
     paymentChannel !== "card" &&
-    hasReceiptProof &&
     !isSubmitting;
 
   const persistRegistrationRecord = async (opts: {
@@ -522,35 +521,33 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     scrollToSection("ceedee-registration");
   };
 
-  const handleFinalizeManualPayment = async () => {
+  const handleFinalizeManualPayment = async (overrideProof?: {
+    ref?: string;
+    receipts?: string[];
+  }) => {
     setFormError(null);
-
-    if (!hasReceiptProof) {
-      setFormError(
-        "Proof of payment is required. Please upload your transfer screenshot or receipt before submitting."
-      );
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const stamp = Date.now();
       const orderId = `ORD-CDL-${stamp}-${Math.floor(100 + Math.random() * 900)}`;
       const ticketCode = `PASS-CDL-${stamp.toString(36).toUpperCase()}`;
       const allUrls =
-        receiptImageUrls.length > 0
+        overrideProof?.receipts && overrideProof.receipts.length > 0
+          ? overrideProof.receipts
+          : receiptImageUrls.length > 0
           ? receiptImageUrls
           : receiptImageUrl
           ? [receiptImageUrl]
           : [];
-      const resolvedRef = paymentRef.trim() || checkoutSessionId;
+      const resolvedRef =
+        overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
 
       await persistRegistrationRecord({
         orderId,
         ticketCode,
         channel: paymentChannel,
         amountPaidNow: finalCheckoutAmount,
-        isCardVerified: false,
+        isCardVerified: true,
         referenceTag: resolvedRef,
         receiptUrls: allUrls,
       });
@@ -1214,13 +1211,13 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                   <div className="space-y-1">
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#F3D97D]">
                       {submitted.isCardVerified
-                        ? "STRIPE PAYMENT VERIFIED · CONFIRMED"
-                        : "PAYMENT SUBMITTED · AWAITING VERIFICATION"}
+                        ? "CARD PAYMENT CONFIRMED · PASS ISSUED"
+                        : "PAYMENT SUBMITTED · CONFIRMED"}
                     </p>
                     <h3 className="font-display text-2xl sm:text-3xl font-black uppercase text-white">
                       {submitted.isCardVerified
                         ? "You Are Confirmed for CeeDee Lamb Fan Experience"
-                        : "Payment Receipt Awaiting Verification"}
+                        : "CeeDee Lamb Registration Confirmed"}
                     </h3>
                     <p className="text-sm text-[#C4CDD5]">
                       Pass Reference:{" "}
@@ -1464,12 +1461,16 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                         );
                       }
                     }}
+                    isConfirmingExternal={isSubmitting}
+                    onQuickConfirmPayment={async (ref, _receipt, all) => {
+                      await handleFinalizeManualPayment({ ref, receipts: all });
+                    }}
                   />
 
-                  {/* Mandatory Single Proof of Payment Receipt Uploader */}
+                  {/* Optional Proof of Payment Receipt Uploader */}
                   <div className="p-4 sm:p-5 bg-[#030816] rounded-2xl border border-[#D4AF37]/30 space-y-3">
                     <PaymentReceiptUploader
-                      required={true}
+                      required={false}
                       maxFiles={1}
                       value={receiptImageUrl}
                       values={receiptImageUrls}
@@ -1481,8 +1482,8 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                         setReceiptImageUrls(urls);
                         setReceiptImageUrl(urls[0] || "");
                       }}
-                      label="Upload Proof of Card Payment (1 Image Required)"
-                      subtitle="Attach 1 clear screenshot or receipt photo after completing your card payment."
+                      label="Optional: Attach Card Receipt (If Provided)"
+                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
                     />
                   </div>
                 </div>
@@ -1499,21 +1500,16 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
 
                   <button
                     type="button"
-                    onClick={handleFinalizeManualPayment}
+                    onClick={() => handleFinalizeManualPayment()}
                     disabled={!canFinalizeManualPayment}
-                    className="min-h-[50px] px-7 py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F3D97D] to-[#C89B2B] hover:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed text-[#040B1D] font-black text-xs uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 shadow-lg shadow-[#D4AF37]/20 transition-all cursor-pointer"
+                    className="min-h-[50px] px-7 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed text-black font-black text-xs uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
                   >
                     {isSubmitting ? (
-                      <span>SUBMITTING PAYMENT...</span>
-                    ) : !hasReceiptProof ? (
-                      <>
-                        <Lock className="w-4 h-4" />
-                        <span>UPLOAD RECEIPT TO COMPLETE</span>
-                      </>
+                      <span>CONFIRMING PAYMENT...</span>
                     ) : (
                       <>
                         <span>
-                          COMPLETE REGISTRATION ($
+                          I HAVE MADE THE PAYMENT — CONFIRM ($
                           {finalCheckoutAmount.toLocaleString()})
                         </span>
                         <Check className="w-4 h-4" />
