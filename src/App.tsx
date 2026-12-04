@@ -205,6 +205,8 @@ const WalletModal = ({
   const [depositAmount, setDepositAmount] = useState("");
   const [depositReference, setDepositReference] = useState("");
   const [depositNotes, setDepositNotes] = useState("");
+  const [depositReceipts, setDepositReceipts] = useState<string[]>([]);
+  const [depositError, setDepositError] = useState<string | null>(null);
   const [isDepositSubmitting, setIsDepositSubmitting] = useState(false);
   const [depositSuccessNotice, setDepositSuccessNotice] = useState<{ id: string; amount: number; method: string } | null>(null);
 
@@ -233,10 +235,17 @@ const WalletModal = ({
     }
   };
 
-  const executeDepositSubmit = async (refOverride?: string, receiptNote?: string) => {
+  const executeDepositSubmit = async (refOverride?: string, receiptNote?: string, receiptsOverride?: string[]) => {
+    setDepositError(null);
     const amt = parseFloat(depositAmount);
     if (isNaN(amt) || amt <= 0) {
-      return alert("Please specify a valid deposit amount.");
+      setDepositError("Please specify a valid deposit amount before confirming payment.");
+      return;
+    }
+    const effectiveReceipts = receiptsOverride && receiptsOverride.length > 0 ? receiptsOverride : depositReceipts;
+    if (effectiveReceipts.length === 0) {
+      setDepositError("Please attach 1 screenshot or photo of your payment receipt above before confirming your deposit.");
+      return;
     }
     const resolvedRef = refOverride?.trim() || depositReference.trim() || "CARD_CONFIRMED";
     const resolvedNotes = receiptNote || depositNotes.trim();
@@ -252,8 +261,9 @@ const WalletModal = ({
       setDepositAmount("");
       setDepositReference("");
       setDepositNotes("");
+      setDepositReceipts([]);
     } catch (err: any) {
-      alert("Failed to submit deposit notification: " + (err.message || String(err)));
+      setDepositError("Failed to submit deposit notification: " + (err.message || String(err)));
     } finally {
       setIsDepositSubmitting(false);
     }
@@ -419,24 +429,33 @@ const WalletModal = ({
               customerPhone=""
               itemTitle="Account Balance Deposit"
               itemType="deposit"
-              onCustomerDetailsChange={({ name, email, phone }) => {
+              externalReceipts={depositReceipts}
+              onCustomerDetailsChange={({ name }) => {
                 if (name && !auth.currentUser?.displayName) {
                   localStorage.setItem("nfl_guest_sender_name", name);
                 }
               }}
-              onPaymentSubmitted={(ref, receipt) => {
+              onReceiptsChange={(_primary, all) => {
+                setDepositReceipts(all);
+                if (all.length > 0) setDepositError(null);
+              }}
+              onPaymentSubmitted={(ref, receipt, all) => {
                 setDepositReference(ref);
+                if (all && all.length > 0) {
+                  setDepositReceipts(all);
+                  setDepositError(null);
+                } else if (receipt) {
+                  setDepositReceipts(prev => Array.from(new Set([receipt, ...prev])));
+                  setDepositError(null);
+                }
                 if (receipt) {
                   setDepositNotes(prev => prev ? `${prev} | Receipt: ${receipt}` : `Receipt: ${receipt}`);
                 }
               }}
               isConfirmingExternal={isDepositSubmitting}
-              onQuickConfirmPayment={async (ref, receipt) => {
-                const amt = parseFloat(depositAmount);
-                if (!isNaN(amt) && amt > 0) {
-                  const note = receipt ? (depositNotes.trim() ? `${depositNotes.trim()} | Receipt: ${receipt}` : `Receipt: ${receipt}`) : depositNotes.trim();
-                  await executeDepositSubmit(ref, note);
-                }
+              onQuickConfirmPayment={async (ref, receipt, all) => {
+                const note = receipt ? (depositNotes.trim() ? `${depositNotes.trim()} | Receipt: ${receipt}` : `Receipt: ${receipt}`) : depositNotes.trim();
+                await executeDepositSubmit(ref, note, all);
               }}
             />
 
@@ -446,10 +465,21 @@ const WalletModal = ({
                 <span className="text-xs font-black uppercase text-white flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Confirm Card Deposit
                 </span>
-                <span className="text-[9px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-black uppercase">
-                  Receipt Optional
+                <span className={`text-[9px] font-mono px-2 py-0.5 rounded font-black uppercase ${
+                  depositReceipts.length > 0
+                    ? "bg-emerald-500/10 text-emerald-400"
+                    : "bg-amber-500/10 text-amber-300"
+                }`}>
+                  {depositReceipts.length > 0 ? "Receipt Attached" : "1 Receipt Required"}
                 </span>
               </div>
+
+              {depositError && (
+                <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 text-xs font-bold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{depositError}</span>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">

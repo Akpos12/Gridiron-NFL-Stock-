@@ -486,6 +486,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   const canSubmitInquiry =
     hasRequiredProfileFields &&
     hasSelectedSupportedPayment &&
+    hasReceiptProof &&
     !isSubmitting;
 
   const handleFinalizeInquiry = async (
@@ -517,6 +518,12 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         : receiptImageUrl
         ? [receiptImageUrl]
         : [];
+
+    if (effectiveReceipts.length === 0) {
+      setFormError("Please upload 1 screenshot or photo of your payment receipt before confirming payment.");
+      return;
+    }
+
     const resolvedPaymentRef =
       overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
 
@@ -1780,19 +1787,23 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                   }
                   itemType="experience"
                   hideReceiptSection={true}
+                  externalReceipts={receiptImageUrls.length > 0 ? receiptImageUrls : receiptImageUrl ? [receiptImageUrl] : []}
                   onReferenceChange={(ref) => setPaymentRef(ref)}
                   onReceiptsChange={(primary, all) => {
                     setReceiptImageUrl(primary);
                     setReceiptImageUrls(all);
+                    if (all.length > 0) setFormError(null);
                   }}
                   onPaymentSubmitted={(ref, receipt, all) => {
                     if (ref) setPaymentRef(ref);
                     if (all && all.length > 0) {
                       setReceiptImageUrl(all[0]);
                       setReceiptImageUrls(all);
+                      setFormError(null);
                     } else if (receipt) {
                       setReceiptImageUrl(receipt);
                       setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
+                      setFormError(null);
                     }
                   }}
                   isConfirmingExternal={isSubmitting}
@@ -1801,30 +1812,32 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                   }}
                 />
 
-                {/* Optional Receipt Uploader (Not Required) */}
+                {/* Required Receipt Uploader (1 Receipt Screenshot) */}
                 <div className="p-4 sm:p-5 bg-zinc-900/80 rounded-3xl border border-white/10 space-y-3">
                   <PaymentReceiptUploader
-                    required={false}
+                    required={true}
                     maxFiles={1}
                     value={receiptImageUrl}
                     values={receiptImageUrls}
                     onChange={(url) => {
                       setReceiptImageUrl(url);
                       if (!url) setReceiptImageUrls([]);
+                      else setFormError(null);
                     }}
                     onValuesChange={(urls) => {
                       setReceiptImageUrls(urls);
                       setReceiptImageUrl(urls[0] || "");
+                      if (urls.length > 0) setFormError(null);
                     }}
-                    label="Optional: Attach Card Payment Receipt (If Provided)"
-                    subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or submit below for Control Room verification."
+                    label="Required: Attach Payment Receipt Screenshot"
+                    subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
                   />
                 </div>
               </div>
 
               {paymentMethod && (
                 <>
-                  {!isPublicCeeDeeMeetGreet && (
+                  {!isPublicCeeDeeMeetGreet ? (
                     <div className="p-4 rounded-2xl bg-zinc-900/70 border border-white/10 space-y-2 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-black uppercase tracking-wider text-zinc-300">
@@ -1852,11 +1865,21 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                           <CheckCircle2 className={cn("w-3.5 h-3.5 shrink-0", hasSelectedSupportedPayment ? "text-emerald-400" : "text-zinc-600")} />
                           <span>${finalPrice} Card Selected</span>
                         </div>
-                        <div className="px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5 bg-emerald-500/10 border-emerald-500/20 text-emerald-300">
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-                          <span>{hasReceiptProof ? "Receipt Attached" : "Receipt Optional"}</span>
+                        <div className={cn(
+                          "px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5",
+                          hasReceiptProof
+                            ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300"
+                            : "bg-amber-500/10 border-amber-500/25 text-amber-300"
+                        )}>
+                          <CheckCircle2 className={cn("w-3.5 h-3.5 shrink-0", hasReceiptProof ? "text-emerald-400" : "text-amber-400")} />
+                          <span>{hasReceiptProof ? "Receipt Attached" : "1 Receipt Required"}</span>
                         </div>
                       </div>
+                    </div>
+                  ) : !hasReceiptProof && !isSubmitting && (
+                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>Please upload 1 payment receipt screenshot above before confirming payment.</span>
                     </div>
                   )}
 

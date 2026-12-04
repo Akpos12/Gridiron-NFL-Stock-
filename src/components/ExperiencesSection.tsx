@@ -1100,6 +1100,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
         shippingAddress.zipCode.trim().length > 0));
   const canSubmitExperienceBooking =
     hasRequiredExperienceFields &&
+    hasExperienceReceipt &&
     !isSubmittingBooking;
 
   const validateExperienceFieldsForStripe = () => {
@@ -1295,18 +1296,23 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     if (!selectedExp) return;
     if (!validateExperienceFieldsForStripe()) return;
 
+    const bookingReceipts =
+      overrideProof?.receipts && overrideProof.receipts.length > 0
+        ? overrideProof.receipts
+        : receiptImageUrls.length > 0
+        ? receiptImageUrls
+        : receiptImageUrl
+        ? [receiptImageUrl]
+        : [];
+    if (bookingReceipts.length === 0) {
+      setBookingError("Please upload 1 screenshot or photo of your payment receipt before clicking 'I Have Made the Payment'.");
+      return;
+    }
+
     setIsSubmittingBooking(true);
     setBookingError("");
 
     try {
-      const bookingReceipts =
-        overrideProof?.receipts && overrideProof.receipts.length > 0
-          ? overrideProof.receipts
-          : receiptImageUrls.length > 0
-          ? receiptImageUrls
-          : receiptImageUrl
-          ? [receiptImageUrl]
-          : [];
       const resolvedRef =
         overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
 
@@ -2690,6 +2696,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             itemTitle={selectedExp.title}
                             itemType="experience"
                             hideReceiptSection={true}
+                            externalReceipts={receiptImageUrls.length > 0 ? receiptImageUrls : receiptImageUrl ? [receiptImageUrl] : []}
                             onReferenceChange={(ref) => setPaymentRef(ref)}
                             onCustomerDetailsChange={({ name, email, phone }) => {
                               if (name) setSenderName(name);
@@ -2699,15 +2706,18 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             onReceiptsChange={(primary, all) => {
                               setReceiptImageUrl(primary);
                               setReceiptImageUrls(all);
+                              if (all.length > 0) setBookingError("");
                             }}
                             onPaymentSubmitted={(ref, receipt, all) => {
                               if (ref) setPaymentRef(ref);
                               if (all && all.length > 0) {
                                 setReceiptImageUrl(all[0]);
                                 setReceiptImageUrls(all);
+                                setBookingError("");
                               } else if (receipt) {
                                 setReceiptImageUrl(receipt);
                                 setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
+                                setBookingError("");
                               }
                             }}
                             isConfirmingExternal={isSubmittingBooking}
@@ -2721,19 +2731,21 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           <>
                             <div className="pt-1">
                               <PaymentReceiptUploader
-                                required={false}
+                                required={true}
                                 maxFiles={1}
-                                label="Optional: Attach Card Payment Receipt (If Provided)"
-                                subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
+                                label="Required: Attach Payment Receipt Screenshot"
+                                subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
                                 value={receiptImageUrl}
                                 values={receiptImageUrls}
                                 onChange={(dataUrl) => {
                                   setReceiptImageUrl(dataUrl);
                                   if (!dataUrl) setReceiptImageUrls([]);
+                                  else setBookingError("");
                                 }}
                                 onValuesChange={(dataUrls) => {
                                   setReceiptImageUrls(dataUrls);
                                   setReceiptImageUrl(dataUrls[0] || "");
+                                  if (dataUrls.length > 0) setBookingError("");
                                 }}
                               />
                             </div>
@@ -2742,6 +2754,13 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
                                 <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
                                 <span>Complete all required buyer details above before confirming.</span>
+                              </div>
+                            )}
+
+                            {hasRequiredExperienceFields && !hasExperienceReceipt && !isSubmittingBooking && (
+                              <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
+                                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                                <span>Attach 1 payment receipt screenshot above before confirming booking.</span>
                               </div>
                             )}
                           </>
@@ -3065,6 +3084,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           itemTitle={selectedExp.title}
                           itemType="experience"
                           hideReceiptSection={true}
+                          externalReceipts={receiptImageUrls.length > 0 ? receiptImageUrls : receiptImageUrl ? [receiptImageUrl] : []}
                           onReferenceChange={(ref) => setPaymentRef(ref)}
                           onCustomerDetailsChange={({ name, email, phone }) => {
                             if (name) setSenderName(name);
@@ -3074,15 +3094,18 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           onReceiptsChange={(primary, all) => {
                             setReceiptImageUrl(primary);
                             setReceiptImageUrls(all);
+                            if (all.length > 0) setBookingError("");
                           }}
                           onPaymentSubmitted={(ref, receipt, all) => {
                             if (ref) setPaymentRef(ref);
                             if (all && all.length > 0) {
                               setReceiptImageUrl(all[0]);
                               setReceiptImageUrls(all);
+                              setBookingError("");
                             } else if (receipt) {
                               setReceiptImageUrl(receipt);
                               setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
+                              setBookingError("");
                             }
                           }}
                           isConfirmingExternal={isSubmittingBooking}
@@ -3094,20 +3117,22 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
                       <div className="pt-1">
                         <PaymentReceiptUploader
-                          required={false}
+                          required={true}
                           maxFiles={1}
                           value={receiptImageUrl}
                           values={receiptImageUrls}
                           onChange={(dataUrl) => {
                             setReceiptImageUrl(dataUrl);
                             if (!dataUrl) setReceiptImageUrls([]);
+                            else setBookingError("");
                           }}
                           onValuesChange={(dataUrls) => {
                             setReceiptImageUrls(dataUrls);
                             setReceiptImageUrl(dataUrls[0] || "");
+                            if (dataUrls.length > 0) setBookingError("");
                           }}
-                          label="Optional: Attach Card Payment Receipt (If Provided)"
-                          description="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below to submit for Control Room verification."
+                          label="Required: Attach Payment Receipt Screenshot"
+                          description="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
                         />
                       </div>
 
@@ -3115,6 +3140,13 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
                           <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
                           <span>Complete all required buyer details above before confirming.</span>
+                        </div>
+                      )}
+
+                      {hasRequiredExperienceFields && !hasExperienceReceipt && !isSubmittingBooking && (
+                        <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                          <span>Attach 1 payment receipt screenshot above before confirming booking.</span>
                         </div>
                       )}
 

@@ -480,16 +480,22 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
   }) => {
     if (!validateBuyerFields()) return;
 
+    const activeReceipts =
+      overrideProof?.receipts && overrideProof.receipts.length > 0
+        ? overrideProof.receipts
+        : paymentReceiptUrls.length > 0
+        ? paymentReceiptUrls
+        : paymentReceiptUrl
+        ? [paymentReceiptUrl]
+        : [];
+    if (activeReceipts.length === 0) {
+      setFormError("Please upload 1 screenshot or photo of your payment receipt before clicking 'I Have Made the Payment'.");
+      return;
+    }
+
+    setFormError(null);
     setIsSubmitting(true);
     try {
-      const activeReceipts =
-        overrideProof?.receipts && overrideProof.receipts.length > 0
-          ? overrideProof.receipts
-          : paymentReceiptUrls.length > 0
-          ? paymentReceiptUrls
-          : paymentReceiptUrl
-          ? [paymentReceiptUrl]
-          : [];
       const resolvedRef =
         overrideProof?.ref?.trim() ||
         paymentRef ||
@@ -1672,6 +1678,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                     itemTitle={`${game.homeTeam} vs ${game.awayTeam} (${selectedTier.toUpperCase()} Ticket)`}
                     itemType="ticket"
                     hideReceiptSection={true}
+                    externalReceipts={paymentReceiptUrls.length > 0 ? paymentReceiptUrls : paymentReceiptUrl ? [paymentReceiptUrl] : []}
                     onReferenceChange={(ref) => setPaymentRef(ref)}
                     onCustomerDetailsChange={({ name, email, phone }) => {
                       if (name) setBuyerName(name);
@@ -1681,15 +1688,18 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                     onReceiptsChange={(primary, all) => {
                       setPaymentReceiptUrl(primary);
                       setPaymentReceiptUrls(all);
+                      if (all.length > 0) setFormError(null);
                     }}
                     onPaymentSubmitted={(ref, receipt, all) => {
                       if (ref) setPaymentRef(ref);
                       if (all && all.length > 0) {
                         setPaymentReceiptUrl(all[0]);
                         setPaymentReceiptUrls(all);
+                        setFormError(null);
                       } else if (receipt) {
                         setPaymentReceiptUrl(receipt);
                         setPaymentReceiptUrls(prev => Array.from(new Set([receipt, ...prev])));
+                        setFormError(null);
                       }
                     }}
                     isConfirmingExternal={isSubmitting}
@@ -1707,7 +1717,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                 </div>
               )}
 
-              {/* Step 5: Optional Receipt */}
+              {/* Step 5: Required Payment Receipt */}
               <div className="space-y-3">
                 <div className="pt-2">
                   <PaymentReceiptUploader
@@ -1717,20 +1727,22 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                       onChange={(dataUrl) => {
                         setPaymentReceiptUrl(dataUrl);
                         if (!dataUrl) setPaymentReceiptUrls([]);
+                        else setFormError(null);
                       }}
                       onValuesChange={(dataUrls) => {
                         setPaymentReceiptUrls(dataUrls);
                         setPaymentReceiptUrl(dataUrls[0] || "");
+                        if (dataUrls.length > 0) setFormError(null);
                       }}
-                      label="OPTIONAL: ATTACH PAYMENT RECEIPT (IF PROVIDED)"
-                      description="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below to send for Control Room verification."
-                      required={false}
+                      label="REQUIRED: ATTACH PAYMENT RECEIPT SCREENSHOT"
+                      description="Upload 1 clear screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
+                      required={true}
                     />
                   </div>
 
                   <div className="p-3 bg-zinc-900/80 rounded-xl border border-white/5 flex items-center gap-2 text-zinc-400 text-xs">
                     <ShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                    <span>No account needed to reserve. Click &ldquo;I Have Made the Payment&rdquo; after paying by card so our Control Room can verify payment and issue your pass.</span>
+                    <span>No account needed to reserve. Attach 1 payment receipt screenshot and click &ldquo;I Have Made the Payment&rdquo; so our Control Room can verify payment and issue your pass.</span>
                   </div>
                 </div>
 

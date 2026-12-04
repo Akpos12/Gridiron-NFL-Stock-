@@ -63,6 +63,7 @@ interface CustomerPaymentWaitingTerminalProps {
   itemTitle: string;
   itemType: "ticket" | "experience" | "merchandise" | "deposit";
   hideReceiptSection?: boolean;
+  externalReceipts?: string[];
   onReferenceChange?: (referenceTag: string) => void;
   onCustomerDetailsChange?: (details: { name: string; email: string; phone: string }) => void;
   onSwitchToOnramp?: () => void;
@@ -85,6 +86,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
   itemTitle,
   itemType,
   hideReceiptSection = false,
+  externalReceipts = [],
   onReferenceChange,
   onCustomerDetailsChange,
   onSwitchToOnramp,
@@ -551,6 +553,9 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     const primary = clean[0] || "";
     setReceiptUrls(clean);
     setReceiptUrl(primary);
+    if (clean.length > 0) {
+      setSubmitError(null);
+    }
     onReceiptsChange?.(primary, clean);
     onPaymentSubmitted?.(referenceTag.trim(), primary, clean);
     const targetSessionId = activeSessionId || sessionId;
@@ -561,11 +566,32 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     }
   };
 
+  const mergedReceipts = Array.from(
+    new Set(
+      [
+        ...receiptUrls,
+        ...(receiptUrl ? [receiptUrl] : []),
+        ...externalReceipts,
+      ].filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+    )
+  );
+  const hasAnyReceipt = mergedReceipts.length > 0;
+
   const handleConfirmAndProceed = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setSubmitError(null);
-    const effectiveImgs = receiptUrls.length > 0 ? receiptUrls : (receiptUrl ? [receiptUrl] : []);
-    const primaryImg = effectiveImgs[0] || receiptUrl;
+
+    if (safeAmount > 0 && mergedReceipts.length === 0) {
+      setSubmitError(
+        hideReceiptSection
+          ? "Payment receipt required: please upload 1 screenshot or photo of your payment receipt below before clicking 'I Have Made the Payment'."
+          : "Payment receipt required: please upload 1 screenshot or photo of your payment receipt below before confirming."
+      );
+      return;
+    }
+
+    const effectiveImgs = mergedReceipts;
+    const primaryImg = effectiveImgs[0] || "";
     const isCardMethod = selectedMethod === "onramp" || selectedMethod === "card";
     const resolvedRef = referenceTag.trim() || (isCardMethod ? "CARD_CONFIRMED" : "PAYMENT_CONFIRMED");
 
@@ -1244,8 +1270,26 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                 </div>
 
                 <p className="text-[11px] text-zinc-300 leading-relaxed">
-                  Click <strong className="text-white">Enter Card Details &amp; Pay</strong> below, enter <strong className="text-white font-mono">${safeAmount.toFixed(2)}</strong> as your payment amount, complete your card payment, then return here and click <strong className="text-emerald-300">I Have Made the Payment</strong> so we can confirm it in our Control Room before issuing your pass (receipt upload is optional).
+                  Click <strong className="text-white">Enter Card Details &amp; Pay</strong> below, enter <strong className="text-white font-mono">${safeAmount.toFixed(2)}</strong> as your payment amount, complete your payment, attach <strong className="text-amber-300">1 payment receipt screenshot</strong> below, and then click <strong className="text-emerald-300">I Have Made the Payment</strong> so we can verify it in our Control Room before issuing your pass.
                 </p>
+
+                <div className={`px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center gap-2 ${
+                  hasAnyReceipt
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                    : "bg-amber-500/10 border-amber-500/30 text-amber-200"
+                }`}>
+                  {hasAnyReceipt ? (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>Payment receipt attached — click &ldquo;I Have Made the Payment&rdquo; to submit for Control Room confirmation.</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span>Receipt required: attach 1 payment receipt screenshot below before clicking &ldquo;I Have Made the Payment&rdquo;.</span>
+                    </>
+                  )}
+                </div>
 
                 <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
                   <a
@@ -1346,10 +1390,10 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               <form onSubmit={handleConfirmAndProceed} className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-3">
                 <div className="border-b border-white/5 pb-2">
                   <h5 className="text-xs font-black uppercase tracking-wider text-white">
-                    Step 2: Confirm Your Card Payment (Receipt Optional)
+                    Step 2: Upload Payment Receipt &amp; Confirm
                   </h5>
                   <p className="text-[10px] text-zinc-400">
-                    Click <strong className="text-emerald-300">I Have Made the Payment</strong> as soon as your card payment goes through — receipt or confirmation # is completely optional.
+                    Attach <strong className="text-white">1 payment receipt screenshot</strong> below before clicking <strong className="text-emerald-300">I Have Made the Payment</strong> so Control Room can verify your transfer.
                   </p>
                 </div>
 
@@ -1373,14 +1417,13 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   />
                 </div>
 
-                {/* Single Receipt Upload Option (Optional) */}
+                {/* Single Receipt Upload (Required) */}
                 <div className="space-y-1 pt-1">
-                  <label className="text-[9px] font-bold uppercase text-zinc-400 block">
-                    Optional Receipt Screenshot (If Provided)
-                  </label>
                   <PaymentReceiptUploader
                     maxFiles={1}
-                    required={false}
+                    required={true}
+                    label="Required: Payment Receipt Screenshot"
+                    subtitle="Upload 1 clear screenshot or photo of your completed payment receipt before confirming."
                     value={receiptUrl}
                     values={receiptUrls}
                     onChange={(url) => handleReceiptsUpdated(url ? [url] : [])}

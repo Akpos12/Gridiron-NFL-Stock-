@@ -358,6 +358,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     receiptImageUrls.length > 0 || receiptImageUrl.trim().length > 0;
   const canFinalizeManualPayment =
     paymentChannel !== "card" &&
+    hasReceiptProof &&
     !isSubmitting;
 
   const persistRegistrationRecord = async (opts: {
@@ -565,19 +566,26 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     receipts?: string[];
   }) => {
     setFormError(null);
+    const allUrls =
+      overrideProof?.receipts && overrideProof.receipts.length > 0
+        ? overrideProof.receipts
+        : receiptImageUrls.length > 0
+        ? receiptImageUrls
+        : receiptImageUrl
+        ? [receiptImageUrl]
+        : [];
+    if (allUrls.length === 0) {
+      setFormError(
+        "Please upload 1 screenshot or photo of your payment receipt before clicking 'I Have Made the Payment'."
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const stamp = Date.now();
       const orderId = `ORD-CDL-${stamp}-${Math.floor(100 + Math.random() * 900)}`;
       const ticketCode = `PASS-CDL-${stamp.toString(36).toUpperCase()}`;
-      const allUrls =
-        overrideProof?.receipts && overrideProof.receipts.length > 0
-          ? overrideProof.receipts
-          : receiptImageUrls.length > 0
-          ? receiptImageUrls
-          : receiptImageUrl
-          ? [receiptImageUrl]
-          : [];
       const resolvedRef =
         overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
 
@@ -1494,6 +1502,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                     }`}
                     itemType="experience"
                     hideReceiptSection={true}
+                    externalReceipts={receiptImageUrls.length > 0 ? receiptImageUrls : receiptImageUrl ? [receiptImageUrl] : []}
                     onReferenceChange={(ref) => setPaymentRef(ref)}
                     onCustomerDetailsChange={(d) => {
                       if (d.name) setFullName(d.name);
@@ -1503,17 +1512,20 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                     onReceiptsChange={(primary, all) => {
                       setReceiptImageUrl(primary);
                       setReceiptImageUrls(all);
+                      if (all.length > 0) setFormError(null);
                     }}
                     onPaymentSubmitted={(ref, receipt, all) => {
                       if (ref) setPaymentRef(ref);
                       if (all && all.length > 0) {
                         setReceiptImageUrl(all[0]);
                         setReceiptImageUrls(all);
+                        setFormError(null);
                       } else if (receipt) {
                         setReceiptImageUrl(receipt);
                         setReceiptImageUrls((prev) =>
                           Array.from(new Set([receipt, ...prev]))
                         );
+                        setFormError(null);
                       }
                     }}
                     isConfirmingExternal={isSubmitting}
@@ -1522,25 +1534,33 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                     }}
                   />
 
-                  {/* Optional Proof of Payment Receipt Uploader */}
+                  {/* Required Proof of Payment Receipt Uploader */}
                   <div className="p-4 sm:p-5 bg-[#030816] rounded-2xl border border-[#D4AF37]/30 space-y-3">
                     <PaymentReceiptUploader
-                      required={false}
+                      required={true}
                       maxFiles={1}
                       value={receiptImageUrl}
                       values={receiptImageUrls}
                       onChange={(url) => {
                         setReceiptImageUrl(url);
                         if (!url) setReceiptImageUrls([]);
+                        else setFormError(null);
                       }}
                       onValuesChange={(urls) => {
                         setReceiptImageUrls(urls);
                         setReceiptImageUrl(urls[0] || "");
+                        if (urls.length > 0) setFormError(null);
                       }}
-                      label="Optional: Attach Card Receipt (If Provided)"
-                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below to send for Control Room verification."
+                      label="Required: Attach Payment Receipt Screenshot"
+                      subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
                     />
                   </div>
+                  {!hasReceiptProof && !isSubmitting && (
+                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>Upload 1 payment receipt screenshot above to enable confirmation.</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Back & Finalize Action Bar */}

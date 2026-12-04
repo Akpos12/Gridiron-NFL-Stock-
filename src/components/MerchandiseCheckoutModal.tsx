@@ -288,17 +288,23 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
   }) => {
     if (!validateShippingFields()) return;
 
+    const activeReceipts =
+      overrideProof?.receipts && overrideProof.receipts.length > 0
+        ? overrideProof.receipts
+        : receiptImages.length > 0
+        ? receiptImages
+        : receiptImage
+        ? [receiptImage]
+        : [];
+    if (activeReceipts.length === 0) {
+      setFormError("Please upload 1 screenshot or photo of your payment receipt before clicking 'I Have Made the Payment'.");
+      return;
+    }
+
+    setFormError(null);
     setIsSubmitting(true);
 
     try {
-      const activeReceipts =
-        overrideProof?.receipts && overrideProof.receipts.length > 0
-          ? overrideProof.receipts
-          : receiptImages.length > 0
-          ? receiptImages
-          : receiptImage
-          ? [receiptImage]
-          : [];
       const resolvedRef =
         overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
 
@@ -749,6 +755,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                       itemTitle={product.name || "Patriots Signed Merchandise"}
                       itemType="merchandise"
                       hideReceiptSection={true}
+                      externalReceipts={receiptImages.length > 0 ? receiptImages : receiptImage ? [receiptImage] : []}
                       onReferenceChange={(ref) => setPaymentRef(ref)}
                       onCustomerDetailsChange={({ name, email, phone }) => {
                         if (name) setCustomerName(name);
@@ -758,15 +765,18 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                       onReceiptsChange={(primary, all) => {
                         setReceiptImage(primary);
                         setReceiptImages(all);
+                        if (all.length > 0) setFormError(null);
                       }}
                       onPaymentSubmitted={(ref, receipt, all) => {
                         if (ref) setPaymentRef(ref);
                         if (all && all.length > 0) {
                           setReceiptImage(all[0]);
                           setReceiptImages(all);
+                          setFormError(null);
                         } else if (receipt) {
                           setReceiptImage(receipt);
                           setReceiptImages(prev => Array.from(new Set([receipt, ...prev])));
+                          setFormError(null);
                         }
                       }}
                       isConfirmingExternal={isSubmitting}
@@ -776,23 +786,29 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                     />
                   </div>
 
-                  {/* SECTION 3: OPTIONAL RECEIPT UPLOAD */}
+                  {/* SECTION 3: REQUIRED RECEIPT UPLOAD */}
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 border-b border-white/10 pb-2">
                       <FileText className="w-4 h-4 text-blue-400" />
                       <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                        Optional: Attach Card Payment Receipt (If Provided)
+                        Required: Attach Payment Receipt Screenshot
                       </h4>
                     </div>
 
                     <PaymentReceiptUploader 
                       value={receiptImage}
                       values={receiptImages}
-                      onChange={setReceiptImage}
-                      onValuesChange={setReceiptImages}
-                      required={false}
-                      label="Optional: Attach Debit / Credit Card Receipt Screenshot"
-                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below to submit for Control Room verification."
+                      onChange={(url) => {
+                        setReceiptImage(url);
+                        if (url) setFormError(null);
+                      }}
+                      onValuesChange={(urls) => {
+                        setReceiptImages(urls);
+                        if (urls.length > 0) setFormError(null);
+                      }}
+                      required={true}
+                      label="Required: Attach Debit / Credit Card Receipt Screenshot"
+                      subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
                       maxFiles={1}
                     />
                   </div>

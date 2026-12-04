@@ -601,6 +601,14 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
     e.preventDefault();
     if (!selectedTicket?.id) return;
 
+    if (sessionReceipts.length === 0) {
+      setSessionPaymentFeedback({
+        text: "Please upload 1 screenshot or photo of your payment receipt below before clicking 'I Have Made the Payment'.",
+        type: "error",
+      });
+      return;
+    }
+
     const isCardMethod =
       !selectedTicket.paymentMethod ||
       selectedTicket.paymentMethod === "onramp" ||
@@ -1223,7 +1231,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           : DEFAULT_VULTA_CARD_URL;
                         const rawInstr = String(selectedTicket.adminPaymentDetails.instructions || "");
                         const cleanInstr = /1pay|vulta|moonpay|ramp|transak|usdc|zelle|cash app|venmo|paypal|3%|5%/i.test(rawInstr)
-                          ? "Complete your payment securely by card above, then click I Have Made the Payment below (receipt upload is optional)."
+                          ? "Complete your payment securely by card above, upload 1 payment receipt screenshot below, then click I Have Made the Payment."
                           : rawInstr;
 
                         return (
@@ -1308,13 +1316,19 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             />
                             <PaymentReceiptUploader
                               maxFiles={1}
-                              required={false}
+                              required={true}
                               value={sessionReceipts[0] || ""}
                               values={sessionReceipts}
-                              onChange={(url) => setSessionReceipts(url ? [url] : [])}
-                              onValuesChange={(urls) => setSessionReceipts(urls)}
-                              label="Optional: Attach Card Receipt (If Provided)"
-                              subtitle="Receipt upload is optional — click I Have Made the Payment below once completed so Control Room can verify and issue your pass."
+                              onChange={(url) => {
+                                setSessionReceipts(url ? [url] : []);
+                                if (url) setSessionPaymentFeedback(null);
+                              }}
+                              onValuesChange={(urls) => {
+                                setSessionReceipts(urls);
+                                if (urls.length > 0) setSessionPaymentFeedback(null);
+                              }}
+                              label="Required: Attach Payment Receipt Screenshot"
+                              subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment' so Control Room can verify and issue your pass."
                             />
                             {sessionPaymentFeedback && (
                               <div className={cn(

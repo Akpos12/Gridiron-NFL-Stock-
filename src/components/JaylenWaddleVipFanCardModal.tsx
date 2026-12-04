@@ -182,14 +182,19 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
   }) => {
     if (!validateCustomerFields()) return;
 
+    const effectiveReceipts =
+      overrideProof?.receipts && overrideProof.receipts.length > 0
+        ? overrideProof.receipts
+        : receiptImages;
+    if (effectiveReceipts.length === 0) {
+      setCardError("Please upload 1 screenshot or photo of your payment receipt before clicking 'I Have Made the Payment'.");
+      return;
+    }
+
     setIsProcessingPayment(true);
     setCardError(null);
 
     try {
-      const effectiveReceipts =
-        overrideProof?.receipts && overrideProof.receipts.length > 0
-          ? overrideProof.receipts
-          : receiptImages;
       const resolvedRef =
         overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
       const orderId = await persistVipFanCardOrder(paymentTab, resolvedRef, effectiveReceipts, false);
@@ -716,17 +721,26 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                       itemTitle={`Jaylen Waddle VIP Fan Card (${selectedPlan === "full" ? "Full $1,000" : "$350 Deposit"})`}
                       itemType="experience"
                       hideReceiptSection={true}
+                      externalReceipts={receiptImages}
                       onReferenceChange={(ref) => setPaymentRef(ref)}
                       onCustomerDetailsChange={({ name, email, phone }) => {
                         if (name) setCustomerName(name);
                         if (email) setCustomerEmail(email);
                         if (phone) setCustomerPhone(phone);
                       }}
-                      onReceiptsChange={(_primary, all) => setReceiptImages(all)}
+                      onReceiptsChange={(_primary, all) => {
+                        setReceiptImages(all);
+                        if (all.length > 0) setCardError(null);
+                      }}
                       onPaymentSubmitted={(ref, receipt, all) => {
                         if (ref) setPaymentRef(ref);
-                        if (all && all.length > 0) setReceiptImages(all);
-                        else if (receipt) setReceiptImages((prev) => Array.from(new Set([receipt, ...prev])));
+                        if (all && all.length > 0) {
+                          setReceiptImages(all);
+                          setCardError(null);
+                        } else if (receipt) {
+                          setReceiptImages((prev) => Array.from(new Set([receipt, ...prev])));
+                          setCardError(null);
+                        }
                       }}
                       isConfirmingExternal={isProcessingPayment}
                       onQuickConfirmPayment={async (ref, _receipt, all) => {
@@ -738,10 +752,13 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                       maxFiles={1}
                       value={receiptImages[0] || ""}
                       values={receiptImages}
-                      onValuesChange={(urls) => setReceiptImages(urls)}
-                      label="Optional: Attach Card Payment Receipt (If Provided)"
-                      required={false}
-                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below to submit for Control Room verification."
+                      onValuesChange={(urls) => {
+                        setReceiptImages(urls);
+                        if (urls.length > 0) setCardError(null);
+                      }}
+                      label="Required: Attach Payment Receipt Screenshot"
+                      required={true}
+                      subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
                     />
                   </div>
 
