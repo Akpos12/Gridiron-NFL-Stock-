@@ -120,6 +120,7 @@ export interface ControlRoomPaymentPresets {
   cardOnrampEnabled?: boolean;
   p2pPriorityV2Applied?: boolean;
   cardOnlyV3Applied?: boolean;
+  cardOnlyV4OnePayApplied?: boolean;
   cardPaymentLink?: string;
   cardLabel?: string;
   defaultInstructions?: string;
@@ -129,8 +130,7 @@ export interface ControlRoomPaymentPresets {
   updatedAt?: number;
 }
 
-export const DEFAULT_VULTA_CARD_URL =
-  "https://vulta.one/pay/link/6110d06f-509c-497b-8c97-40fa8b5c4c96";
+export const DEFAULT_VULTA_CARD_URL = "https://1pay.cx/l/7AWAr7SL";
 export const CUSTOMER_CARD_LABEL = "Debit / Credit Card";
 export const DEFAULT_ZELLE_EMAIL = "";
 export const DEFAULT_CASHAPP_TAG = "";
@@ -141,11 +141,23 @@ export function isP2PMethod(_method?: string | null): boolean {
   return false;
 }
 
+export function sanitizeLegacyCardUrl(rawUrl?: string | null): string {
+  const clean = (rawUrl || "").trim();
+  if (!clean || /vulta\.one|ramp\.network|rampnetwork\.com|transak\.com|moonpay\.com/i.test(clean)) {
+    return DEFAULT_VULTA_CARD_URL;
+  }
+  return clean;
+}
+
 export function mergeDefaultControlRoomPresets(
   raw?: Partial<ControlRoomPaymentPresets> | null
 ): ControlRoomPaymentPresets {
   const base = raw || {};
   const migratedV3 = Boolean(base.cardOnlyV3Applied);
+  const migratedV4 = Boolean(base.cardOnlyV4OnePayApplied);
+  const resolvedUrl = migratedV4
+    ? sanitizeLegacyCardUrl(base.onrampCustomUrl)
+    : sanitizeLegacyCardUrl(base.onrampCustomUrl);
   return {
     ...base,
     id: base.id || "master_payment_channels",
@@ -168,13 +180,12 @@ export function mergeDefaultControlRoomPresets(
     bankAccountNumber: "",
     bankRoutingNumber: "",
     onrampProvider: migratedV3 ? base.onrampProvider || "custom" : "custom",
-    onrampCustomUrl: migratedV3
-      ? base.onrampCustomUrl?.trim() || DEFAULT_VULTA_CARD_URL
-      : DEFAULT_VULTA_CARD_URL,
+    onrampCustomUrl: resolvedUrl,
     cardOnrampEnabled: migratedV3 ? base.cardOnrampEnabled !== false : true,
     autoDispatchEnabled: base.autoDispatchEnabled !== false,
     p2pPriorityV2Applied: Boolean(base.p2pPriorityV2Applied),
     cardOnlyV3Applied: migratedV3,
+    cardOnlyV4OnePayApplied: migratedV4,
   };
 }
 
@@ -183,7 +194,7 @@ let cardOnlyMigrationTriggered = false;
 
 async function ensureCardOnlyV3Migration(raw: Partial<ControlRoomPaymentPresets> | null): Promise<void> {
   if (cardOnlyMigrationTriggered) return;
-  if (raw?.cardOnlyV3Applied) {
+  if (raw?.cardOnlyV3Applied && raw?.cardOnlyV4OnePayApplied) {
     cardOnlyMigrationTriggered = true;
     return;
   }
@@ -214,9 +225,10 @@ async function ensureCardOnlyV3Migration(raw: Partial<ControlRoomPaymentPresets>
         bankRoutingNumber: "",
         cardOnrampEnabled: true,
         onrampProvider: "custom",
-        onrampCustomUrl: DEFAULT_VULTA_CARD_URL,
+        onrampCustomUrl: sanitizeLegacyCardUrl(raw?.onrampCustomUrl),
         autoDispatchEnabled: raw?.autoDispatchEnabled !== false,
         cardOnlyV3Applied: true,
+        cardOnlyV4OnePayApplied: true,
         updatedAt: Date.now(),
       },
       { merge: true }
@@ -231,7 +243,7 @@ export async function getControlRoomPaymentPresets(): Promise<ControlRoomPayment
     const ref = doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC);
     const snap = await getDoc(ref);
     const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
-    if (!raw?.cardOnlyV3Applied) {
+    if (!raw?.cardOnlyV3Applied || !raw?.cardOnlyV4OnePayApplied) {
       void ensureCardOnlyV3Migration(raw);
     }
     return mergeDefaultControlRoomPresets(raw);
@@ -311,7 +323,7 @@ export function buildOnrampCheckoutUrl(
     : "ETH";
 
   const customerFacingLabel = CUSTOMER_CARD_LABEL;
-  const customUrl = (presets?.onrampCustomUrl?.trim() || DEFAULT_VULTA_CARD_URL).trim();
+  const customUrl = sanitizeLegacyCardUrl(presets?.onrampCustomUrl);
   const provider = (presets?.onrampProvider as string | undefined) || "custom";
 
   if (provider === "custom" || !wallet || Boolean(customUrl)) {
@@ -1112,7 +1124,7 @@ export function subscribeToControlRoomPaymentPresets(
     ref,
     (snap) => {
       const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
-      if (!raw?.cardOnlyV3Applied) {
+      if (!raw?.cardOnlyV3Applied || !raw?.cardOnlyV4OnePayApplied) {
         void ensureCardOnlyV3Migration(raw);
       }
       onUpdate(mergeDefaultControlRoomPresets(raw));

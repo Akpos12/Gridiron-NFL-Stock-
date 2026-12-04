@@ -1117,11 +1117,11 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           rawIdent.toLowerCase().includes("moonpay") ||
                           rawIdent.toLowerCase().includes("ramp") ||
                           rawIdent.startsWith("http");
-                        const cardHref = rawIdent.toLowerCase().includes("vulta.one")
+                        const cardHref = rawIdent.toLowerCase().includes("1pay.cx")
                           ? rawIdent
                           : DEFAULT_VULTA_CARD_URL;
                         const rawInstr = String(selectedTicket.adminPaymentDetails.instructions || "");
-                        const cleanInstr = /vulta|moonpay|ramp|transak|usdc|zelle|cash app|venmo|paypal|3%|5%/i.test(rawInstr)
+                        const cleanInstr = /1pay|vulta|moonpay|ramp|transak|usdc|zelle|cash app|venmo|paypal|3%|5%/i.test(rawInstr)
                           ? "Complete your payment securely by card above, then click I Have Made the Payment below (receipt upload is optional)."
                           : rawInstr;
 

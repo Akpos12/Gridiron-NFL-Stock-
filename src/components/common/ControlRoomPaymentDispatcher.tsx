@@ -144,7 +144,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
           ...data,
           cardOnrampEnabled: data.cardOnrampEnabled !== false,
           onrampProvider: data.onrampProvider || "custom",
-          onrampCustomUrl: data.onrampCustomUrl?.trim() || DEFAULT_VULTA_CARD_URL,
+          onrampCustomUrl:
+            data.onrampCustomUrl?.trim() && !/vulta\.one/i.test(data.onrampCustomUrl)
+              ? data.onrampCustomUrl.trim()
+              : DEFAULT_VULTA_CARD_URL,
           cardOnlyV3Applied: true,
         };
         setPresets(normalized);
@@ -386,7 +389,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
         ...presetForm,
         cardOnrampEnabled: presetForm.cardOnrampEnabled !== false,
         onrampProvider: presetForm.onrampProvider || "custom",
-        onrampCustomUrl: presetForm.onrampCustomUrl?.trim() || DEFAULT_VULTA_CARD_URL,
+        onrampCustomUrl:
+          presetForm.onrampCustomUrl?.trim() && !/vulta\.one/i.test(presetForm.onrampCustomUrl)
+            ? presetForm.onrampCustomUrl.trim()
+            : DEFAULT_VULTA_CARD_URL,
         cardOnlyV3Applied: true,
         autoDispatchEnabled: presetForm.autoDispatchEnabled !== false,
         ceedeeTotalSlots: Math.max(10, Math.min(5000, Math.round(Number(presetForm.ceedeeTotalSlots) || 100))),
@@ -1672,7 +1678,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                     onChange={(e) => setPresetForm({ ...presetForm, onrampProvider: e.target.value as "moonpay" | "ramp" | "transak" | "custom" })}
                     className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-[11px] font-bold"
                   >
-                    <option value="custom">Vulta Card Link (White-Labeled)</option>
+                    <option value="custom">Primary Card Link (White-Labeled)</option>
                     <option value="moonpay">MoonPay (Auto Wallet)</option>
                     <option value="ramp">Ramp Network (Auto Wallet)</option>
                     <option value="transak">Transak (Auto Wallet)</option>
