@@ -31,7 +31,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { doc, serverTimestamp } from "firebase/firestore";
+import { doc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { auth, db, safeSetDoc } from "../lib/firebase";
 import { getLogoUrl } from "../constants";
 import { cn } from "../lib/utils";
@@ -40,6 +40,7 @@ import {
   findCustomerInquirySessions,
   PaymentMethodType,
   PaymentSession,
+  submitCustomerPayment,
   upsertSavedGuestSession,
 } from "../services/paymentControlService";
 import { GridironBrandMark } from "./common/GridironBrandMark";
@@ -219,6 +220,30 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     };
   }, [email, fullName, forceFreshSession, regStep]);
 
+  // Listen for live Control Room approval so pass & QR unlock immediately
+  useEffect(() => {
+    if (regStep !== "submitted" || !submitted?.orderId) return;
+    const unsub = onSnapshot(doc(db, "bookings", submitted.orderId), (snap) => {
+      if (!snap.exists()) return;
+      const liveData = snap.data() as any;
+      const liveApproved =
+        liveData.status === "approved" ||
+        liveData.status === "confirmed" ||
+        liveData.isApproved === true;
+      setSubmitted((prev) =>
+        prev
+          ? {
+              ...prev,
+              ticketCode: liveData.ticketCode || liveData.qrCode || prev.ticketCode,
+              isCardVerified: liveApproved,
+              bookingRecord: { ...prev.bookingRecord, ...liveData },
+            }
+          : prev
+      );
+    });
+    return () => unsub();
+  }, [regStep, submitted?.orderId]);
+
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
@@ -360,6 +385,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
       id: opts.orderId,
       orderId: opts.orderId,
       bookingId: opts.orderId,
+      sessionId: checkoutSessionId,
       paymentSessionId: checkoutSessionId,
       ticketCode: opts.ticketCode,
       qrCode: opts.ticketCode,
@@ -421,13 +447,13 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
       receiptImage: primaryImg,
       receiptImageUrl: primaryImg,
       receiptImages: opts.receiptUrls,
-      status: opts.isCardVerified ? "paid_verified" : "pending",
+      status: opts.isCardVerified ? "approved" : "pending",
       orderStatus: opts.isCardVerified
-        ? "CARD PAYMENT VERIFIED · RESERVATION CONFIRMED"
-        : "PAYMENT RECEIPT AWAITING VERIFICATION",
+        ? "APPROVED · PASS ISSUED"
+        : "PAYMENT SUBMITTED · AWAITING CONTROL ROOM APPROVAL",
       approvalStatus: opts.isCardVerified
-        ? "CARD CHECKOUT VERIFIED · PASS READY"
-        : "RECEIPT UPLOADED · AWAITING ADMIN VERIFICATION",
+        ? "CONTROL ROOM CONFIRMED · PASS READY"
+        : "PENDING CONTROL ROOM VERIFICATION",
       isApproved: opts.isCardVerified,
       imageUrl: CEEDEE_HERO_BG,
       createdAt: nowIso,
@@ -452,6 +478,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
         id: opts.orderId,
         orderId: opts.orderId,
         sessionId: checkoutSessionId,
+        paymentSessionId: checkoutSessionId,
         type: "ceedee_lamb_experience",
         category: "vip_experience",
         customerName: trimmedName,
@@ -467,7 +494,8 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
         paymentRef: opts.referenceTag,
         totalPackagePrice,
         amountDueNow: opts.amountPaidNow,
-        status: opts.isCardVerified ? "paid_verified" : "pending",
+        status: opts.isCardVerified ? "approved" : "awaiting_verification",
+        isApproved: opts.isCardVerified,
         createdAt: nowIso,
       }),
       createOrUpdatePaymentSession({
@@ -487,6 +515,17 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
         status: opts.isCardVerified ? "completed" : "payment_submitted",
       }),
     ]);
+
+    await submitCustomerPayment(checkoutSessionId, opts.referenceTag, primaryImg, opts.receiptUrls, {
+      orderId: opts.orderId,
+      customerName: trimmedName,
+      customerEmail: trimmedEmail,
+      customerPhone: trimmedPhone,
+      itemTitle: itemSummary,
+      itemType: "experience",
+      amount: opts.amountPaidNow,
+      paymentMethod: opts.channel,
+    }).catch((err) => console.warn("Session submit sync note:", err));
 
     upsertSavedGuestSession({
       id: checkoutSessionId,
@@ -547,7 +586,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
         ticketCode,
         channel: paymentChannel,
         amountPaidNow: finalCheckoutAmount,
-        isCardVerified: true,
+        isCardVerified: false,
         referenceTag: resolvedRef,
         receiptUrls: allUrls,
       });
@@ -1211,18 +1250,18 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                   <div className="space-y-1">
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#F3D97D]">
                       {submitted.isCardVerified
-                        ? "CARD PAYMENT CONFIRMED · PASS ISSUED"
-                        : "PAYMENT SUBMITTED · CONFIRMED"}
+                        ? "PAYMENT CONFIRMED · PASS ISSUED"
+                        : "PAYMENT CONFIRMATION SUBMITTED · AWAITING CONTROL ROOM"}
                     </p>
                     <h3 className="font-display text-2xl sm:text-3xl font-black uppercase text-white">
                       {submitted.isCardVerified
                         ? "You Are Confirmed for CeeDee Lamb Fan Experience"
-                        : "CeeDee Lamb Registration Confirmed"}
+                        : "Awaiting Control Room Verification"}
                     </h3>
                     <p className="text-sm text-[#C4CDD5]">
-                      Pass Reference:{" "}
+                      {submitted.isCardVerified ? "Pass Reference: " : "Order Reference: "}
                       <span className="font-mono font-bold text-white select-all">
-                        {submitted.ticketCode}
+                        {submitted.isCardVerified ? submitted.ticketCode : submitted.orderId}
                       </span>{" "}
                       · Session{" "}
                       <span className="font-mono text-[#F3D97D] select-all">
@@ -1274,35 +1313,51 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#030816] border border-white/10 flex flex-col sm:flex-row items-center gap-4">
-                  <div className="p-2.5 bg-white rounded-xl border-2 border-[#041E42] shrink-0">
-                    <QRCodeSVG
-                      value={`https://www.nflgridiron.company/?verifyTicket=${encodeURIComponent(
-                        submitted.ticketCode
-                      )}`}
-                      size={96}
-                      level="H"
-                    />
+                {submitted.isCardVerified ? (
+                  <div className="p-4 rounded-2xl bg-[#030816] border border-white/10 flex flex-col sm:flex-row items-center gap-4">
+                    <div className="p-2.5 bg-white rounded-xl border-2 border-[#041E42] shrink-0">
+                      <QRCodeSVG
+                        value={`https://www.nflgridiron.company/?verifyTicket=${encodeURIComponent(
+                          submitted.ticketCode
+                        )}`}
+                        size={96}
+                        level="H"
+                      />
+                    </div>
+                    <p className="text-xs text-[#C4CDD5] leading-relaxed">
+                      Your pass is confirmed and active under{" "}
+                      <strong className="text-white">{submitted.email}</strong> and{" "}
+                      <strong className="text-[#F3D97D] font-mono">
+                        {submitted.orderId}
+                      </strong>
+                      . You can download your official pass PDF or check live desk updates anytime in the Ticket Portal.
+                    </p>
                   </div>
-                  <p className="text-xs text-[#C4CDD5] leading-relaxed">
-                    Your pass and concierge inbox remain linked to{" "}
-                    <strong className="text-white">{submitted.email}</strong> and{" "}
-                    <strong className="text-[#F3D97D] font-mono">
-                      {submitted.orderId}
-                    </strong>
-                    . You can download your official pass PDF or check live desk updates anytime in the Ticket Portal.
-                  </p>
-                </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-[#030816] border border-amber-500/35 flex items-start gap-3">
+                    <Lock className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 block">
+                        Pass Locked Until Control Room Confirmation
+                      </span>
+                      <p className="text-xs text-[#C4CDD5] leading-relaxed">
+                        We received your payment confirmation under <strong className="text-white">{submitted.email}</strong> (<strong className="text-[#F3D97D] font-mono">{submitted.orderId}</strong>). Once we confirm your payment in the Control Room, your scannable QR code and PDF pass will unlock here automatically.
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-col sm:flex-row flex-wrap gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => generateTicketPDF(submitted.bookingRecord)}
-                    className="min-h-[48px] px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Download Pass PDF</span>
-                  </button>
+                  {submitted.isCardVerified && (
+                    <button
+                      type="button"
+                      onClick={() => generateTicketPDF(submitted.bookingRecord)}
+                      className="min-h-[48px] px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Download Pass PDF</span>
+                    </button>
+                  )}
                   {onOpenTicketPortal && (
                     <button
                       type="button"
@@ -1483,7 +1538,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                         setReceiptImageUrl(urls[0] || "");
                       }}
                       label="Optional: Attach Card Receipt (If Provided)"
-                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
+                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below to send for Control Room verification."
                     />
                   </div>
                 </div>

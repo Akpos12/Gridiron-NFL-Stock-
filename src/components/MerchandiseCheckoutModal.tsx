@@ -17,14 +17,15 @@ import {
   AlertCircle, 
   CheckCircle2, 
   FileText,
-  Lock
+  Lock,
+  Clock
 } from "lucide-react";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
-import { PaymentMethodType } from "../services/paymentControlService";
+import { PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import { safeSetDoc, db, auth } from "../lib/firebase";
-import { doc, serverTimestamp } from "firebase/firestore";
+import { doc, onSnapshot, serverTimestamp } from "firebase/firestore";
 
 export const PATRIOTS_SIGNED_MERCH_IMAGES = [
   "/postimages/460844974351086634.jpg",
@@ -106,6 +107,29 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
       setPaymentMethod("onramp");
     }
   }, [isOpen, paymentAvail.loading, paymentMethod]);
+
+  useEffect(() => {
+    if (!isOpen || !completedOrder?.id) return;
+    const bookingRef = doc(db, "bookings", String(completedOrder.id));
+    const unsub = onSnapshot(bookingRef, (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as any;
+      setCompletedOrder((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              ...data,
+              status: data.status || prev.status,
+              isApproved:
+                data.isApproved === true ||
+                data.status === "approved" ||
+                data.status === "confirmed",
+            }
+          : prev
+      );
+    });
+    return () => unsub();
+  }, [isOpen, completedOrder?.id]);
 
   if (!isOpen || !product) return null;
 
@@ -226,6 +250,10 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
       receiptImageUrl: activeReceipts[0] || "",
       receiptImages: activeReceipts.slice(0, 4),
       status: isVerifiedCard ? "approved" : "pending_approval",
+      isApproved: isVerifiedCard,
+      orderStatus: isVerifiedCard
+        ? "APPROVED · PREPARING DISPATCH"
+        : "PAYMENT SUBMITTED · AWAITING CONTROL ROOM APPROVAL",
       deliveryType: "FedEx Insured Express (Tracked)",
       createdAt: new Date().toISOString(),
       timestamp: serverTimestamp()
@@ -238,6 +266,17 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
       ticketCode: orderId,
       qrCode: orderId
     });
+
+    await submitCustomerPayment(checkoutSessionId, referenceTag, activeReceipts[0] || "", activeReceipts, {
+      orderId,
+      customerName: customerName.trim() || "Customer",
+      customerEmail: customerEmail.trim().toLowerCase(),
+      customerPhone: customerPhone.trim(),
+      itemTitle: payload.product.name,
+      itemType: "merchandise",
+      amount: finalTotal,
+      paymentMethod: channel,
+    }).catch((err) => console.warn("Session submit sync note:", err));
 
     setCompletedOrder(payload);
     if (onOrderSuccess) onOrderSuccess(payload);
@@ -263,7 +302,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
       const resolvedRef =
         overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
 
-      await persistMerchandiseOrder("onramp", resolvedRef, activeReceipts, true);
+      await persistMerchandiseOrder("onramp", resolvedRef, activeReceipts, false);
     } catch (err: any) {
       console.error("Order submission error:", err);
       setFormError(`Unable to save your order: ${err.message || String(err)}`);
@@ -304,16 +343,36 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
         {/* Modal Body */}
         <div className="overflow-y-auto p-6 sm:p-8 space-y-8">
           
-          {completedOrder ? (
-            /* Order Success State */
+          {completedOrder ? (() => {
+            const isMerchApproved =
+              completedOrder.status === "approved" ||
+              completedOrder.status === "confirmed" ||
+              completedOrder.isApproved === true;
+            return (
+            /* Order Submitted / Live Approval State */
             <div className="text-center py-8 space-y-6 max-w-lg mx-auto">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-8 h-8" />
+              <div className={
+                isMerchApproved
+                  ? "w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto"
+                  : "w-16 h-16 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center mx-auto animate-pulse"
+              }>
+                {isMerchApproved ? <CheckCircle2 className="w-8 h-8" /> : <Clock className="w-8 h-8" />}
               </div>
               <div>
-                <h3 className="text-2xl font-black italic uppercase text-white tracking-tight">Order Confirmed & Logged</h3>
+                <span className={
+                  isMerchApproved
+                    ? "px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-black uppercase tracking-widest"
+                    : "px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-black uppercase tracking-widest"
+                }>
+                  {isMerchApproved ? "PAYMENT CONFIRMED IN CONTROL ROOM" : "PAYMENT SUBMITTED · AWAITING CONTROL ROOM"}
+                </span>
+                <h3 className="text-2xl font-black italic uppercase text-white tracking-tight mt-2">
+                  {isMerchApproved ? "Order Confirmed & Preparing Dispatch" : "Awaiting Payment Confirmation"}
+                </h3>
                 <p className="text-zinc-400 text-xs mt-1">
-                  Your New England Patriots signed merchandise order has been transmitted to our control dispatch desk.
+                  {isMerchApproved
+                    ? "Your payment has been verified in the Control Room and your signed memorabilia order is confirmed."
+                    : "Your payment confirmation has been sent to our Control Room. Once verified by our team, your order will be approved for dispatch."}
                 </p>
               </div>
 
@@ -328,7 +387,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                 </div>
                 <div className="flex justify-between border-b border-white/5 pb-2">
                   <span className="text-zinc-500 font-bold uppercase">Settlement:</span>
-                  <span className="text-emerald-400 font-black">${completedOrder.pricing.finalTotal.toFixed(2)} ({completedOrder.paymentMethod.toUpperCase()})</span>
+                  <span className="text-emerald-400 font-black">${completedOrder.pricing.finalTotal.toFixed(2)} (DEBIT / CREDIT CARD)</span>
                 </div>
                 <div className="flex justify-between border-b border-white/5 pb-2">
                   <span className="text-zinc-500 font-bold uppercase">Shipping To:</span>
@@ -339,7 +398,9 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                 </div>
                 <div className="flex justify-between pt-1">
                   <span className="text-zinc-500 font-bold uppercase">Order Status:</span>
-                  <span className="text-emerald-400 font-black uppercase">Card Confirmed · Preparing Dispatch</span>
+                  <span className={isMerchApproved ? "text-emerald-400 font-black uppercase" : "text-amber-300 font-black uppercase"}>
+                    {isMerchApproved ? "Confirmed · Preparing Dispatch" : "Pending Control Room Approval"}
+                  </span>
                 </div>
               </div>
 
@@ -352,7 +413,8 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                 </button>
               </div>
             </div>
-          ) : (
+            );
+          })() : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
               {/* Left Column: Multi-Image Showcase & Pricing */}
@@ -730,7 +792,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                       onValuesChange={setReceiptImages}
                       required={false}
                       label="Optional: Attach Debit / Credit Card Receipt Screenshot"
-                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
+                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below to submit for Control Room verification."
                       maxFiles={1}
                     />
                   </div>

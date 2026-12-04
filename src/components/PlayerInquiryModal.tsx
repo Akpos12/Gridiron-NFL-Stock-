@@ -26,7 +26,7 @@ import {
   ExternalLink
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, onSnapshot, setDoc, serverTimestamp } from "firebase/firestore";
 import { db, auth, safeSetDoc } from "../lib/firebase";
 import { NFL_TEAMS, getLogoUrl } from "../constants";
 import { cn } from "../lib/utils";
@@ -42,6 +42,7 @@ import {
   PaymentSession,
   PaymentMethodType,
   SAVED_SESSIONS_EVENT,
+  submitCustomerPayment,
 } from "../services/paymentControlService";
 import {
   CeeDeePublicPromoOfferModal,
@@ -197,6 +198,17 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       window.removeEventListener(SAVED_SESSIONS_EVENT, syncSaved);
     };
   }, []);
+
+  // Listen for live Control Room approval on completedOrder so the pass unlocks immediately
+  useEffect(() => {
+    if (!isOpen || step !== "success" || !completedOrder?.id) return;
+    const unsub = onSnapshot(doc(db, "bookings", completedOrder.id), (snap) => {
+      if (!snap.exists()) return;
+      const liveData = snap.data();
+      setCompletedOrder((prev: any) => (prev ? { ...prev, ...liveData } : liveData));
+    });
+    return () => unsub();
+  }, [isOpen, step, completedOrder?.id]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -559,13 +571,13 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         location: isPublicCeeDeeMeetGreet ? "Arlington, Texas" : "Subject to player availability, confirmed events & authorized arrangements",
         city: isPublicCeeDeeMeetGreet ? "Arlington, TX" : selectedTeam.city,
         state: isPublicCeeDeeMeetGreet ? "TX" : "US",
-        date: isPublicCeeDeeMeetGreet ? "December 26th" : "Confirmed · Next Invite Window",
-        eventDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Card Payment Confirmed",
-        displayDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Confirmed · Subject to Player Availability",
-        formattedDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Card Payment Confirmed",
+        date: isPublicCeeDeeMeetGreet ? "December 26th" : "Pending Control Room Confirmation",
+        eventDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Awaiting Control Room Verification",
+        displayDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Pending Control Room Approval",
+        formattedDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Awaiting Control Room Verification",
         time: isPublicCeeDeeMeetGreet ? "Doors Open · Public Meet & Greet" : "Priority Concierge Review",
         timeSlot: isPublicCeeDeeMeetGreet ? "December 26th Public Access" : "Next Invite Notification",
-        admissionTime: isPublicCeeDeeMeetGreet ? "December 26th" : "Confirmed Pass Issued",
+        admissionTime: isPublicCeeDeeMeetGreet ? "December 26th" : "Pass Issued Upon Control Room Approval",
         tier: "standard",
         tierName: isPublicCeeDeeMeetGreet ? "PUBLIC MEET & GREET ADMISSION" : "MEET & GREET INVITATION REQUEST",
         seatDetails: isPublicCeeDeeMeetGreet
@@ -592,8 +604,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         messagingDetails: resolvedContact,
         inquiryObjective: inquiryObjective,
         specialNotes: specialNotes.trim(),
-        inquiryStatus: "approved",
-        playerDetailsStatus: "confirmed",
+        inquiryStatus: "awaiting_verification",
+        playerDetailsStatus: "pending",
         buyerName: fullName.trim(),
         userName: fullName.trim(),
         senderName: fullName.trim(),
@@ -603,13 +615,13 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         email: email.trim(),
         userId: auth.currentUser?.uid || `guest_${Date.now()}`,
         buyerPhone: phone.trim() || resolvedContact,
-        status: "approved",
-        orderStatus: "CARD PAYMENT CONFIRMED",
-        approvalStatus: "AUTOMATICALLY CONFIRMED · CARD PAYMENT",
-        isApproved: true,
-        approvedAt: nowIso,
-        verificationNotice: `AUDITED BY GRIDIRON FAN HOSPITALITY · $${finalPrice} CARD PAYMENT CONFIRMED FOR ${targetPlayerName.toUpperCase()}`,
+        status: "pending",
+        orderStatus: "PAYMENT SUBMITTED · AWAITING CONTROL ROOM APPROVAL",
+        approvalStatus: "PENDING CONTROL ROOM CONFIRMATION",
+        isApproved: false,
+        verificationNotice: `PENDING CONTROL ROOM VERIFICATION · $${finalPrice} FOR ${targetPlayerName.toUpperCase()}`,
         paymentMethod: "onramp",
+        sessionId: checkoutSessionId,
         paymentSessionId: checkoutSessionId,
         paymentReference: resolvedPaymentRef,
         paymentRef: resolvedPaymentRef,
@@ -663,10 +675,9 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         receiptImage: effectiveReceipts[0] || "",
         receiptImageUrl: effectiveReceipts[0] || "",
         receiptImages: effectiveReceipts,
-        status: "approved",
-        orderStatus: "CARD PAYMENT CONFIRMED",
-        isApproved: true,
-        approvedAt: nowIso,
+        status: "pending_approval",
+        orderStatus: "PAYMENT SUBMITTED · AWAITING CONTROL ROOM APPROVAL",
+        isApproved: false,
         favoritePlayer: targetPlayerName,
         messagingPlatform: platformName,
         messagingDetails: resolvedContact,
@@ -678,6 +689,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         id: orderId,
         orderId: orderId,
         sessionId: checkoutSessionId,
+        paymentSessionId: checkoutSessionId,
         type: isPublicCeeDeeMeetGreet ? "ceedee_public_meet_greet" : "player_inquiry",
         category: "player_inquiry",
         customerName: fullName.trim(),
@@ -700,12 +712,23 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         receiptImage: effectiveReceipts[0] || "",
         receiptImageUrl: effectiveReceipts[0] || "",
         receiptImages: effectiveReceipts,
-        status: "approved",
-        orderStatus: "CARD PAYMENT CONFIRMED",
-        isApproved: true,
-        approvedAt: nowIso,
+        status: "awaiting_verification",
+        orderStatus: "PAYMENT SUBMITTED · AWAITING CONTROL ROOM APPROVAL",
+        isApproved: false,
         createdAt: nowIso
       });
+
+      // 5. Ensure Control Room payment_session is marked payment_submitted & linked to orderId
+      await submitCustomerPayment(checkoutSessionId, resolvedPaymentRef, effectiveReceipts[0] || "", effectiveReceipts, {
+        orderId,
+        customerName: fullName.trim(),
+        customerEmail: email.trim(),
+        customerPhone: phone.trim() || resolvedContact,
+        itemTitle: orderData.itemName,
+        itemType: "experience",
+        amount: finalPrice,
+        paymentMethod,
+      }).catch((err) => console.warn("Control Room submitCustomerPayment sync note:", err));
 
       setCompletedOrder(orderData);
       setStep("success");
@@ -1794,7 +1817,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       setReceiptImageUrl(urls[0] || "");
                     }}
                     label="Optional: Attach Card Payment Receipt (If Provided)"
-                    subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
+                    subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or submit below for Control Room verification."
                   />
                 </div>
               </div>
@@ -1854,10 +1877,10 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       className="px-8 py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-black border border-emerald-300/30 font-extrabold uppercase text-[11px] tracking-wider rounded-2xl transition-all shadow-lg shadow-emerald-500/25 disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {isSubmitting ? (
-                        <span>Confirming Card Payment...</span>
+                        <span>Submitting Confirmation...</span>
                       ) : (
                         <>
-                          <span>I Have Made the Payment — Confirm (${finalPrice})</span>
+                          <span>I Have Made the Payment — Submit (${finalPrice})</span>
                           <Check className="w-4 h-4 text-black" />
                         </>
                       )}
@@ -1879,22 +1902,47 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
             </div>
           )}
 
-          {/* STEP 3: CARD PAYMENT CONFIRMED */}
-          {modalMode === "new" && step === "success" && completedOrder && (
+          {/* STEP 3: PENDING CONTROL ROOM CONFIRMATION / APPROVED LIVE */}
+          {modalMode === "new" && step === "success" && completedOrder && (() => {
+            const isOrderApproved =
+              completedOrder.status === "approved" ||
+              completedOrder.status === "confirmed" ||
+              completedOrder.isApproved === true;
+            return (
             <div className="space-y-6 text-center py-4">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto text-emerald-400 shadow-xl">
-                <CheckCircle2 className="w-8 h-8" />
+              <div className={cn(
+                "w-16 h-16 rounded-full flex items-center justify-center mx-auto shadow-xl border",
+                isOrderApproved
+                  ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
+                  : "bg-amber-500/15 border-amber-500/40 text-amber-400 animate-pulse"
+              )}>
+                {isOrderApproved ? <CheckCircle2 className="w-8 h-8" /> : <Clock className="w-8 h-8" />}
               </div>
 
               <div>
-                <span className="px-3.5 py-1 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase tracking-widest rounded-full">
-                  CARD PAYMENT CONFIRMED · PASS ISSUED
+                <span className={cn(
+                  "px-3.5 py-1 text-[10px] font-black uppercase tracking-widest rounded-full border",
+                  isOrderApproved
+                    ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
+                    : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                )}>
+                  {isOrderApproved
+                    ? "PAYMENT CONFIRMED · PASS ISSUED"
+                    : "PAYMENT CONFIRMATION SUBMITTED · AWAITING CONTROL ROOM"}
                 </span>
                 <h4 className="text-2xl font-black uppercase tracking-tight text-white mt-2">
-                  PAYMENT CONFIRMED &amp; ACTIVE
+                  {isOrderApproved ? "PAYMENT CONFIRMED & ACTIVE" : "AWAITING CONTROL ROOM CONFIRMATION"}
                 </h4>
                 <p className="text-xs text-zinc-300 font-medium max-w-md mx-auto mt-1.5 leading-relaxed">
-                  Thank you! Your <strong className="text-white">${completedOrder.totalPrice}.00 card payment</strong> for <strong className="text-white">{completedOrder.player}</strong> is confirmed automatically. We will reach out via <strong className="text-white">{completedOrder.messagingPlatform}</strong> with your next invitation details and event updates.
+                  {isOrderApproved ? (
+                    <>
+                      Your <strong className="text-white">${completedOrder.totalPrice}.00 payment</strong> for <strong className="text-white">{completedOrder.player}</strong> is confirmed in the Control Room and your pass is issued! Updates will arrive via <strong className="text-white">{completedOrder.messagingPlatform}</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Thank you! Your <strong className="text-white">${completedOrder.totalPrice}.00 payment confirmation</strong> for <strong className="text-white">{completedOrder.player}</strong> has been received. Your pass and QR code will be issued as soon as we confirm your payment in the Control Room.
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -1904,14 +1952,19 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 <div className="bg-gradient-to-r from-[#08112B] to-[#03050C] p-5 border-b border-white/10 flex items-center justify-between">
                   <div>
                     <span className="text-[9px] font-bold text-sky-400 uppercase tracking-widest">
-                      MEET &amp; GREET PASS
+                      {isOrderApproved ? "MEET & GREET PASS" : "MEET & GREET REQUEST"}
                     </span>
                     <h5 className="text-sm font-black uppercase text-white mt-0.5">
                       {completedOrder.player} · {completedOrder.teamId}
                     </h5>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase bg-emerald-500/20 border border-emerald-400/35 text-emerald-300">
-                    Confirmed
+                  <span className={cn(
+                    "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase border",
+                    isOrderApproved
+                      ? "bg-emerald-500/20 border-emerald-400/35 text-emerald-300"
+                      : "bg-amber-500/20 border-amber-400/35 text-amber-300"
+                  )}>
+                    {isOrderApproved ? "Confirmed · Pass Issued" : "Pending Control Room"}
                   </span>
                 </div>
 
@@ -1923,8 +1976,12 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       <span className="text-white font-bold text-xs truncate block">{completedOrder.buyerName}</span>
                     </div>
                     <div>
-                      <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider block">Request Reference</span>
-                      <span className="text-sky-400 font-bold text-xs select-all">{completedOrder.ticketCode}</span>
+                      <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider block">
+                        {isOrderApproved ? "Passcode" : "Order Reference"}
+                      </span>
+                      <span className="text-sky-400 font-bold text-xs select-all">
+                        {isOrderApproved ? completedOrder.ticketCode : completedOrder.orderId}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider block">Notification App</span>
@@ -1940,44 +1997,64 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     </div>
                     <div>
                       <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider block">Payment Status</span>
-                      <span className="text-emerald-400 font-bold text-xs">Card Confirmed</span>
+                      <span className={cn("font-bold text-xs", isOrderApproved ? "text-emerald-400" : "text-amber-300")}>
+                        {isOrderApproved ? "Confirmed" : "Awaiting Verification"}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Verification & Notification Notice Banner */}
-                  <div className="p-3.5 bg-[#03050C] border border-emerald-500/30 rounded-2xl flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                    <p className="text-[11px] text-zinc-200 leading-relaxed font-medium">
-                      Your card payment is confirmed and your pass is active. Updates will arrive on <strong className="text-white">{completedOrder.messagingPlatform}</strong> (<strong className="text-sky-400 font-mono">{completedOrder.messagingDetails}</strong>) ahead of the event.
-                    </p>
-                  </div>
+                  {isOrderApproved ? (
+                    <>
+                      <div className="p-3.5 bg-[#03050C] border border-emerald-500/30 rounded-2xl flex items-start gap-3">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                        <p className="text-[11px] text-zinc-200 leading-relaxed font-medium">
+                          Your payment is confirmed and your pass is active. Updates will arrive on <strong className="text-white">{completedOrder.messagingPlatform}</strong> (<strong className="text-sky-400 font-mono">{completedOrder.messagingDetails}</strong>) ahead of the event.
+                        </p>
+                      </div>
 
-                  {/* Scannable QR Pass */}
-                  <div className="p-4 bg-[#03050C] rounded-2xl border border-white/10 flex flex-col items-center justify-center gap-2">
-                    <div className="p-2.5 bg-white rounded-xl shadow-md border-2 border-[#013369]/60">
-                      <QRCodeSVG
-                        value={`https://www.nflgridiron.company/?verifyPass=${encodeURIComponent(completedOrder.ticketCode)}`}
-                        size={120}
-                        level="H"
-                      />
+                      <div className="p-4 bg-[#03050C] rounded-2xl border border-white/10 flex flex-col items-center justify-center gap-2">
+                        <div className="p-2.5 bg-white rounded-xl shadow-md border-2 border-[#013369]/60">
+                          <QRCodeSVG
+                            value={`https://www.nflgridiron.company/?verifyPass=${encodeURIComponent(completedOrder.ticketCode)}`}
+                            size={120}
+                            level="H"
+                          />
+                        </div>
+                        <span className="text-[8px] font-mono font-black text-zinc-400 uppercase tracking-widest mt-1">
+                          PASSCODE: {completedOrder.ticketCode}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="p-4 bg-[#03050C] rounded-2xl border border-amber-500/30 flex flex-col items-center justify-center gap-2.5 text-center">
+                      <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center">
+                        <Lock className="w-5 h-5" />
+                      </div>
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-amber-300 block">
+                          PASS &amp; QR CODE PENDING VERIFICATION
+                        </span>
+                        <p className="text-[11px] text-zinc-300 leading-relaxed max-w-xs">
+                          Your confirmation is in the Control Room queue. Keep this window open or check <strong className="text-white font-mono">{completedOrder.orderId}</strong> in the Ticket Check Portal — your pass unlocks automatically once verified.
+                        </p>
+                      </div>
                     </div>
-                    <span className="text-[8px] font-mono font-black text-zinc-400 uppercase tracking-widest mt-1">
-                      PASSCODE: {completedOrder.ticketCode}
-                    </span>
-                  </div>
+                  )}
                 </div>
               </div>
 
               {/* Action buttons */}
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-[10px] tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-blue-500/20 cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download Pass PDF</span>
-                </button>
+                {isOrderApproved && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-[10px] tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-blue-500/20 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download Pass PDF</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -1988,7 +2065,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                   className="px-6 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-black uppercase text-[10px] tracking-wider transition-all flex items-center gap-2 border border-white/10 cursor-pointer"
                 >
                   <Search className="w-4 h-4 text-emerald-400" />
-                  <span>Check in Ticket Portal</span>
+                  <span>Check Live Status in Ticket Portal</span>
                 </button>
 
                 <button
@@ -2000,7 +2077,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 </button>
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
       </motion.div>
     </div>

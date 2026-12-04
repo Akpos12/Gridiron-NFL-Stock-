@@ -528,6 +528,19 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     }
 
     return true;
+  }).sort((a, b) => {
+    const rank = (s: PaymentSession) => {
+      const isComp = s.status === "completed";
+      const isSub = !isComp && (Boolean(s.customerConfirmedSent) || s.status === "payment_submitted");
+      if (isSub) return 0;
+      if (!isComp && s.status === "awaiting_admin_details") return 1;
+      if (!isComp && s.status !== "cancelled") return 2;
+      if (isComp) return 3;
+      return 4;
+    };
+    const rDiff = rank(a) - rank(b);
+    if (rDiff !== 0) return rDiff;
+    return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
   });
 
   return (
@@ -611,11 +624,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
           <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
           <div className="space-y-0.5">
             <p className="font-black uppercase tracking-wider text-white">
-              Card-Only Checkout Active (White-Labeled Vulta Link)
+              Card-Only Checkout Active · Control Room Confirmation Required
             </p>
             <p className="text-[11px] text-zinc-300 leading-snug">
-              All P2P and crypto options are removed from customer checkout. Visitors see{" "}
-              <strong className="text-emerald-300">Debit / Credit Card</strong> only, which opens your disguised checkout link directly.
+              Visitors see <strong className="text-emerald-300">Debit / Credit Card</strong> only. Once a customer clicks payment confirmed, their session stays held here until you click <strong className="text-emerald-300">Confirm Payment &amp; Issue Pass</strong>.
             </p>
           </div>
         </div>
@@ -854,7 +866,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                         {isCompleted
                           ? `APPROVED · PASS ${s.ticketCode || "ISSUED"}`
                           : s.customerConfirmedSent
-                          ? "CUSTOMER CONFIRMED SENT · CHECK MAIL"
+                          ? "PAYMENT CONFIRMED BY CUSTOMER · AWAITING YOUR APPROVAL"
                           : isSlotHold
                           ? isHoldExpired
                             ? "HOLD EXPIRED — SLOT RELEASED"
@@ -1049,7 +1061,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                         ) : (
                           <CheckCircle2 className="w-3.5 h-3.5" />
                         )}
-                        <span>{approvingSessionId === s.id ? "Approving..." : "Approve & Issue Pass"}</span>
+                        <span>{approvingSessionId === s.id ? "Issuing Pass..." : isSubmitted ? "Confirm Payment & Issue Pass" : "Approve & Issue Pass"}</span>
                       </button>
                     ) : (
                       <span className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono text-[11px] font-black flex items-center gap-1.5">

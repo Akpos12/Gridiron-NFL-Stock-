@@ -43,7 +43,7 @@ import { cn, formatCurrency } from "../lib/utils";
 import { NFLImage } from "../utils/nflImages";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
-import { PaymentMethodType } from "../services/paymentControlService";
+import { PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { PlayerInquiryModal } from "./PlayerInquiryModal";
@@ -574,6 +574,17 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       setPaymentTab("onramp");
     }
   }, [paymentTab]);
+
+  // Listen for live Control Room approval when displaying the booking confirmation screen
+  useEffect(() => {
+    if (bookingStep !== "success" || !completedBooking?.id) return;
+    const unsub = onSnapshot(doc(db, "bookings", completedBooking.id), (snap) => {
+      if (!snap.exists()) return;
+      const liveData = snap.data();
+      setCompletedBooking((prev) => (prev ? ({ ...prev, ...liveData } as Booking) : (liveData as Booking)));
+    });
+    return () => unsub();
+  }, [bookingStep, completedBooking?.id]);
 
   const handleCopy = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
@@ -1149,8 +1160,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
     const bookingData: Booking = {
       id: newBookingId,
+      orderId: newBookingId,
       userId: auth.currentUser?.uid || "guest",
       userEmail: buyerEmail.trim(),
+      buyerName: senderName.trim() || buyerEmail.trim(),
       experienceId: selectedExp.id,
       experienceTitle: expTitle,
       experienceType: selectedExp.type,
@@ -1160,10 +1173,15 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       totalPrice: totalAmount,
       tier: isPrivateExp ? "platinum" : tierSelection,
       status: isVerifiedCard ? "approved" : "pending",
+      orderStatus: isVerifiedCard ? "APPROVED · PASS ISSUED" : "PAYMENT SUBMITTED · AWAITING CONTROL ROOM APPROVAL",
+      approvalStatus: isVerifiedCard ? "CONTROL ROOM CONFIRMED · PASS READY" : "PENDING CONTROL ROOM CONFIRMATION",
+      isApproved: isVerifiedCard,
       qrCode: isPrivateExp ? `PASS-PLATINUM-${newBookingId}` : `GRIDIRON-${newBookingId}-${selectedExp.teamId}`,
+      ticketCode: isPrivateExp ? `PASS-PLATINUM-${newBookingId}` : `GRIDIRON-${newBookingId}-${selectedExp.teamId}`,
       createdAt: new Date().toISOString(),
       imageUrl: selectedExp.imageUrl,
       ...installmentDetails,
+      sessionId: checkoutSessionId,
       paymentSessionId: checkoutSessionId,
       paymentMethod: channel,
       paymentRef: resolvedReference,
@@ -1173,7 +1191,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       senderName: senderName.trim(),
       buyerPhone: buyerPhone.trim(),
       ...(isPatriotsMerchSelected || shippingAddress.street ? { shippingAddress } : {})
-    };
+    } as any;
 
     await safeSetDoc(doc(db, "bookings", newBookingId), bookingData);
 
@@ -1199,6 +1217,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       buyerPhone: buyerPhone.trim(),
       ...(isPatriotsMerchSelected || shippingAddress.street ? { shippingAddress } : {}),
       status: isVerifiedCard ? "approved" : "pending_approval",
+      isApproved: isVerifiedCard,
       timestamp: new Date().toISOString()
     });
 
@@ -1226,12 +1245,24 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
         receiptImageUrl: bookingReceipts[0] || "",
         receiptImages: bookingReceipts,
         status: isVerifiedCard ? "approved" : "pending_approval",
+        isApproved: isVerifiedCard,
         qrCode: isPrivateExp ? `RFID-PLATINUM-${ticketOrderId.toUpperCase()}` : `RFID-VIP-${ticketOrderId.toUpperCase()}`,
         timestamp: serverTimestamp()
       });
     } catch (e) {
       console.warn("ticket_orders write error (non-fatal):", e);
     }
+
+    await submitCustomerPayment(checkoutSessionId, resolvedReference, bookingReceipts[0] || "", bookingReceipts, {
+      orderId: newBookingId,
+      customerName: senderName.trim() || "Customer",
+      customerEmail: buyerEmail.trim(),
+      customerPhone: buyerPhone.trim(),
+      itemTitle: expTitle,
+      itemType: "experience",
+      amount: totalAmount,
+      paymentMethod: channel,
+    }).catch((err) => console.warn("Session submit sync note:", err));
 
     try {
       const txId = `tx-exp-${Date.now()}`;
@@ -1279,7 +1310,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       const resolvedRef =
         overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
 
-      await persistExperienceBooking(paymentTab, resolvedRef, bookingReceipts, true);
+      await persistExperienceBooking(paymentTab, resolvedRef, bookingReceipts, false);
     } catch (err: any) {
       console.error("Booking write error:", err);
       setBookingError("Reservation transaction declined. Contact box office operations.");
@@ -3076,7 +3107,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             setReceiptImageUrl(dataUrls[0] || "");
                           }}
                           label="Optional: Attach Card Payment Receipt (If Provided)"
-                          description="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
+                          description="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below to submit for Control Room verification."
                         />
                       </div>
 
@@ -3127,10 +3158,17 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                   );
                 })()}
 
-                {/* STEP 3: Booking Success — Card Payment Confirmed or Pending */}
-                {bookingStep === "success" && completedBooking && (
+                {/* STEP 3: Booking Success — Live Control Room Verification */}
+                {bookingStep === "success" && completedBooking && (() => {
+                  const bookingStatus = String(completedBooking.status || "");
+                  const isBookingApproved =
+                    bookingStatus === "approved" ||
+                    bookingStatus === "confirmed" ||
+                    bookingStatus === "completed" ||
+                    (completedBooking as any).isApproved === true;
+                  return (
                   <div className="space-y-6 text-center py-6">
-                    {completedBooking.status === "approved" ? (
+                    {isBookingApproved ? (
                       <>
                         <div className="w-16 h-16 bg-emerald-500/15 rounded-full flex items-center justify-center mx-auto border border-emerald-500/35">
                           <CheckCircle2 className="w-10 h-10 text-emerald-400" />
@@ -3138,13 +3176,13 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
                         <div>
                           <span className="px-3 py-1 bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 text-[10px] font-black uppercase tracking-widest rounded-full">
-                            CARD PAYMENT CONFIRMED · OFFICIAL PASS ACTIVE
+                            PAYMENT CONFIRMED · OFFICIAL PASS ISSUED
                           </span>
                           <h4 className="text-xl font-black italic uppercase tracking-tighter text-white mt-2">
                             EXPERIENCE RESERVATION CONFIRMED
                           </h4>
                           <p className="text-xs text-zinc-300 font-medium max-w-md mx-auto mt-1 leading-relaxed">
-                            Your card payment has been confirmed and your official digital pass is active. You can download your pass PDF below anytime.
+                            Your payment has been confirmed in our Control Room and your official digital pass is active. You can download your pass PDF below anytime.
                           </p>
                         </div>
                       </>
@@ -3156,13 +3194,13 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
                         <div>
                           <span className="px-3 py-1 bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-black uppercase tracking-widest rounded-full">
-                            PAYMENT RECEIPT SUBMITTED · AWAITING VERIFICATION
+                            PAYMENT CONFIRMATION SUBMITTED · AWAITING CONTROL ROOM
                           </span>
                           <h4 className="text-xl font-black italic uppercase tracking-tighter text-white mt-2">
-                            PAYMENT RECEIPT AWAITING VERIFICATION
+                            AWAITING CONTROL ROOM CONFIRMATION
                           </h4>
                           <p className="text-xs text-zinc-300 font-medium max-w-md mx-auto mt-1 leading-relaxed">
-                            Your proof of payment has been submitted to the administrator for review. Once your receipt is verified, your pass will be approved and activated.
+                            Your payment confirmation has been sent to our Control Room. Once we confirm your payment in the Control Room, your scannable QR pass and PDF will unlock here and in the Ticket Check Portal.
                           </p>
                         </div>
                       </>
@@ -3180,11 +3218,11 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         </div>
                         <span className={cn(
                           "px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider",
-                          completedBooking.status === "approved"
+                          isBookingApproved
                             ? "bg-emerald-400 text-black"
                             : "bg-amber-400 text-black"
                         )}>
-                          {completedBooking.status === "approved" ? "Confirmed" : "Pending Approval"}
+                          {isBookingApproved ? "Confirmed" : "Pending Control Room"}
                         </span>
                       </div>
 
@@ -3224,7 +3262,9 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
                         <div className="flex items-center justify-between bg-zinc-950 p-3 rounded-xl border border-white/5">
                           <span className="text-[9px] font-black text-zinc-400 uppercase">Payment Channel</span>
-                          <span className="text-xs font-mono font-bold text-white uppercase">{completedBooking.paymentMethod}</span>
+                          <span className="text-xs font-mono font-bold text-white uppercase">
+                            {completedBooking.paymentMethod === "onramp" ? "Debit / Credit Card" : completedBooking.paymentMethod}
+                          </span>
                         </div>
 
                         {Boolean((completedBooking as any).receiptImages?.length > 0 || completedBooking.receiptImage) && (() => {
@@ -3266,8 +3306,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           );
                         })()}
 
-                        {/* Ticket Footer / Real Scannable QR Code Pass */}
-                        {(() => {
+                        {/* Ticket Footer / Scannable QR Code Pass (Unlocked only after Control Room Confirmation) */}
+                        {isBookingApproved ? (() => {
                           const origin =
                             typeof window !== "undefined" && window.location.origin
                               ? window.location.origin
@@ -3293,18 +3333,30 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               <span className="text-[8px] text-zinc-500 font-medium">Scannable with any mobile phone camera</span>
                             </div>
                           );
-                        })()}
+                        })() : (
+                          <div className="bg-zinc-950 p-5 rounded-3xl border border-amber-500/25 flex flex-col items-center gap-2.5 text-center">
+                            <Lock className="w-7 h-7 text-amber-400" />
+                            <p className="text-[10px] font-black text-amber-300 uppercase tracking-widest">
+                              PASS &amp; QR CODE LOCKED PENDING CONTROL ROOM CONFIRMATION
+                            </p>
+                            <p className="text-[10px] text-zinc-400 leading-relaxed max-w-xs">
+                              Order Ref: <strong className="text-white font-mono select-all">{completedBooking.id}</strong> — Keep this screen open or check in the Ticket Portal to download once approved.
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </div>
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-                      <button
-                        onClick={() => generateTicketPDF(completedBooking)}
-                        className="w-full sm:w-auto px-8 py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 cursor-pointer"
-                      >
-                        <Download className="w-4 h-4" />
-                        Download Pass Preview (PDF)
-                      </button>
+                      {isBookingApproved && (
+                        <button
+                          onClick={() => generateTicketPDF(completedBooking)}
+                          className="w-full sm:w-auto px-8 py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          Download Pass (PDF)
+                        </button>
+                      )}
                       {onOpenTicketPortal && (
                         <button
                           onClick={() => {
@@ -3326,7 +3378,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       </button>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
               </div>
             </motion.div>

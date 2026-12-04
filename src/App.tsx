@@ -511,7 +511,7 @@ const WalletModal = ({
               >
                 {isDepositSubmitting ? (
                   <>
-                    <RefreshCw className="w-4 h-4 animate-spin" /> Confirming Card Deposit...
+                    <RefreshCw className="w-4 h-4 animate-spin" /> Submitting Card Deposit...
                   </>
                 ) : (
                   <>

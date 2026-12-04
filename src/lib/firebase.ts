@@ -1,6 +1,9 @@
-import { initializeApp } from "firebase/app";
+import { initializeApp, getApps, getApp } from "firebase/app";
+import "firebase/auth";
+import "firebase/firestore";
 import { getAuth, setPersistence, browserLocalPersistence } from "firebase/auth";
 import { 
+  getFirestore,
   initializeFirestore,
   setLogLevel, 
   setDoc,
@@ -14,21 +17,28 @@ import firebaseConfig from "../../firebase-applet-config.json";
 // Suppress verbose SDK internal connection warnings and non-fatal timeout notices
 setLogLevel("silent");
 
-const app = initializeApp(firebaseConfig);
+const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
 // Initialize Firestore with auto-detected long-polling transport for container & iframe proxy environments.
 // experimentalAutoDetectLongPolling provides seamless transport fallback without triggering forced connection timeouts.
-export const db = initializeFirestore(
-  app,
-  {
-    experimentalAutoDetectLongPolling: true,
-  },
-  firebaseConfig.firestoreDatabaseId
-);
+export const db = (() => {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+})();
 
 // Initialize persistence safely at boot and suppress known internal Firebase SDK popup assertion noise
 if (typeof window !== "undefined") {
+  void testFirestoreConnection();
   setPersistence(auth, browserLocalPersistence).catch(() => {
     // Ignored in restricted contexts
   });

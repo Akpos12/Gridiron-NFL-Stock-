@@ -179,6 +179,91 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
     return () => unsub();
   }, [isOpen, selectedTicket?.id, selectedTicket?.isPaymentSession]);
 
+  // Real-time sync for regular bookings / orders / inquiries inside TicketCheckModal
+  useEffect(() => {
+    if (
+      !isOpen ||
+      !selectedTicket?.id ||
+      selectedTicket?.isPaymentSession ||
+      selectedTicket?.isCommemorative ||
+      selectedTicket?.isJayneWelageVip
+    ) {
+      return;
+    }
+
+    const bookingDocId = String(selectedTicket.orderId || selectedTicket.id).replace(/^order-/i, "");
+    const bookingRef = doc(db, "bookings", bookingDocId);
+    const unsubBooking = onSnapshot(bookingRef, (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as any;
+      setSelectedTicket((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              ...data,
+              id: prev.id,
+              orderId: data.orderId || prev.orderId,
+              isApproved:
+                data.isApproved === true ||
+                data.status === "approved" ||
+                data.status === "confirmed" ||
+                data.status === "completed",
+            }
+          : prev
+      );
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === selectedTicket.id
+            ? {
+                ...t,
+                ...data,
+                isApproved:
+                  data.isApproved === true ||
+                  data.status === "approved" ||
+                  data.status === "confirmed" ||
+                  data.status === "completed",
+              }
+            : t
+        )
+      );
+    });
+
+    const linkedSessionId = selectedTicket.paymentSessionId || selectedTicket.sessionId;
+    const unsubSession = linkedSessionId
+      ? subscribeToPaymentSession(String(linkedSessionId), (liveSession) => {
+          if (!liveSession) return;
+          if (liveSession.status === "completed") {
+            setSelectedTicket((prev: any) =>
+              prev
+                ? {
+                    ...prev,
+                    status: "approved",
+                    isApproved: true,
+                    orderStatus: "APPROVED · PASS ISSUED",
+                    ticketCode: prev.ticketCode || liveSession.orderId || prev.orderId || prev.id,
+                    qrCode: prev.qrCode || prev.ticketCode || liveSession.orderId || prev.orderId || prev.id,
+                  }
+                : prev
+            );
+          }
+        })
+      : undefined;
+
+    return () => {
+      unsubBooking();
+      if (unsubSession) unsubSession();
+    };
+  }, [
+    isOpen,
+    selectedTicket?.id,
+    selectedTicket?.orderId,
+    selectedTicket?.isPaymentSession,
+    selectedTicket?.isCommemorative,
+    selectedTicket?.isJayneWelageVip,
+    selectedTicket?.paymentSessionId,
+    selectedTicket?.sessionId,
+  ]);
+
   // Tick current time while modal is open so 10-minute delay popup evaluates live
   useEffect(() => {
     if (!isOpen) return;
@@ -520,7 +605,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
       !selectedTicket.paymentMethod ||
       selectedTicket.paymentMethod === "onramp" ||
       selectedTicket.paymentMethod === "card";
-    const resolvedRef = sessionRefInput.trim() || (isCardMethod ? "CARD_CONFIRMED" : "PAYMENT_CONFIRMED");
+    const resolvedRef = sessionRefInput.trim() || (isCardMethod ? "CARD_SUBMITTED" : "PAYMENT_CONFIRMED");
 
     setIsSubmittingSessionPayment(true);
     setSessionPaymentFeedback(null);
@@ -530,25 +615,31 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         resolvedRef,
         sessionReceipts[0] || "",
         sessionReceipts,
-        { autoConfirmCard: isCardMethod }
+        {
+          orderId: selectedTicket.orderId || selectedTicket.id,
+          customerName: selectedTicket.customerName || selectedTicket.buyerName || "Guest",
+          customerEmail: selectedTicket.customerEmail || selectedTicket.buyerEmail || "",
+          customerPhone: selectedTicket.customerPhone || "",
+          itemTitle: selectedTicket.itemTitle || selectedTicket.experienceTitle || "NFL Experience",
+          itemType: selectedTicket.itemType || "experience",
+          amount: Number(selectedTicket.amount ?? selectedTicket.totalPrice ?? 0),
+          paymentMethod: selectedTicket.paymentMethod || "onramp",
+        }
       );
-      if (isCardMethod) {
-        setSelectedTicket((prev: any) =>
-          prev
-            ? {
-                ...prev,
-                status: "approved",
-                isApproved: true,
-                orderStatus: "CARD PAYMENT CONFIRMED",
-                referenceTag: resolvedRef,
-              }
-            : prev
-        );
-      }
+      setSelectedTicket((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              status: "payment_submitted",
+              customerConfirmedSent: true,
+              isApproved: false,
+              orderStatus: "PAYMENT SUBMITTED · AWAITING CONTROL ROOM APPROVAL",
+              referenceTag: resolvedRef,
+            }
+          : prev
+      );
       setSessionPaymentFeedback({
-        text: isCardMethod
-          ? "Card payment confirmed automatically! Your pass is now active."
-          : "Payment confirmation submitted! Our billing desk is now verifying your receipt.",
+        text: "Payment confirmation submitted! Waiting for Control Room verification before your pass is issued.",
         type: "success"
       });
       setSessionRefInput("");
@@ -744,8 +835,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         buyerName: t.buyerName || t.senderName || "VIP Passholder",
         buyerEmail: t.buyerEmail || t.userEmail || "",
         buyerPhone: t.buyerPhone || "",
-        status: isJayneWelageVip ? "approved" : t.status,
-        isApproved: isJayneWelageVip || t.status === "approved" || t.status === "confirmed" || t.isApproved === true,
+        status: isJayneWelageVip ? "approved" : t.status === "completed" ? "approved" : t.status,
+        isApproved: isJayneWelageVip || t.status === "approved" || t.status === "confirmed" || t.status === "completed" || t.isApproved === true,
         approvedAt: t.approvedAt,
         approvedBy: t.approvedBy || (isStockholder ? "NFL Gridiron Executive Treasury & Investor Relations" : "NFL Gridiron Box Office Management"),
       };
@@ -910,7 +1001,11 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                 </p>
                 <div className="space-y-2.5">
                   {tickets.map((t, idx) => {
-                    const isApproved = t.status === "approved" || t.status === "confirmed" || t.isApproved;
+                    const isApproved =
+                      t.status === "approved" ||
+                      t.status === "confirmed" ||
+                      t.status === "completed" ||
+                      t.isApproved === true;
                     const isSelected = selectedTicket?.id === t.id;
 
                     return (
@@ -928,29 +1023,35 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           <span
                             className={cn(
                               "px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-widest flex items-center gap-1",
-                              isApproved || (t.isPaymentSession && t.adminPaymentDetails && t.status !== "payment_submitted")
+                              isApproved
                                 ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                                 : t.status === "rejected"
                                 ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
                                 : t.isPaymentSession && t.status === "slot_reserved"
                                 ? "bg-sky-500/15 text-sky-300 border border-sky-400/30"
+                                : t.isPaymentSession && t.adminPaymentDetails && t.status !== "payment_submitted"
+                                ? "bg-blue-500/10 text-blue-300 border border-blue-500/20"
                                 : t.isPaymentSession && t.status === "awaiting_admin_details"
                                 ? "bg-blue-500/10 text-blue-300 border border-blue-500/20"
                                 : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
                             )}
                           >
                             {t.isPaymentSession ? (
-                              t.status === "slot_reserved" ? (
+                              isApproved ? (
+                                <>
+                                  <CheckCircle2 className="w-2.5 h-2.5" /> PASS ISSUED
+                                </>
+                              ) : t.status === "slot_reserved" ? (
                                 <>
                                   <Clock className="w-2.5 h-2.5" /> {t.holdDays || 4}-DAY SLOT HOLD
                                 </>
                               ) : t.status === "payment_submitted" ? (
                                 <>
-                                  <Clock className="w-2.5 h-2.5" /> RECEIPT SENT
+                                  <Clock className="w-2.5 h-2.5" /> AWAITING CONTROL ROOM
                                 </>
                               ) : t.adminPaymentDetails ? (
                                 <>
-                                  <CheckCircle2 className="w-2.5 h-2.5" /> DETAILS READY
+                                  <CreditCard className="w-2.5 h-2.5" /> DETAILS READY
                                 </>
                               ) : (
                                 <>
@@ -1134,7 +1235,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 Debit / Credit Card Checkout Ready
                               </h4>
                               <p className="text-[11px] text-zinc-200 mt-1">
-                                Tap the card checkout button below to pay <strong className="text-white font-mono">${Number(selectedTicket.amount || 0).toLocaleString()}</strong> securely by card, then click <strong className="text-emerald-300">I Have Made the Payment</strong> to confirm automatically.
+                                Tap the card checkout button below to pay <strong className="text-white font-mono">${Number(selectedTicket.amount || 0).toLocaleString()}</strong> securely by card, then click <strong className="text-emerald-300">I Have Made the Payment</strong> so our Control Room can verify payment and issue your pass.
                               </p>
                             </div>
                             <span className="text-[10px] font-mono text-emerald-300 font-bold uppercase">
@@ -1213,7 +1314,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               onChange={(url) => setSessionReceipts(url ? [url] : [])}
                               onValuesChange={(urls) => setSessionReceipts(urls)}
                               label="Optional: Attach Card Receipt (If Provided)"
-                              subtitle="Receipt upload is optional — click I Have Made the Payment below to confirm automatically."
+                              subtitle="Receipt upload is optional — click I Have Made the Payment below once completed so Control Room can verify and issue your pass."
                             />
                             {sessionPaymentFeedback && (
                               <div className={cn(
@@ -1231,20 +1332,98 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
                             >
                               <CheckCircle2 className="w-4 h-4 shrink-0" />
-                              <span>{isSubmittingSessionPayment ? "Confirming Card Payment..." : "I Have Made the Payment"}</span>
+                              <span>{isSubmittingSessionPayment ? "Submitting Confirmation..." : "I Have Made the Payment"}</span>
                             </button>
                           </form>
                         </div>
                         );
+                      })() : selectedTicket.status === "completed" ||
+                        selectedTicket.status === "approved" ||
+                        selectedTicket.status === "confirmed" ||
+                        selectedTicket.isApproved === true ? (() => {
+                        const origin =
+                          typeof window !== "undefined" && window.location.origin
+                            ? window.location.origin
+                            : "https://ais-dev-fzmmrb2i7l3evzvs4xbafg-53620454143.europe-west2.run.app";
+                        const issuedCode =
+                          selectedTicket.ticketCode ||
+                          selectedTicket.qrCode ||
+                          selectedTicket.orderId ||
+                          `PASS-${String(selectedTicket.id || "AUTH").slice(-8).toUpperCase()}`;
+                        const qrVerificationUrl = `${origin}/?verifyTicket=${encodeURIComponent(issuedCode)}`;
+
+                        return (
+                          <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-4">
+                            <div className="flex items-start gap-3">
+                              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                              <div className="flex-1">
+                                <h4 className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                                  Payment Confirmed in Control Room · Official Pass Issued!
+                                </h4>
+                                <p className="text-[11px] text-zinc-200 mt-1">
+                                  Your payment for <strong className="text-white">{selectedTicket.experienceTitle}</strong> has been verified. Your official gate passcode and downloadable pass are now unlocked below.
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="p-4 rounded-2xl bg-zinc-950/90 border border-emerald-500/25 flex flex-col sm:flex-row items-center gap-4">
+                              <div className="p-2.5 bg-white rounded-xl shrink-0 border border-emerald-500/40">
+                                <QRCodeSVG
+                                  value={qrVerificationUrl}
+                                  size={110}
+                                  level="M"
+                                  includeMargin={false}
+                                />
+                              </div>
+                              <div className="flex-1 text-center sm:text-left space-y-2 min-w-0">
+                                <div>
+                                  <span className="text-[8px] font-black uppercase tracking-widest text-zinc-500 block">
+                                    ISSUED GATE PASSCODE
+                                  </span>
+                                  <p className="text-sm font-mono font-black text-emerald-400 tracking-wider break-all select-all">
+                                    {issuedCode}
+                                  </p>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleDownloadPdf({
+                                        ...selectedTicket,
+                                        ticketCode: issuedCode,
+                                        qrCode: issuedCode,
+                                        status: "approved",
+                                        isApproved: true,
+                                      })
+                                    }
+                                    disabled={downloadingId === selectedTicket.id}
+                                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span>{downloadingId === selectedTicket.id ? "Generating PDF..." : "Download Pass (PDF)"}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(issuedCode, "sessionPassCode")}
+                                    className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                                  >
+                                    <Copy className="w-3.5 h-3.5 text-blue-400" />
+                                    <span>{copiedKey === "sessionPassCode" ? "Copied!" : "Copy Code"}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
                       })() : (
                         <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3">
-                          <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                          <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5 animate-pulse" />
                           <div>
                             <h4 className="text-xs font-black uppercase tracking-wider text-amber-300">
-                              Payment Proof Submitted · Awaiting Final Confirmation
+                              Payment Submitted · Waiting for Control Room Confirmation
                             </h4>
                             <p className="text-[11px] text-zinc-200 mt-1">
-                              We have received your payment confirmation for <strong className="text-white">{selectedTicket.experienceTitle}</strong>. Once verified by our team, your pass will be issued.
+                              We have received your payment confirmation for <strong className="text-white">{selectedTicket.experienceTitle}</strong>. Your pass and QR code will unlock automatically right here once verified in the Control Room.
                             </p>
                           </div>
                         </div>
@@ -1539,8 +1718,27 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
                       <div className="text-left sm:text-right">
                         <span className="text-[8px] text-zinc-500 font-bold uppercase block">GATE PASSCODE</span>
-                        <span className="text-sm font-mono font-black text-emerald-400 select-all tracking-wider">
-                          {selectedTicket.ticketCode || selectedTicket.qrCode || `PENDING-APPROVAL`}
+                        <span
+                          className={cn(
+                            "text-sm font-mono font-black tracking-wider",
+                            selectedTicket.status === "approved" ||
+                              selectedTicket.status === "confirmed" ||
+                              selectedTicket.status === "completed" ||
+                              selectedTicket.isApproved === true ||
+                              selectedTicket.isCommemorative ||
+                              selectedTicket.isJayneWelageVip
+                              ? "text-emerald-400 select-all"
+                              : "text-amber-400"
+                          )}
+                        >
+                          {selectedTicket.status === "approved" ||
+                          selectedTicket.status === "confirmed" ||
+                          selectedTicket.status === "completed" ||
+                          selectedTicket.isApproved === true ||
+                          selectedTicket.isCommemorative ||
+                          selectedTicket.isJayneWelageVip
+                            ? selectedTicket.ticketCode || selectedTicket.qrCode || `PASS-${String(selectedTicket.id || selectedTicket.orderId || "AUTH").slice(-8).toUpperCase()}`
+                            : "LOCKED · PENDING CONTROL ROOM"}
                         </span>
                       </div>
                     </div>
@@ -1810,15 +2008,40 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                         typeof window !== "undefined" && window.location.origin
                           ? window.location.origin
                           : "https://ais-dev-fzmmrb2i7l3evzvs4xbafg-53620454143.europe-west2.run.app";
+                      const isApproved =
+                        selectedTicket.status === "approved" ||
+                        selectedTicket.status === "confirmed" ||
+                        selectedTicket.status === "completed" ||
+                        selectedTicket.isApproved === true ||
+                        selectedTicket.isCommemorative === true ||
+                        selectedTicket.isJayneWelageVip === true;
                       const passCodeVal =
                         selectedTicket.ticketCode ||
                         selectedTicket.qrCode ||
                         `PASS-${String(selectedTicket.id || selectedTicket.orderId || "AUTH").slice(-8).toUpperCase()}`;
                       const qrVerificationUrl = `${origin}/?verifyTicket=${encodeURIComponent(passCodeVal)}`;
-                      const isApproved =
-                        selectedTicket.status === "approved" ||
-                        selectedTicket.status === "confirmed" ||
-                        selectedTicket.isApproved;
+
+                      if (!isApproved) {
+                        return (
+                          <div className="my-4 p-5 rounded-2xl bg-amber-500/5 border border-amber-500/25 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+                            <div className="w-24 h-24 rounded-2xl bg-zinc-900 border border-amber-500/30 flex flex-col items-center justify-center shrink-0 text-amber-400">
+                              <Clock className="w-7 h-7 animate-pulse mb-1" />
+                              <span className="text-[8px] font-black uppercase tracking-widest">LOCKED</span>
+                            </div>
+                            <div className="flex-1 space-y-1.5">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase tracking-wider text-amber-300">
+                                Awaiting Control Room Confirmation
+                              </span>
+                              <h5 className="text-sm font-black uppercase text-white">
+                                Digital Pass &amp; Scannable QR Code Not Yet Issued
+                              </h5>
+                              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                                Your payment confirmation has been received. As soon as the administrator confirms payment in the Control Room, your live QR gate code, RFID passcode, and downloadable PDF pass will unlock automatically here.
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      }
 
                       return (
                         <div className="my-4 p-4 sm:p-5 rounded-2xl bg-zinc-950/80 border border-white/10 flex flex-col sm:flex-row items-center gap-5">
@@ -1836,7 +2059,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             <div className="mt-1.5 text-center">
                               <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                                {isApproved ? "SCANNABLE PASS" : "PREVIEW PASS"}
+                                SCANNABLE PASS
                               </span>
                             </div>
                           </div>
@@ -1980,23 +2203,32 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             !(
                               selectedTicket.status === "approved" ||
                               selectedTicket.status === "confirmed" ||
-                              selectedTicket.isApproved
+                              selectedTicket.status === "completed" ||
+                              selectedTicket.isApproved === true ||
+                              selectedTicket.isCommemorative ||
+                              selectedTicket.isJayneWelageVip
                             ) || downloadingId === selectedTicket.id
                           }
                           className={cn(
                             "flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer",
                             selectedTicket.status === "approved" ||
                               selectedTicket.status === "confirmed" ||
-                              selectedTicket.isApproved
+                              selectedTicket.status === "completed" ||
+                              selectedTicket.isApproved === true ||
+                              selectedTicket.isCommemorative ||
+                              selectedTicket.isJayneWelageVip
                               ? "bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95"
                               : "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-white/5"
                           )}
                           title={
                             selectedTicket.status === "approved" ||
                             selectedTicket.status === "confirmed" ||
-                            selectedTicket.isApproved
+                            selectedTicket.status === "completed" ||
+                            selectedTicket.isApproved === true ||
+                            selectedTicket.isCommemorative ||
+                            selectedTicket.isJayneWelageVip
                               ? "Download official vector PDF pass"
-                              : "PDF download will unlock once Box Office confirms approval"
+                              : "PDF download will unlock once Control Room confirms payment"
                           }
                         >
                           <Download className="w-4 h-4" />
@@ -2005,9 +2237,12 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               ? "Generating PDF..."
                               : selectedTicket.status === "approved" ||
                                 selectedTicket.status === "confirmed" ||
-                                selectedTicket.isApproved
+                                selectedTicket.status === "completed" ||
+                                selectedTicket.isApproved === true ||
+                                selectedTicket.isCommemorative ||
+                                selectedTicket.isJayneWelageVip
                               ? "Download Ticket (PDF)"
-                              : "PDF Locked (Pending Approval)"}
+                              : "PDF Locked (Pending Control Room)"}
                           </span>
                         </button>
                       </div>

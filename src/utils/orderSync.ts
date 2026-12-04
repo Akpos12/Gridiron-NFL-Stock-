@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, query, setDoc, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { db, safeSetDoc } from "../lib/firebase";
 
 export interface MatchedDocRef {
@@ -54,8 +54,7 @@ export async function findLinkedOrderDocs(item: any): Promise<MatchedDocRef[]> {
     addRef("store_orders", `order-${baseId}`);
   }
 
-  // Also query store_orders, ticket_orders, customer_inquiries where orderId == baseId
-  // (ExperiencesSection uses separate random doc IDs with `orderId` field pointing to `bookings.id`)
+  // Query store_orders, ticket_orders, customer_inquiries where orderId == baseId
   for (const baseId of baseIds) {
     for (const col of ["store_orders", "ticket_orders", "customer_inquiries"] as const) {
       try {
@@ -64,6 +63,26 @@ export async function findLinkedOrderDocs(item: any): Promise<MatchedDocRef[]> {
       } catch {
         // Ignore query error and rely on deterministic IDs
       }
+    }
+  }
+
+  // Also query all 4 collections by paymentSessionId / sessionId so Control Room approvals
+  // always reach checkout bookings even if orderId on the session wasn't identical.
+  const sessionIds = new Set<string>(
+    [item?.paymentSessionId, item?.sessionId]
+      .map((v) => String(v || "").trim())
+      .filter(Boolean)
+  );
+  for (const sid of sessionIds) {
+    for (const col of TARGET_COLLECTIONS) {
+      try {
+        const psSnap = await getDocs(query(collection(db, col), where("paymentSessionId", "==", sid)));
+        psSnap.forEach((d) => addRef(col, d.id));
+      } catch {}
+      try {
+        const sSnap = await getDocs(query(collection(db, col), where("sessionId", "==", sid)));
+        sSnap.forEach((d) => addRef(col, d.id));
+      } catch {}
     }
   }
 
@@ -123,14 +142,15 @@ export async function syncApproveOrder(params: {
 
   await updateExistingOrKnownDocs(refs, (col) => ({
     status: col === "ticket_orders" ? "confirmed" : "approved",
-    orderStatus: "APPROVED · READY TO PROCEED",
-    approvalStatus: "RECEIPT VERIFIED & APPROVED",
+    orderStatus: "APPROVED · PASS ISSUED",
+    approvalStatus: "PAYMENT VERIFIED & APPROVED BY CONTROL ROOM",
     isApproved: true,
     requiresReceiptReupload: false,
     rejectReason: "",
     rejectionReason: "",
     ticketCode: finalCode,
     qrCode: finalCode,
+    passCode: finalCode,
     approvedAt: nowIso,
     reviewedAt: nowIso,
     reviewedBy,
@@ -150,7 +170,7 @@ export async function syncApproveOrder(params: {
   }
   if (baseId.startsWith("ORD-APPLE-")) {
     candidateSessionIds.add(baseId.slice("ORD-APPLE-".length));
-  } else if (/^(PAY-|INQ-|CDL88-|APPLE-)/.test(baseId)) {
+  } else if (/^(PAY-|INQ-|CDL88-|APPLE-|JWVIP-|MERCH-|TKT-)/.test(baseId)) {
     candidateSessionIds.add(baseId);
   }
 
@@ -182,8 +202,8 @@ export async function syncApproveOrder(params: {
 
 /**
  * One-click approval directly from the Control Room Live Payment Dispatcher.
- * Marks payment_sessions as completed AND creates/updates a verified bookings + store_orders record
- * so the customer can immediately verify their pass in the Ticket Check Portal by Gmail or Order ID.
+ * Marks payment_sessions as completed AND updates/creates a verified bookings + linked records
+ * so the customer receives their pass live on screen and in the Ticket Check Portal.
  */
 export async function approveControlRoomSession(params: {
   session: any;
@@ -192,22 +212,50 @@ export async function approveControlRoomSession(params: {
 }) {
   const { session, issuedCode, reviewedBy = "Control Room Admin" } = params;
   const sessionId = String(session?.id || "").trim();
+
+  // Discover any pre-existing linked order/booking doc created at checkout time
+  const discoveredRefs = await findLinkedOrderDocs({
+    id: session?.orderId,
+    orderId: session?.orderId,
+    paymentSessionId: sessionId,
+    sessionId,
+  });
+  let existingBookingDoc: any = null;
+  let existingBookingId = "";
+  for (const ref of discoveredRefs) {
+    if (ref.col === "bookings") {
+      try {
+        const snap = await getDoc(doc(db, "bookings", ref.docId));
+        if (snap.exists()) {
+          existingBookingDoc = snap.data();
+          existingBookingId = ref.docId;
+          break;
+        }
+      } catch {}
+    }
+  }
+
   const orderId = String(
-    session?.orderId || (sessionId.startsWith("ORD-") ? sessionId : `ORD-APPLE-${sessionId}`)
+    existingBookingId ||
+      session?.orderId ||
+      (sessionId.startsWith("ORD-") ? sessionId : `ORD-APPLE-${sessionId}`)
   ).trim();
+
   const finalCode =
     issuedCode ||
+    existingBookingDoc?.ticketCode ||
+    existingBookingDoc?.qrCode ||
     session?.ticketCode ||
     `NFL-PASS-${orderId.slice(-6).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
 
-  const buyerName = String(session?.customerName || "Valued Fan").trim();
-  const buyerEmail = String(session?.customerEmail || "").trim();
-  const buyerPhone = String(session?.customerPhone || "").trim();
-  const title = String(session?.itemTitle || "CeeDee Lamb Public Meet & Greet · December 26th").trim();
-  const venue = String(session?.venue || (title.toLowerCase().includes("ceedee") ? "AT&T Stadium · Arlington, Texas" : "NFL Gridiron Stadium")).trim();
-  const amount = Number(session?.amount || 100);
+  const buyerName = String(existingBookingDoc?.buyerName || existingBookingDoc?.senderName || session?.customerName || "Valued Fan").trim();
+  const buyerEmail = String(existingBookingDoc?.buyerEmail || existingBookingDoc?.userEmail || session?.customerEmail || "").trim();
+  const buyerPhone = String(existingBookingDoc?.buyerPhone || session?.customerPhone || "").trim();
+  const title = String(existingBookingDoc?.experienceTitle || session?.itemTitle || "NFL Gridiron Experience").trim();
+  const venue = String(existingBookingDoc?.stadium || session?.venue || (title.toLowerCase().includes("ceedee") ? "AT&T Stadium · Arlington, Texas" : "NFL Gridiron Stadium")).trim();
+  const amount = Number(existingBookingDoc?.totalPrice ?? session?.amount ?? 100);
 
   // 1. Update payment_sessions directly
   if (sessionId) {
@@ -225,60 +273,80 @@ export async function approveControlRoomSession(params: {
     );
   }
 
-  // 2. Ensure bookings record exists & is approved so TicketCheckModal and Orders table match immediately
+  // 2. Ensure bookings record exists & is approved (merge existing metadata cleanly when present)
   await safeSetDoc(
     doc(db, "bookings", orderId),
-    {
-      id: orderId,
-      orderId,
-      bookingId: orderId,
-      paymentSessionId: sessionId || orderId,
-      sessionId: sessionId || orderId,
-      ticketCode: finalCode,
-      qrCode: finalCode,
-      passCode: finalCode,
-      experienceTitle: title,
-      itemName: title,
-      gameName: title,
-      stadium: venue,
-      venue,
-      buyerName,
-      userName: buyerName,
-      senderName: buyerName,
-      passholderName: buyerName,
-      buyerEmail,
-      userEmail: buyerEmail,
-      email: buyerEmail,
-      buyerPhone: buyerPhone || buyerEmail,
-      guestsCount: 1,
-      quantity: 1,
-      unitPrice: amount,
-      price: amount,
-      totalPrice: amount,
-      totalAmount: amount,
-      dueToday: amount,
-      paymentMethod: session?.paymentMethod || "crypto",
-      paymentRef: session?.referenceTag || `PAYMENT VERIFIED (${session?.partnerClicked || "MAIL"})`,
-      status: "approved",
-      orderStatus: "APPROVED · READY TO PROCEED",
-      approvalStatus: "PAYMENT VERIFIED IN MAIL · APPROVED",
-      isApproved: true,
-      approvedAt: nowIso,
-      reviewedAt: nowIso,
-      reviewedBy,
-      approvedBy: reviewedBy,
-      updatedAt: nowIso,
-    },
+    existingBookingDoc
+      ? {
+          paymentSessionId: sessionId || existingBookingDoc.paymentSessionId || orderId,
+          sessionId: sessionId || existingBookingDoc.sessionId || orderId,
+          ticketCode: finalCode,
+          qrCode: finalCode,
+          passCode: finalCode,
+          status: "approved",
+          ...(existingBookingDoc.inquiryStatus ? { inquiryStatus: "approved" } : {}),
+          ...(existingBookingDoc.playerDetailsStatus ? { playerDetailsStatus: "confirmed" } : {}),
+          orderStatus: "APPROVED · PASS ISSUED",
+          approvalStatus: "PAYMENT CONFIRMED BY CONTROL ROOM · PASS ISSUED",
+          isApproved: true,
+          approvedAt: nowIso,
+          reviewedAt: nowIso,
+          reviewedBy,
+          approvedBy: reviewedBy,
+          updatedAt: nowIso,
+        }
+      : {
+          id: orderId,
+          orderId,
+          bookingId: orderId,
+          paymentSessionId: sessionId || orderId,
+          sessionId: sessionId || orderId,
+          ticketCode: finalCode,
+          qrCode: finalCode,
+          passCode: finalCode,
+          experienceTitle: title,
+          itemName: title,
+          gameName: title,
+          stadium: venue,
+          venue,
+          buyerName,
+          userName: buyerName,
+          senderName: buyerName,
+          passholderName: buyerName,
+          buyerEmail,
+          userEmail: buyerEmail,
+          email: buyerEmail,
+          buyerPhone: buyerPhone || buyerEmail,
+          guestsCount: 1,
+          quantity: 1,
+          unitPrice: amount,
+          price: amount,
+          totalPrice: amount,
+          totalAmount: amount,
+          dueToday: amount,
+          paymentMethod: session?.paymentMethod || "onramp",
+          paymentRef: session?.referenceTag || "PAYMENT CONFIRMED IN CONTROL ROOM",
+          status: "approved",
+          orderStatus: "APPROVED · PASS ISSUED",
+          approvalStatus: "PAYMENT CONFIRMED BY CONTROL ROOM · PASS ISSUED",
+          isApproved: true,
+          approvedAt: nowIso,
+          reviewedAt: nowIso,
+          reviewedBy,
+          approvedBy: reviewedBy,
+          updatedAt: nowIso,
+        },
     { merge: true }
   );
 
-  // 3. Sync any matching linked records (store_orders / ticket_orders / customer_inquiries)
+  // 3. Sync all matching linked records across store_orders / ticket_orders / customer_inquiries / bookings
   const syncRes = await syncApproveOrder({
     item: {
       id: orderId,
       orderId,
       paymentSessionId: sessionId,
       sessionId,
+      _sourceDocs: discoveredRefs,
       customerName: buyerName,
       buyerName,
       buyerEmail,

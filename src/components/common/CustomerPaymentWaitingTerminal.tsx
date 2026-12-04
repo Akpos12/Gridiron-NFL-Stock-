@@ -573,7 +573,13 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     try {
       const targetSessionId = activeSessionId || sessionId;
       await submitCustomerPayment(targetSessionId, resolvedRef, primaryImg, effectiveImgs, {
-        autoConfirmCard: isCardMethod,
+        customerName: effectiveName,
+        customerEmail: effectiveEmail,
+        customerPhone: effectivePhone,
+        itemTitle,
+        itemType,
+        amount: safeAmount,
+        paymentMethod: selectedMethod,
       });
       setHasConfirmedCardPayment(true);
       if (onPaymentSubmitted) {
@@ -584,7 +590,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       }
     } catch (err: any) {
       console.error(err);
-      setSubmitError("Error confirming payment: " + (err?.message || String(err)));
+      setSubmitError("Error submitting payment confirmation: " + (err?.message || String(err)));
     } finally {
       setIsSubmitting(false);
     }
@@ -1238,7 +1244,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                 </div>
 
                 <p className="text-[11px] text-zinc-300 leading-relaxed">
-                  Click <strong className="text-white">Enter Card Details &amp; Pay</strong> below, enter <strong className="text-white font-mono">${safeAmount.toFixed(2)}</strong> as your payment amount, complete your card payment, then return here and click <strong className="text-emerald-300">I Have Made the Payment</strong> to confirm automatically (receipt upload is optional).
+                  Click <strong className="text-white">Enter Card Details &amp; Pay</strong> below, enter <strong className="text-white font-mono">${safeAmount.toFixed(2)}</strong> as your payment amount, complete your card payment, then return here and click <strong className="text-emerald-300">I Have Made the Payment</strong> so we can confirm it in our Control Room before issuing your pass (receipt upload is optional).
                 </p>
 
                 <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
@@ -1261,12 +1267,17 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                     {isSubmitting || isConfirmingExternal ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                        <span>Confirming Payment...</span>
+                        <span>Submitting Confirmation...</span>
                       </>
-                    ) : hasConfirmedCardPayment ? (
+                    ) : session?.status === "completed" ? (
                       <>
                         <CheckCircle2 className="w-4 h-4 shrink-0" />
-                        <span>Payment Confirmed!</span>
+                        <span>Payment Verified · Pass Issued!</span>
+                      </>
+                    ) : hasConfirmedCardPayment || isSessionPaymentSubmitted ? (
+                      <>
+                        <Clock className="w-4 h-4 shrink-0" />
+                        <span>Submitted · Awaiting Control Room</span>
                       </>
                     ) : (
                       <>
@@ -1284,11 +1295,20 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   </div>
                 )}
 
-                {hasConfirmedCardPayment && !onQuickConfirmPayment && (
-                  <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/35 rounded-xl flex items-center gap-2 text-emerald-300 text-[11px] font-bold">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Card payment confirmed automatically — no receipt upload needed.</span>
-                  </div>
+                {(hasConfirmedCardPayment || isSessionPaymentSubmitted) && !onQuickConfirmPayment && (
+                  session?.status === "completed" ? (
+                    <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/35 rounded-xl flex items-center gap-2 text-emerald-300 text-[11px] font-bold">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>
+                        Payment verified in Control Room — Pass Issued{session?.ticketCode ? `: ${session.ticketCode}` : "!"}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="p-2.5 bg-amber-500/15 border border-amber-500/35 rounded-xl flex items-center gap-2 text-amber-200 text-[11px] font-bold">
+                      <Clock className="w-4 h-4 shrink-0 text-amber-300" />
+                      <span>Payment confirmation submitted — awaiting Control Room verification before your pass is issued.</span>
+                    </div>
+                  )
                 )}
               </div>
 

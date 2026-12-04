@@ -970,7 +970,8 @@ export async function dispatchPaymentDetailsToSession(
 
 /**
  * Customer submits payment confirmation (with optional reference / receipt).
- * For card payments or when autoConfirmCard is set, automatically confirms the session immediately.
+ * Always places the session into "payment_submitted" so the Control Room operator
+ * verifies payment before issuing a pass.
  */
 export async function submitCustomerPayment(
   sessionId: string,
@@ -980,8 +981,17 @@ export async function submitCustomerPayment(
   options?: {
     autoConfirmCard?: boolean;
     approvedBy?: string;
+    orderId?: string;
+    customerName?: string;
+    customerEmail?: string;
+    customerPhone?: string;
+    itemTitle?: string;
+    itemType?: "ticket" | "experience" | "merchandise" | "deposit";
+    amount?: number;
+    paymentMethod?: PaymentMethodType;
   }
 ): Promise<void> {
+  if (!sessionId) return;
   const sessionRef = doc(db, "payment_sessions", sessionId);
   const allImages = Array.from(new Set([
     ...(Array.isArray(receiptUrls) ? receiptUrls : []),
@@ -1001,69 +1011,92 @@ export async function submitCustomerPayment(
     // ignore metadata miss
   }
 
-  const isAutoConfirmedCard =
-    options?.autoConfirmCard === true ||
-    sessionMeta?.paymentMethod === "onramp" ||
-    sessionMeta?.paymentMethod === "card";
-  const resolvedRef = (referenceTag || "").trim() || (isAutoConfirmedCard ? "CARD_CONFIRMED" : "PAYMENT_CONFIRMED");
+  const method = sessionMeta?.paymentMethod || options?.paymentMethod || "onramp";
+  const isCardMethod = method === "onramp" || method === "card";
+  const resolvedRef = (referenceTag || "").trim() || (isCardMethod ? "CARD_PAYMENT_SUBMITTED" : "PAYMENT_CONFIRMED");
+  const resolvedOrderId = options?.orderId || sessionMeta?.orderId || sessionId;
+  const isAlreadyCompleted = sessionMeta?.status === "completed";
 
   await safeSetDoc(sessionRef, {
+    id: sessionId,
+    orderId: resolvedOrderId,
+    ...(!sessionMeta ? {
+      customerName: options?.customerName || "Customer",
+      customerEmail: options?.customerEmail || "",
+      customerPhone: options?.customerPhone || "",
+      itemType: options?.itemType || "experience",
+      itemTitle: options?.itemTitle || "NFL Gridiron Order",
+      amount: Number(options?.amount || 0),
+      paymentMethod: method,
+      createdAt: now,
+    } : {}),
     referenceTag: resolvedRef,
     receiptUrl: primary,
     receiptImage: primary,
     receiptImages: allImages,
     customerConfirmedSent: true,
-    sentConfirmedAt: now,
-    status: isAutoConfirmedCard ? "completed" : "payment_submitted",
-    ...(isAutoConfirmedCard
-      ? {
-          approvedAt: now,
-          approvedBy: options?.approvedBy || "Card Payment Confirmed",
-        }
-      : {}),
+    sentConfirmedAt: sessionMeta?.sentConfirmedAt || now,
+    status: isAlreadyCompleted ? "completed" : "payment_submitted",
     updatedAt: now
   }, { merge: true });
 
-  if (isAutoConfirmedCard) {
-    const candidateIds = Array.from(
-      new Set([sessionId, sessionMeta?.orderId].filter((v): v is string => Boolean(v && v.trim())))
-    );
-    const updatePromises: Promise<unknown>[] = [];
-    for (const docId of candidateIds) {
-      for (const colName of ["bookings", "ticket_orders", "customer_inquiries", "store_orders"]) {
-        const ref = doc(db, colName, docId);
-        updatePromises.push(
-          getDoc(ref).then((snap) => {
-            if (!snap.exists()) return;
-            return safeSetDoc(
-              ref,
-              {
-                status: "approved",
-                isApproved: true,
-                orderStatus: "CARD PAYMENT CONFIRMED",
-                approvalStatus: "CARD PAYMENT CONFIRMED",
-                approvedAt: nowIso,
-                updatedAt: nowIso,
-              },
-              { merge: true }
-            );
-          }).catch(() => {})
-        );
-      }
+  upsertSavedGuestSession({
+    id: sessionId,
+    orderId: resolvedOrderId,
+    customerName: sessionMeta?.customerName || options?.customerName || "Guest",
+    customerEmail: sessionMeta?.customerEmail || options?.customerEmail || "",
+    paymentMethod: method,
+    itemTitle: sessionMeta?.itemTitle || options?.itemTitle || "NFL Gridiron Order",
+    amount: Number(sessionMeta?.amount ?? options?.amount ?? 0),
+    status: isAlreadyCompleted ? "completed" : "payment_submitted",
+    updatedAt: now,
+  });
+
+  // Sync customerConfirmedSent & paymentReference onto any existing linked docs without auto-approving
+  const candidateIds = Array.from(
+    new Set([sessionId, resolvedOrderId].filter((v): v is string => Boolean(v && v.trim())))
+  );
+  const syncPendingPromises: Promise<unknown>[] = [];
+  for (const docId of candidateIds) {
+    for (const colName of ["bookings", "ticket_orders", "customer_inquiries", "store_orders"]) {
+      const ref = doc(db, colName, docId);
+      syncPendingPromises.push(
+        getDoc(ref).then((snap) => {
+          if (!snap.exists()) return;
+          const existing = snap.data() as any;
+          if (existing?.status === "approved" || existing?.status === "confirmed" || existing?.isApproved === true) {
+            return;
+          }
+          return safeSetDoc(
+            ref,
+            {
+              customerConfirmedSent: true,
+              paymentSessionId: sessionId,
+              sessionId,
+              paymentRef: resolvedRef,
+              orderStatus: "PAYMENT SUBMITTED · AWAITING CONTROL ROOM APPROVAL",
+              approvalStatus: "PENDING CONTROL ROOM CONFIRMATION",
+              isApproved: false,
+              updatedAt: nowIso,
+            },
+            { merge: true }
+          );
+        }).catch(() => {})
+      );
     }
-    await Promise.allSettled(updatePromises);
   }
+  await Promise.allSettled(syncPendingPromises);
 
   void notifyAdminEmailAlert({
     eventType: "payment_sent_confirmed",
     sessionId,
-    orderId: sessionMeta?.orderId || sessionId,
-    customerName: sessionMeta?.customerName || "Customer",
-    customerEmail: sessionMeta?.customerEmail || "",
-    customerPhone: sessionMeta?.customerPhone || "",
-    itemTitle: sessionMeta?.itemTitle || "NFL Gridiron Order",
-    amount: sessionMeta?.amount || 0,
-    paymentMethod: sessionMeta?.paymentMethod || "Payment",
+    orderId: resolvedOrderId,
+    customerName: sessionMeta?.customerName || options?.customerName || "Customer",
+    customerEmail: sessionMeta?.customerEmail || options?.customerEmail || "",
+    customerPhone: sessionMeta?.customerPhone || options?.customerPhone || "",
+    itemTitle: sessionMeta?.itemTitle || options?.itemTitle || "NFL Gridiron Order",
+    amount: sessionMeta?.amount ?? options?.amount ?? 0,
+    paymentMethod: method,
     venue: sessionMeta?.venue || "",
     referenceTag: resolvedRef,
   });

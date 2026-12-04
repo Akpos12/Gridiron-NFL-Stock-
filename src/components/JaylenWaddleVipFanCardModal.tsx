@@ -17,12 +17,16 @@ import {
   Phone
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { doc, serverTimestamp } from "firebase/firestore";
+import { doc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { db, auth, safeSetDoc } from "../lib/firebase";
 import { cn } from "../lib/utils";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
-import { createOrUpdatePaymentSession, PaymentMethodType } from "../services/paymentControlService";
+import {
+  createOrUpdatePaymentSession,
+  submitCustomerPayment,
+  PaymentMethodType
+} from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 
 interface JaylenWaddleVipFanCardModalProps {
@@ -53,6 +57,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
   const [cardError, setCardError] = useState<string | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentSuccessOrder, setPaymentSuccessOrder] = useState<string | null>(null);
+  const [liveVipBooking, setLiveVipBooking] = useState<any>(null);
 
   React.useEffect(() => {
     if (!isOpen || paymentAvail.loading) return;
@@ -60,6 +65,19 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
       setPaymentTab("onramp");
     }
   }, [isOpen, paymentAvail.loading, paymentTab]);
+
+  React.useEffect(() => {
+    if (!paymentSuccessOrder) {
+      setLiveVipBooking(null);
+      return;
+    }
+    const unsub = onSnapshot(doc(db, "bookings", paymentSuccessOrder), (snap) => {
+      if (snap.exists()) {
+        setLiveVipBooking(snap.data());
+      }
+    });
+    return () => unsub();
+  }, [paymentSuccessOrder]);
 
   if (!isOpen) return null;
 
@@ -97,7 +115,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
     const cleanEmail = customerEmail.trim() || "guest@nflgridiron.company";
 
     await createOrUpdatePaymentSession({
-      id: orderId,
+      id: checkoutSessionId,
       orderId,
       customerName: cleanName,
       customerEmail: cleanEmail,
@@ -109,13 +127,15 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
       referenceTag,
       receiptImages: receiptList,
       receiptUrl: receiptList[0] || "",
-      status: isVerifiedCard ? "completed" : "awaiting_admin_details"
+      status: isVerifiedCard ? "completed" : "payment_submitted"
     });
 
     await safeSetDoc(doc(db, "bookings", orderId), {
       id: orderId,
+      orderId,
       userId: auth.currentUser?.uid || "guest",
       userEmail: cleanEmail,
+      buyerName: cleanName,
       senderName: cleanName,
       buyerPhone: customerPhone.trim(),
       experienceId: "jaylen-waddle-vip-fan-card",
@@ -127,8 +147,13 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
       totalPrice: amountDue,
       tier: "platinum",
       status: isVerifiedCard ? "approved" : "pending",
+      isApproved: isVerifiedCard,
+      orderStatus: isVerifiedCard
+        ? "APPROVED · PASS ISSUED"
+        : "PAYMENT SUBMITTED · AWAITING CONTROL ROOM APPROVAL",
       qrCode: `PASS-BRONCOS-JW-${orderId}`,
       paymentMethod: channel,
+      sessionId: checkoutSessionId,
       paymentSessionId: checkoutSessionId,
       paymentRef: referenceTag,
       receiptImage: receiptList[0] || "",
@@ -136,6 +161,17 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
       createdAt: new Date().toISOString(),
       timestamp: serverTimestamp()
     });
+
+    await submitCustomerPayment(checkoutSessionId, referenceTag, receiptList[0] || "", receiptList, {
+      orderId,
+      customerName: cleanName,
+      customerEmail: cleanEmail,
+      customerPhone: customerPhone.trim(),
+      itemTitle: `Jaylen Waddle Denver Broncos VIP Fan Card (${selectedPlan === "full" ? "Full $1,000" : "$350 Deposit"})`,
+      itemType: "experience",
+      amount: amountDue,
+      paymentMethod: channel,
+    }).catch((err) => console.warn("Session submit sync note:", err));
 
     return orderId;
   };
@@ -156,7 +192,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
           : receiptImages;
       const resolvedRef =
         overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
-      const orderId = await persistVipFanCardOrder(paymentTab, resolvedRef, effectiveReceipts, true);
+      const orderId = await persistVipFanCardOrder(paymentTab, resolvedRef, effectiveReceipts, false);
       setPaymentSuccessOrder(orderId);
     } catch (err: any) {
       console.error("Checkout order submission error:", err);
@@ -500,19 +536,47 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
               <X className="w-5 h-5" />
             </button>
 
-            {paymentSuccessOrder ? (
+            {paymentSuccessOrder ? (() => {
+              const isVipApproved =
+                liveVipBooking?.status === "approved" ||
+                liveVipBooking?.status === "confirmed" ||
+                liveVipBooking?.isApproved === true;
+              const vipPassCode = liveVipBooking?.ticketCode || liveVipBooking?.qrCode || "";
+              return (
               <div className="text-center py-6 space-y-5">
-                <div className="w-16 h-16 bg-emerald-500/15 rounded-full flex items-center justify-center mx-auto border border-emerald-500/35 text-emerald-400">
-                  <CheckCircle2 className="w-8 h-8" />
+                <div className={
+                  isVipApproved
+                    ? "w-16 h-16 bg-emerald-500/15 rounded-full flex items-center justify-center mx-auto border border-emerald-500/35 text-emerald-400"
+                    : "w-16 h-16 bg-amber-500/15 rounded-full flex items-center justify-center mx-auto border border-amber-500/35 text-amber-400 animate-pulse"
+                }>
+                  {isVipApproved ? <CheckCircle2 className="w-8 h-8" /> : <Clock className="w-8 h-8" />}
                 </div>
                 <div className="space-y-1">
-                  <h4 className="text-2xl font-black uppercase text-white">Card Payment Confirmed!</h4>
+                  <span className={
+                    isVipApproved
+                      ? "px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-black uppercase tracking-widest"
+                      : "px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-black uppercase tracking-widest"
+                  }>
+                    {isVipApproved ? "CONTROL ROOM CONFIRMED · PASS ISSUED" : "AWAITING CONTROL ROOM CONFIRMATION"}
+                  </span>
+                  <h4 className="text-2xl font-black uppercase text-white mt-2">
+                    {isVipApproved ? "VIP Pass Confirmed & Issued!" : "Payment Confirmation Submitted"}
+                  </h4>
                   <p className="text-xs text-zinc-400 font-mono">Order Ref: #{paymentSuccessOrder}</p>
                 </div>
-                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 text-left space-y-1.5">
-                  <strong className="uppercase text-emerald-300 block">VIP Pass Confirmed &amp; Active:</strong>
-                  Your Debit / Credit Card payment has been confirmed automatically and your Jaylen Waddle Denver Broncos VIP Experience Pass is active.
-                </div>
+                {isVipApproved ? (
+                  <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 text-left space-y-1.5">
+                    <strong className="uppercase text-emerald-300 block">
+                      VIP Pass Active{vipPassCode ? ` · ${vipPassCode}` : ""}:
+                    </strong>
+                    Your payment has been confirmed in our Control Room and your Jaylen Waddle Denver Broncos VIP Experience Pass is now issued and ready in the Ticket Check Portal.
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-100 text-left space-y-1.5">
+                    <strong className="uppercase text-amber-300 block">Waiting for Control Room Confirmation:</strong>
+                    We received your payment confirmation. Your Jaylen Waddle VIP Experience Pass will be issued once confirmed in the Control Room. Keep your order reference <strong className="font-mono text-white">#{paymentSuccessOrder}</strong> to check live status.
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -520,12 +584,17 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                     setShowCheckoutModal(false);
                     onClose();
                   }}
-                  className="px-8 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black uppercase text-xs tracking-wider rounded-xl cursor-pointer shadow-lg"
+                  className={
+                    isVipApproved
+                      ? "px-8 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black uppercase text-xs tracking-wider rounded-xl cursor-pointer shadow-lg"
+                      : "px-8 py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-xs tracking-wider rounded-xl cursor-pointer shadow-lg"
+                  }
                 >
-                  View Pass in Ticket Portal
+                  Done · Check in Ticket Portal
                 </button>
               </div>
-            ) : (
+              );
+            })() : (
               <>
                 <div className="space-y-1 border-b border-white/10 pb-4">
                   <span className="text-[10px] font-black uppercase text-[#FB4F14] tracking-widest flex items-center gap-1.5">
@@ -672,7 +741,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                       onValuesChange={(urls) => setReceiptImages(urls)}
                       label="Optional: Attach Card Payment Receipt (If Provided)"
                       required={false}
-                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below automatically."
+                      subtitle="Receipt upload is optional — click 'I Have Made the Payment' above or confirm below to submit for Control Room verification."
                     />
                   </div>
 
