@@ -47,8 +47,10 @@ import {
 import {
   CeeDeePublicPromoOfferModal,
   CeeDeePromoSelection,
+  CEEDEE_REGULAR_TICKET_USD,
   CEEDEE_SIGNED_JERSEY_ADDON_USD,
 } from "./CeeDeePublicPromoOfferModal";
+import { AttendeeVerificationNotice } from "./common/AttendeeVerificationNotice";
 
 const CEEDEE_PROMO_SESSION_KEY = "nfl_ceedee_public_promo_choice_v1";
 const CEEDEE_PROMO_JERSEY_KEY = "nfl_ceedee_public_promo_jersey_v1";
@@ -80,7 +82,7 @@ const MESSAGING_PLATFORMS = [
 ];
 
 const INQUIRY_OBJECTIVES = [
-  "Public Meet & Greet — December 26th ($100)",
+  "Public Meet & Greet — December 26th ($200)",
   "1-on-1 Private Encounter & Photo Op",
   "Autograph & Certified Memorabilia",
   "Live Podcast or Studio Guest Appearance",
@@ -351,9 +353,9 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   const effectiveVenue = isPublicCeeDeeMeetGreet ? "AT&T Stadium · Arlington, Texas" : "Hospitality Concierge Scheduling Queue";
 
   // Calculate price dynamically (regular card rate):
-  // - Standard: $100
-  // - CeeDee Public Meet & Greet Promo: optional $195 Signed Jersey add-on
-  const ticketBasePrice = 100;
+  // - Standard other player inquiries: $100
+  // - CeeDee Public Meet & Greet: $200 General Ticket + optional $300 Exclusive Signed Jersey ($500 combined)
+  const ticketBasePrice = isPublicCeeDeeMeetGreet ? CEEDEE_REGULAR_TICKET_USD : 100;
   const signedJerseyAddonPrice =
     isPublicCeeDeeMeetGreet && includeSignedJersey ? CEEDEE_SIGNED_JERSEY_ADDON_USD : 0;
   const finalPrice = ticketBasePrice + signedJerseyAddonPrice;
@@ -550,7 +552,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         passCode: passCode,
         rfidCode: rfidCode,
         securitySignature: isPublicCeeDeeMeetGreet
-          ? "SHA-256 CEEDEE LAMB PUBLIC MEET & GREET PASS ($100)"
+          ? `SHA-256 CEEDEE LAMB PUBLIC MEET & GREET PASS ($${finalPrice})`
           : "SHA-256 MEET & GREET INVITATION REQUEST ($100)",
         experienceId: isPublicCeeDeeMeetGreet ? "exp-ceedee-public-dec26" : "exp-player-inquiry-session",
         gameId: isPublicCeeDeeMeetGreet ? "exp-ceedee-public-dec26" : "exp-player-inquiry-session",
@@ -564,7 +566,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
           ? "CeeDee Lamb Public Meet & Greet · AT&T Stadium, Arlington, TX"
           : `Player Meet & Greet Invitation: ${targetPlayerName}`,
         itemName: isPublicCeeDeeMeetGreet
-          ? `CeeDee Lamb Public Meet & Greet — December 26th · AT&T Stadium ($${ticketBasePrice}${includeSignedJersey ? " + Signed #88 Jersey $195" : ""})`
+          ? `CeeDee Lamb Public Meet & Greet — December 26th · AT&T Stadium ($${ticketBasePrice}${includeSignedJersey ? ` + Exclusive Signed CeeDee Lamb Jersey $${CEEDEE_SIGNED_JERSEY_ADDON_USD}` : ""})`
           : `Meet & Greet Invitation Request (${targetPlayerName}) - $100 ($75 Coordination + $25 BGCA Support)`,
         experienceType: isPublicCeeDeeMeetGreet ? "meet_greet" : "player_inquiry",
         player: targetPlayerName,
@@ -588,7 +590,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         tier: "standard",
         tierName: isPublicCeeDeeMeetGreet ? "PUBLIC MEET & GREET ADMISSION" : "MEET & GREET INVITATION REQUEST",
         seatDetails: isPublicCeeDeeMeetGreet
-          ? `AT&T Stadium · Arlington, Texas · December 26th · Delivery: ${email.trim()}${includeSignedJersey ? " · Add-On: Signed #88 Jersey ($195)" : ""}`
+          ? `AT&T Stadium · Arlington, Texas · December 26th · Delivery: ${email.trim()}${includeSignedJersey ? ` · Add-On: Exclusive Signed CeeDee Lamb Jersey ($${CEEDEE_SIGNED_JERSEY_ADDON_USD})` : ""}`
           : `Requested Player: ${targetPlayerName} · Preferred Contact: ${platformName} (${resolvedContact})`,
         quantity: 1,
         guestsCount: 1,
@@ -1188,8 +1190,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                             ${finalPrice.toFixed(2)} USD
                           </span>
                           <span className="text-xs text-zinc-400">
-                            Meet &amp; Greet Ticket ($100.00)
-                            {includeSignedJersey ? " + Signed #88 Jersey ($195.00)" : ""}
+                            General Meet &amp; Greet Ticket (${ticketBasePrice.toFixed(2)})
+                            {includeSignedJersey ? ` + Exclusive Signed Jersey ($${CEEDEE_SIGNED_JERSEY_ADDON_USD.toFixed(2)})` : ""}
                           </span>
                         </div>
                       </div>
@@ -1240,13 +1242,13 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         <div className="min-w-0">
                           <span className="text-xs font-extrabold tracking-tight block">
                             {includeSignedJersey
-                              ? "Signed CeeDee Lamb #88 Jersey Added"
-                              : "Add Authentic Signed CeeDee Lamb #88 Jersey"}
+                              ? "Exclusive Signed CeeDee Lamb Jersey Added (Combined $500.00)"
+                              : "Add Exclusive Signed CeeDee Lamb Jersey"}
                           </span>
                           <span className="text-[10px] text-zinc-400 block">
                             {includeSignedJersey
-                              ? "Updates your total below from $100.00 to $295.00 USD"
-                              : "Optional authenticated jersey (+$195.00 USD)"}
+                              ? "Combined Ticket + Signed Jersey: $500.00 USD ($200.00 + $300.00)"
+                              : "Exclusive Signed CeeDee Lamb Jersey (+$300.00 USD · Combined $500.00)"}
                           </span>
                         </div>
                       </div>
@@ -1310,18 +1312,20 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     {/* Clear Pre-Checkout Itemized Summary */}
                     <div className="p-4 rounded-2xl bg-zinc-950 border border-amber-400/30 space-y-1.5 text-xs">
                       <div className="flex items-center justify-between text-zinc-300">
-                        <span>Meet &amp; Greet Admission Ticket (Dec 26th)</span>
+                        <span>General Meet &amp; Greet Ticket (Dec 26th)</span>
                         <span className="font-mono font-bold text-white">${ticketBasePrice.toFixed(2)}</span>
                       </div>
                       {includeSignedJersey && (
                         <div className="flex items-center justify-between text-sky-300">
-                          <span>Signed CeeDee Lamb #88 Jersey Add-On</span>
+                          <span>Exclusive Signed CeeDee Lamb Jersey</span>
                           <span className="font-mono font-bold">+${signedJerseyAddonPrice.toFixed(2)}</span>
                         </div>
                       )}
                       <div className="pt-2 mt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
                         <span className="font-black uppercase tracking-wider text-amber-300 text-[11px]">
-                          Total You Will Pay at Card Checkout
+                          {includeSignedJersey
+                            ? "Combined Ticket + Signed Jersey Total"
+                            : "Total You Will Pay at Card Checkout"}
                         </span>
                         <span className="font-mono font-black text-lg text-emerald-300 tabular-nums">
                           ${finalPrice.toFixed(2)} USD
@@ -1332,6 +1336,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         <strong className="text-white font-mono">${finalPrice.toFixed(2)}</strong> as your exact debit amount.
                       </p>
                     </div>
+
+                    <AttendeeVerificationNotice />
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                       <button
@@ -1686,7 +1692,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     </h5>
                     <p className="text-[10px] font-mono text-zinc-400 truncate">
                       {isPublicCeeDeeMeetGreet
-                        ? `Ticket $100.00${includeSignedJersey ? " + Signed #88 Jersey $195.00" : ""} · ${fullName}`
+                        ? `General Ticket $${ticketBasePrice.toFixed(2)}${includeSignedJersey ? ` + Exclusive Signed Jersey $${CEEDEE_SIGNED_JERSEY_ADDON_USD.toFixed(2)}` : ""} · ${fullName}`
                         : `Liaison Channel: ${MESSAGING_PLATFORMS.find(p => p.id === messagingPlatform)?.name} (${messagingDetails})`}
                     </p>
                   </div>
@@ -1705,15 +1711,17 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       }}
                       className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-sky-300 hover:text-white cursor-pointer"
                     >
-                      {includeSignedJersey ? "Remove Jersey (-$195)" : "Add Jersey (+$195)"}
+                      {includeSignedJersey
+                        ? `Remove Jersey (-$${CEEDEE_SIGNED_JERSEY_ADDON_USD})`
+                        : `Add Signed Jersey (+$${CEEDEE_SIGNED_JERSEY_ADDON_USD})`}
                     </button>
                   )}
                   <div className="text-right">
                     <span className="text-[9px] font-mono text-zinc-400 uppercase block">
                       {isPublicCeeDeeMeetGreet
                         ? includeSignedJersey
-                          ? "Ticket + Signed Jersey"
-                          : "Ticket Price"
+                          ? "Combined Ticket + Signed Jersey"
+                          : "General Ticket Price"
                         : "Invitation Fee"}
                     </span>
                     <span className="text-xl font-mono font-black text-emerald-300 tabular-nums">

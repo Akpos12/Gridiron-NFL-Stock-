@@ -38,6 +38,7 @@ import { NFL_TEAMS, getLogoUrl } from "../constants";
 import { SupportTrustSection } from "./SupportTrustSection";
 import { GridironBrandMark, CHARITY_ALLOCATION } from "./common/GridironBrandMark";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
+import { AttendeeVerificationNotice } from "./common/AttendeeVerificationNotice";
 import type { LegalTabId } from "./LegalPoliciesModal";
 import {
   findCustomerInquirySessions,
@@ -85,7 +86,7 @@ const CUSTOM_INQUIRY_QUICK_STARS: Array<{ name: string; teamId: string }> = [
 ];
 
 const CUSTOM_INQUIRY_OBJECTIVES = [
-  "Public Meet & Greet — December 26th ($100)",
+  "Public Meet & Greet — December 26th ($200)",
   "1-on-1 Private Encounter & Photo Op",
   "Autograph & Certified Memorabilia",
   "VIP Game Day Sideline & Tunnel Pass",
@@ -521,6 +522,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   };
 
   const selectedInquiryTeam = NFL_TEAMS.find((t) => t.id === inquiryTeamId) || NFL_TEAMS[0];
+  const isQuickPublicCeeDee =
+    inquiryPlayer.trim().toLowerCase().includes("ceedee") &&
+    inquiryObjective.toLowerCase().includes("public meet");
 
   return (
     <div className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar bg-[#040711] text-zinc-100">
@@ -601,7 +605,10 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                         Admission
                       </span>
                       <span className="font-mono text-lg font-black text-white mt-0.5 block">
-                        $100 Per Ticket
+                        $200 Per Ticket
+                      </span>
+                      <span className="text-[10px] font-semibold text-[#CBD5E1] mt-0.5 block">
+                        Signed Jersey: $300 · Combined: $500
                       </span>
                     </div>
                   </div>
@@ -611,6 +618,8 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 </div>
 
                 <div className="space-y-3 pt-1">
+                  <AttendeeVerificationNotice compact />
+
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <button
                       type="button"
@@ -618,7 +627,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                         onOpenPlayerInquiry({
                           playerName: "CeeDee Lamb",
                           teamId: "DAL",
-                          objective: "Public Meet & Greet — December 26th ($100)",
+                          objective: "Public Meet & Greet — December 26th ($200)",
                           fullName: inquiryName.trim() || undefined,
                           email: inquiryEmail.trim() || undefined,
                           messagingPlatform: inquiryPlatform,
@@ -627,7 +636,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       }
                       className="min-h-[54px] px-7 py-4 rounded-xl bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-extrabold text-sm sm:text-base uppercase tracking-wider shadow-[0_14px_34px_-8px_rgba(29,78,216,0.55)] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
                     >
-                      <span>SECURE YOUR SLOT — $100</span>
+                      <span>SECURE YOUR SLOT — $200</span>
                       <ArrowRight className="w-4 h-4 shrink-0" />
                     </button>
 
@@ -641,7 +650,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </div>
 
                   <p className="text-xs text-[#B0B7BC] font-medium">
-                    Slots are limited. Secure your spot today before registration closes!
+                    Slots are limited. General Ticket: $200 · Signed Jersey: $300 · Combined Ticket + Signed Jersey: $500.
                   </p>
                 </div>
               </div>
@@ -667,7 +676,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </div>
                   <div className="text-right">
                     <span className="font-mono text-2xl font-black text-white block leading-none">
-                      $100
+                      $200
                     </span>
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[#93C5FD]">
                       Dec 26 · AT&amp;T Stadium
@@ -1292,12 +1301,14 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       />
                     </div>
 
+                    {isQuickPublicCeeDee && <AttendeeVerificationNotice compact />}
+
                     {/* Primary Meet & Greet CTA Button */}
                     <button
                       type="submit"
                       className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
                     >
-                      <span>GET YOUR INVITATION – $100</span>
+                      <span>{isQuickPublicCeeDee ? "SECURE YOUR SLOT – $200" : "GET YOUR INVITATION – $100"}</span>
                       <ArrowRight className="w-4 h-4 shrink-0" />
                     </button>
 

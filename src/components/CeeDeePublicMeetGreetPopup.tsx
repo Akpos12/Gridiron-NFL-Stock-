@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Calendar, MapPin, ShieldCheck, Ticket, X } from "lucide-react";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
+import { AttendeeVerificationNotice } from "./common/AttendeeVerificationNotice";
 
 interface CeeDeePublicMeetGreetPopupProps {
   isOpen: boolean;
@@ -99,7 +100,7 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
                   </div>
                   <div className="text-right shrink-0">
                     <span className="font-mono text-lg font-black text-white block leading-none">
-                      $100
+                      $200
                     </span>
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B0B7BC]">
                       Per Ticket
@@ -168,10 +169,28 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
                     <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm">
                       <span className="inline-flex items-center gap-2 text-[#B0B7BC] font-semibold">
                         <ShieldCheck className="w-4 h-4 text-[#60A5FA] shrink-0" />
-                        Admission
+                        General Meet &amp; Greet Ticket
                       </span>
                       <span className="font-mono text-base font-black text-white text-right">
-                        $100
+                        $200
+                      </span>
+                    </div>
+
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                      <span className="text-[#B0B7BC] font-semibold">
+                        Exclusive Signed CeeDee Lamb Jersey
+                      </span>
+                      <span className="font-mono font-bold text-[#93C5FD] text-right">
+                        $300
+                      </span>
+                    </div>
+
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                      <span className="text-[#B0B7BC] font-semibold">
+                        Combined Ticket + Signed Jersey
+                      </span>
+                      <span className="font-mono font-black text-emerald-300 text-right">
+                        $500
                       </span>
                     </div>
                   </div>
@@ -182,6 +201,7 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
 
                 {/* Primary CTA & Dismiss Row */}
                 <div className="space-y-3 pt-1">
+                  <AttendeeVerificationNotice compact />
                   <button
                     type="button"
                     onClick={onSecureSlot}
@@ -194,7 +214,7 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
                   <div className="flex items-center justify-between gap-3 text-[11px] text-[#94A3B8]">
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
-                      <span>AT&amp;T Stadium, Arlington TX · $100 Admission</span>
+                      <span>AT&amp;T Stadium, Arlington TX · $200 Admission</span>
                     </span>
                     <button
                       type="button"

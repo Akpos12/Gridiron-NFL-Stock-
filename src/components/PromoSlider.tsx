@@ -22,12 +22,12 @@ export interface PromoBanner {
 const DEFAULT_BANNERS: PromoBanner[] = [
   {
     id: "promo-ceedee-dec26",
-    title: "CEEDÉE LAMB PUBLIC MEET & GREET · DECEMBER 26TH · $100",
+    title: "CEEDÉE LAMB PUBLIC MEET & GREET · DECEMBER 26TH · $200",
     subtitle: "AT&T STADIUM · ARLINGTON, TX · FEATURED PUBLIC EVENT",
-    description: "Get ready for an unforgettable fan experience! Join us on December 26th at AT&T Stadium in Arlington, TX for an exclusive opportunity to meet CeeDee Lamb in person. Admission: $100 per ticket.",
+    description: "Get ready for an unforgettable fan experience! Join us on December 26th at AT&T Stadium in Arlington, TX for an exclusive opportunity to meet CeeDee Lamb in person. General Ticket: $200 · Signed Jersey: $300 · Combined: $500.",
     imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
-    badge: "DEC 26 · AT&T STADIUM · $100",
-    linkText: "SECURE YOUR SLOT ($100)",
+    badge: "DEC 26 · AT&T STADIUM · $200",
+    linkText: "SECURE YOUR SLOT ($200)",
     accentColor: "from-[#002244] via-[#003594] to-[#64748B]"
   },
   {

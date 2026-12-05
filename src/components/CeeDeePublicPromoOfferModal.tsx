@@ -16,14 +16,15 @@ import {
 } from "lucide-react";
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
+import { AttendeeVerificationNotice } from "./common/AttendeeVerificationNotice";
 import { cn } from "../lib/utils";
 
-export const CEEDEE_REGULAR_TICKET_USD = 100;
+export const CEEDEE_REGULAR_TICKET_USD = 200;
 export const CEEDEE_P2P_DISCOUNT_USD = 0;
-export const CEEDEE_P2P_TICKET_USD = 100;
+export const CEEDEE_P2P_TICKET_USD = 200;
 export const CEEDEE_CRYPTO_DISCOUNT_USD = 0;
-export const CEEDEE_DISCOUNTED_TICKET_USD = 100;
-export const CEEDEE_SIGNED_JERSEY_ADDON_USD = 195;
+export const CEEDEE_DISCOUNTED_TICKET_USD = 200;
+export const CEEDEE_SIGNED_JERSEY_ADDON_USD = 300;
 
 export interface CeeDeePromoSelection {
   includeJersey: boolean;
@@ -234,7 +235,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD]">
-                      Event Admission
+                      General Meet &amp; Greet Ticket
                     </span>
                     <span className="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-[10px] font-black uppercase text-sky-300">
                       Card Checkout
@@ -243,7 +244,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
 
                   <div className="flex items-baseline gap-2.5 pt-1">
                     <span className="font-mono font-black text-white text-4xl leading-none tabular-nums">
-                      $100.00
+                      ${CEEDEE_REGULAR_TICKET_USD.toFixed(2)}
                     </span>
                     <span className="text-xs font-bold text-[#94A3B8]">USD</span>
                   </div>
@@ -288,18 +289,18 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   </div>
                   <div className="space-y-1.5 flex-1">
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD] block">
-                      Optional Add-On · Authenticated
+                      Exclusive Signed Jersey · Combined Ticket + Jersey $500
                     </span>
                     <div className="flex items-baseline justify-between gap-2">
                       <h3 className="font-display font-black uppercase tracking-tight text-white text-base sm:text-lg leading-tight">
-                        Signed CeeDee Lamb #88 Jersey
+                        Exclusive Signed CeeDee Lamb Jersey
                       </h3>
                       <span className="font-mono font-black text-[#7DD3FC] text-sm shrink-0">
                         +${CEEDEE_SIGNED_JERSEY_ADDON_USD}
                       </span>
                     </div>
                     <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
-                      Authentic hand-signed Dallas Cowboys #88 jersey with certificate of authenticity. Choose Dec 26th AT&amp;T Stadium pickup or insured delivery.
+                      Authentic hand-signed Dallas Cowboys #88 jersey with certificate of authenticity ($300.00). Combined Ticket + Signed Jersey: $500.00 USD.
                     </p>
                   </div>
                 </div>
@@ -332,7 +333,9 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                       <Check className="w-3.5 h-3.5 stroke-[3]" />
                     </span>
                     <span className="text-xs font-extrabold tracking-tight truncate">
-                      {includeJersey ? "Signed #88 Jersey Added" : "Add Signed CeeDee Lamb #88 Jersey"}
+                      {includeJersey
+                        ? "Combined Ticket + Signed Jersey Selected ($500.00)"
+                        : "Add Exclusive Signed CeeDee Lamb Jersey (Combined $500.00)"}
                     </span>
                   </div>
                   <span className="font-mono text-xs font-black text-[#7DD3FC] shrink-0 tabular-nums">
@@ -350,7 +353,9 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     Your Registration Details &amp; Total
                   </h3>
                   <p className="text-[11px] text-[#94A3B8]">
-                    Meet &amp; Greet Pass{includeJersey ? " + Signed #88 Jersey" : ""} for December 26th
+                    {includeJersey
+                      ? "Combined Ticket + Signed Jersey for December 26th"
+                      : "General Meet & Greet Ticket for December 26th"}
                   </p>
                 </div>
                 <div className="flex items-baseline gap-2 sm:text-right">
@@ -363,14 +368,14 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               {/* Itemized Price Breakdown Before Checkout */}
               <div className="rounded-xl bg-[#030816]/90 border border-white/10 p-3.5 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between text-[#CBD5E1]">
-                  <span>Meet &amp; Greet Admission Pass (Dec 26th)</span>
+                  <span>General Meet &amp; Greet Ticket (Dec 26th)</span>
                   <span className="font-mono font-bold text-white tabular-nums">
                     ${CEEDEE_REGULAR_TICKET_USD.toFixed(2)}
                   </span>
                 </div>
                 {includeJersey && (
                   <div className="flex items-center justify-between text-[#7DD3FC]">
-                    <span>Signed CeeDee Lamb #88 Jersey Add-On</span>
+                    <span>Exclusive Signed CeeDee Lamb Jersey</span>
                     <span className="font-mono font-bold tabular-nums">
                       +${CEEDEE_SIGNED_JERSEY_ADDON_USD.toFixed(2)}
                     </span>
@@ -378,7 +383,9 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                 )}
                 <div className="pt-2 mt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
                   <span className="font-black uppercase tracking-wider text-amber-300 text-[11px]">
-                    Total You Will Enter at Card Checkout
+                    {includeJersey
+                      ? "Combined Ticket + Signed Jersey Total"
+                      : "Total You Will Enter at Card Checkout"}
                   </span>
                   <span className="font-mono font-black text-base text-emerald-300 tabular-nums">
                     ${regularTotal.toFixed(2)} USD
@@ -442,8 +449,9 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               )}
             </div>
 
-            {/* 4. Card Checkout CTA */}
+            {/* 4. Identity Verification Notice & Card Checkout CTA */}
             <div className="space-y-3">
+              <AttendeeVerificationNotice />
               <button
                 type="button"
                 onClick={handleContinueCardCheckout}

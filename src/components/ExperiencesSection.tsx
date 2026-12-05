@@ -849,7 +849,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       lastHandledDeepLinkRef.current = targetKey;
       setInquiryInitialPlayer("CeeDee Lamb");
       setInquiryInitialTeam("DAL");
-      setInquiryInitialObjective("Public Meet & Greet — December 26th ($100)");
+      setInquiryInitialObjective("Public Meet & Greet — December 26th ($200)");
       setInquiryInitialFullName(undefined);
       setInquiryInitialEmail(undefined);
       setInquiryInitialMessagingPlatform(undefined);

@@ -118,6 +118,7 @@ import { CeeDeeLambExperiencePage } from "./components/CeeDeeLambExperiencePage"
 import { JaylenWaddleVipFanCardModal } from "./components/JaylenWaddleVipFanCardModal";
 import { CeeDeePublicMeetGreetPopup } from "./components/CeeDeePublicMeetGreetPopup";
 import { CeeDeeLiveAvailabilityBar } from "./components/common/CeeDeeLiveAvailabilityBar";
+import { AttendeeVerificationNotice } from "./components/common/AttendeeVerificationNotice";
 import { InquiryP2PPopupModal } from "./components/common/InquiryP2PPopupModal";
 import {
   getSavedGuestSessions,
@@ -6617,9 +6618,9 @@ export default function App() {
 
             {activeTab === "experiences" && (
               <div className="p-4 sm:p-6 md:p-10 space-y-12">
-                {/* TOP FEATURED EVENT: CeeDee Lamb Public Meet & Greet – December 26th – $100 */}
+                {/* TOP FEATURED EVENT: CeeDee Lamb Public Meet & Greet – December 26th – $200 */}
                 <div
-                  className="rounded-3xl border border-[#B0B7BC]/30 p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-2xl relative overflow-hidden"
+                  className="rounded-3xl border border-[#B0B7BC]/30 p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-2xl relative overflow-hidden"
                   style={{
                     background:
                       "linear-gradient(135deg, #030712 0%, #002244 55%, #003594 100%)"
@@ -6644,15 +6645,16 @@ export default function App() {
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#93C5FD]">
                         <span className="inline-block w-2 h-2 rounded-full bg-[#38BDF8]" />
-                        <span>Dallas Cowboys #88 · December 26th · AT&amp;T Stadium, Arlington, TX · $100 Admission</span>
+                        <span>Dallas Cowboys #88 · December 26th · AT&amp;T Stadium, Arlington, TX · $200 Admission</span>
                       </div>
                       <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white">
                         CEEDÉE LAMB PUBLIC MEET &amp; GREET
                       </h3>
                       <p className="text-xs sm:text-sm text-[#E2E8F0] max-w-xl leading-relaxed">
-                        Get ready for an unforgettable fan experience! Join us on December 26th at AT&amp;T Stadium in Arlington, Texas for an exclusive opportunity to meet CeeDee Lamb in person. Limited slots — $100 per ticket.
+                        Get ready for an unforgettable fan experience! Join us on December 26th at AT&amp;T Stadium in Arlington, Texas for an exclusive opportunity to meet CeeDee Lamb in person. General Ticket: $200 · Signed Jersey: $300 · Combined: $500.
                       </p>
                       <CeeDeeLiveAvailabilityBar variant="compact" className="max-w-xl" />
+                      <AttendeeVerificationNotice compact className="max-w-xl" />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 shrink-0 relative z-10">
@@ -6664,14 +6666,14 @@ export default function App() {
                           prefill: {
                             playerName: "CeeDee Lamb",
                             teamId: "DAL",
-                            objective: "Public Meet & Greet — December 26th ($100)",
+                            objective: "Public Meet & Greet — December 26th ($200)",
                           },
                           nonce: Date.now(),
                         });
                       }}
                       className="px-6 py-3.5 bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-black uppercase text-xs tracking-wider rounded-xl shadow-xl transition-all cursor-pointer"
                     >
-                      SECURE YOUR SLOT ($100)
+                      SECURE YOUR SLOT ($200)
                     </button>
                   </div>
                 </div>
@@ -7797,7 +7799,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Immediate CeeDee Lamb Public Meet & Greet Announcement Pop-Up (Dec 26 · $100) */}
+      {/* Immediate CeeDee Lamb Public Meet & Greet Announcement Pop-Up (Dec 26 · $200) */}
       <CeeDeePublicMeetGreetPopup
         isOpen={
           showCeeDeePublicPopup &&
@@ -7814,7 +7816,7 @@ export default function App() {
             prefill: {
               playerName: "CeeDee Lamb",
               teamId: "DAL",
-              objective: "Public Meet & Greet — December 26th ($100)",
+              objective: "Public Meet & Greet — December 26th ($200)",
             },
             nonce: Date.now(),
           });

@@ -202,7 +202,7 @@ export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = (
             player_name: playerName || "",
             customer_phone: customerPhone || "",
             apple_pay_discount: applePayDiscountApplied ? "5%" : "none",
-            signed_jersey_addon: signedJerseyIncluded ? "included_$195" : "none",
+            signed_jersey_addon: signedJerseyIncluded ? "included_$300" : "none",
             charity_beneficiary: CHARITY_ALLOCATION.beneficiary,
             charity_allocation_usd: isCharityEligible
               ? String(CHARITY_ALLOCATION.charitableContributionUsd)
@@ -409,20 +409,20 @@ export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = (
           {applePayDiscountApplied && (
             <div className="border-t border-white/10 pt-3 space-y-1.5 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Regular Public Meet &amp; Greet Ticket</span>
-                <span className="font-mono text-zinc-400 line-through">$100.00</span>
+                <span className="text-zinc-400">General Public Meet &amp; Greet Ticket</span>
+                <span className="font-mono text-zinc-400 line-through">$200.00</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-emerald-300 font-semibold">Apple Pay Fan Discount (5% OFF)</span>
-                <span className="font-mono text-emerald-400 font-semibold">−$5.00</span>
+                <span className="font-mono text-emerald-400 font-semibold">−$10.00</span>
               </div>
             </div>
           )}
 
           {signedJerseyIncluded && (
             <div className="border-t border-white/10 pt-2.5 flex items-center justify-between text-xs">
-              <span className="text-sky-200 font-semibold">Add-On: Signed CeeDee Lamb #88 Jersey</span>
-              <span className="font-mono text-white font-semibold">+$195.00</span>
+              <span className="text-sky-200 font-semibold">Exclusive Signed CeeDee Lamb Jersey</span>
+              <span className="font-mono text-white font-semibold">+$300.00</span>
             </div>
           )}
 
