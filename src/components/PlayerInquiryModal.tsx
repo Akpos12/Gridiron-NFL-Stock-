@@ -1329,10 +1329,6 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                           ${finalPrice.toFixed(2)} USD
                         </span>
                       </div>
-                      <p className="text-[11px] text-zinc-400">
-                        On the card checkout page, you will enter{" "}
-                        <strong className="text-white font-mono">${finalPrice.toFixed(2)}</strong> as your exact debit amount.
-                      </p>
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
@@ -1610,8 +1606,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     </div>
 
                     <div className="p-3 rounded-xl bg-zinc-950 border border-amber-400/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="text-zinc-300">
-                        Enter <strong className="text-white font-mono">${finalPrice.toFixed(2)}</strong> on the card checkout page
+                      <span className="text-zinc-300 font-semibold">
+                        Order Summary
                       </span>
                       <span className="font-mono font-black text-emerald-300">
                         Total Due: ${finalPrice.toFixed(2)} USD

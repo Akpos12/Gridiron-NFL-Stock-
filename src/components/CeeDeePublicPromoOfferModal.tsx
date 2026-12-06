@@ -384,16 +384,12 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   <span className="font-black uppercase tracking-wider text-amber-300 text-[11px]">
                     {includeJersey
                       ? "Combined Ticket + Signed Jersey Total"
-                      : "Total You Will Enter at Card Checkout"}
+                      : "Total Due"}
                   </span>
                   <span className="font-mono font-black text-base text-emerald-300 tabular-nums">
                     ${regularTotal.toFixed(2)} USD
                   </span>
                 </div>
-                <p className="text-[11px] text-[#94A3B8] pt-0.5">
-                  When the card checkout page opens, enter{" "}
-                  <strong className="text-white font-mono">${regularTotal.toFixed(2)}</strong> as your exact debit amount.
-                </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

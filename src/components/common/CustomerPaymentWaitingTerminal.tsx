@@ -1235,42 +1235,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   </span>
                 </div>
 
-                {/* Highlighted Amount-to-Enter Reminder for External Card Page */}
-                <div className="p-3 rounded-xl bg-zinc-950/90 border border-amber-400/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div>
-                    <span className="text-[9px] font-black uppercase tracking-wider text-amber-300 block">
-                      Exact Total to Enter on Card Page
-                    </span>
-                    <div className="flex items-baseline gap-2 mt-0.5">
-                      <span className="text-lg font-mono font-black text-white select-all">
-                        ${safeAmount.toFixed(2)} USD
-                      </span>
-                      <span className="text-[10px] text-zinc-400">
-                        (Type <strong className="text-white font-mono">{safeAmount.toFixed(2)}</strong> when asked for amount)
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(safeAmount.toFixed(2), "cardAmount")}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-[10px] font-bold text-sky-300 inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0"
-                  >
-                    {copiedKey === "cardAmount" ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-300">Amount Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy {safeAmount.toFixed(2)}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
                 <p className="text-[11px] text-zinc-300 leading-relaxed">
-                  Click <strong className="text-white">Enter Card Details &amp; Pay</strong> below, enter <strong className="text-white font-mono">${safeAmount.toFixed(2)}</strong> as your payment amount, complete your payment, attach <strong className="text-amber-300">1 payment receipt screenshot</strong> below, and then click <strong className="text-emerald-300">I Have Made the Payment</strong> so we can verify it in our Control Room before issuing your pass.
+                  Click <strong className="text-white">Enter Card Details &amp; Pay</strong> below, complete your <strong className="text-white font-mono">${safeAmount.toFixed(2)}</strong> card payment, attach <strong className="text-amber-300">1 payment receipt screenshot</strong> below, and then click <strong className="text-emerald-300">I Have Made the Payment</strong> so we can verify it in our Control Room before issuing your pass.
                 </p>
 
                 <div className={`px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center gap-2 ${

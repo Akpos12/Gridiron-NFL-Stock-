@@ -2382,7 +2382,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           <div className="pt-6 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-950/60 p-6 rounded-[2rem]">
                             <div className="space-y-1">
                               <p className="text-[9px] font-black uppercase text-amber-300 tracking-widest leading-none">
-                                {installmentPlan === "1x" ? "Total to Enter at Card Checkout" : `Due Today at Card Checkout (${privatePricing.planLabel})`}
+                                {installmentPlan === "1x" ? "Total Due" : `Due Today (${privatePricing.planLabel})`}
                               </p>
                               <div className="flex items-baseline gap-2 mt-1.5">
                                 <h4 className="text-2xl font-mono font-black text-emerald-300 leading-none">
@@ -2395,7 +2395,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                                 )}
                               </div>
                               <span className="text-[10px] text-zinc-300 font-bold block mt-1">
-                                {privatePricing.summaryText} · Enter ${privatePricing.dueTodayTotal.toFixed(2)} on the card checkout page.
+                                {privatePricing.summaryText}
                               </span>
                             </div>
                             <button
@@ -2420,7 +2420,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         <div className="pt-6 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-950/60 p-6 rounded-[2rem]">
                           <div className="space-y-1">
                             <p className="text-[9px] font-black uppercase text-amber-300 tracking-widest leading-none">
-                              Total to Enter at Card Checkout ({guestsCount} {guestsCount === 1 ? "Guest" : "Guests"} × {formatCurrency(effRate)})
+                              Total Due ({guestsCount} {guestsCount === 1 ? "Guest" : "Guests"} × {formatCurrency(effRate)})
                             </p>
                             <div className="flex items-center gap-2 mt-1.5">
                               {hasDiscount && (
@@ -2437,9 +2437,6 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                                 </span>
                               )}
                             </div>
-                            <p className="text-[10px] text-zinc-400 font-medium">
-                              Enter <strong className="text-white font-mono">${totalEff.toFixed(2)}</strong> as your exact amount on the card checkout page.
-                            </p>
                           </div>
                           <button
                             type="button"

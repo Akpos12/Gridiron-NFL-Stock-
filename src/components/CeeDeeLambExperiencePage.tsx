@@ -1845,15 +1845,12 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
                     <span className="font-black uppercase tracking-wider text-[#F3D97D] text-[11px]">
-                      Total to Enter at Card Checkout
+                      Total Due
                     </span>
                     <span className="font-mono font-black text-base text-emerald-300 tabular-nums">
                       ${finalCheckoutAmount.toFixed(2)} USD
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#9FB0C3]">
-                    You will enter <strong className="text-white font-mono">${finalCheckoutAmount.toFixed(2)}</strong> when paying on the secure card checkout page.
-                  </p>
                 </div>
 
                 {/* Required Exact Registration Submit Button */}
