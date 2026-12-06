@@ -2,7 +2,6 @@ import React, { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Calendar, MapPin, ShieldCheck, Ticket, X } from "lucide-react";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
-import { AttendeeVerificationNotice } from "./common/AttendeeVerificationNotice";
 
 interface CeeDeePublicMeetGreetPopupProps {
   isOpen: boolean;
@@ -201,7 +200,6 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
 
                 {/* Primary CTA & Dismiss Row */}
                 <div className="space-y-3 pt-1">
-                  <AttendeeVerificationNotice compact />
                   <button
                     type="button"
                     onClick={onSecureSlot}

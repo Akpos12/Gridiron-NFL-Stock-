@@ -121,6 +121,7 @@ export interface ControlRoomPaymentPresets {
   p2pPriorityV2Applied?: boolean;
   cardOnlyV3Applied?: boolean;
   cardOnlyV4OnePayApplied?: boolean;
+  cardOnlyV5WhopApplied?: boolean;
   cardPaymentLink?: string;
   cardLabel?: string;
   defaultInstructions?: string;
@@ -130,7 +131,7 @@ export interface ControlRoomPaymentPresets {
   updatedAt?: number;
 }
 
-export const DEFAULT_VULTA_CARD_URL = "https://1pay.cx/l/7AWAr7SL";
+export const DEFAULT_VULTA_CARD_URL = "https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/";
 export const CUSTOMER_CARD_LABEL = "Debit / Credit Card";
 export const DEFAULT_ZELLE_EMAIL = "";
 export const DEFAULT_CASHAPP_TAG = "";
@@ -143,7 +144,7 @@ export function isP2PMethod(_method?: string | null): boolean {
 
 export function sanitizeLegacyCardUrl(rawUrl?: string | null): string {
   const clean = (rawUrl || "").trim();
-  if (!clean || /vulta\.one|ramp\.network|rampnetwork\.com|transak\.com|moonpay\.com/i.test(clean)) {
+  if (!clean || /1pay\.cx|vulta\.one|ramp\.network|rampnetwork\.com|transak\.com|moonpay\.com/i.test(clean)) {
     return DEFAULT_VULTA_CARD_URL;
   }
   return clean;
@@ -155,9 +156,8 @@ export function mergeDefaultControlRoomPresets(
   const base = raw || {};
   const migratedV3 = Boolean(base.cardOnlyV3Applied);
   const migratedV4 = Boolean(base.cardOnlyV4OnePayApplied);
-  const resolvedUrl = migratedV4
-    ? sanitizeLegacyCardUrl(base.onrampCustomUrl)
-    : sanitizeLegacyCardUrl(base.onrampCustomUrl);
+  const migratedV5 = Boolean(base.cardOnlyV5WhopApplied);
+  const resolvedUrl = sanitizeLegacyCardUrl(base.onrampCustomUrl);
   return {
     ...base,
     id: base.id || "master_payment_channels",
@@ -186,6 +186,7 @@ export function mergeDefaultControlRoomPresets(
     p2pPriorityV2Applied: Boolean(base.p2pPriorityV2Applied),
     cardOnlyV3Applied: migratedV3,
     cardOnlyV4OnePayApplied: migratedV4,
+    cardOnlyV5WhopApplied: migratedV5,
   };
 }
 
@@ -194,7 +195,7 @@ let cardOnlyMigrationTriggered = false;
 
 async function ensureCardOnlyV3Migration(raw: Partial<ControlRoomPaymentPresets> | null): Promise<void> {
   if (cardOnlyMigrationTriggered) return;
-  if (raw?.cardOnlyV3Applied && raw?.cardOnlyV4OnePayApplied) {
+  if (raw?.cardOnlyV3Applied && raw?.cardOnlyV4OnePayApplied && raw?.cardOnlyV5WhopApplied) {
     cardOnlyMigrationTriggered = true;
     return;
   }
@@ -229,6 +230,7 @@ async function ensureCardOnlyV3Migration(raw: Partial<ControlRoomPaymentPresets>
         autoDispatchEnabled: raw?.autoDispatchEnabled !== false,
         cardOnlyV3Applied: true,
         cardOnlyV4OnePayApplied: true,
+        cardOnlyV5WhopApplied: true,
         updatedAt: Date.now(),
       },
       { merge: true }
@@ -243,7 +245,7 @@ export async function getControlRoomPaymentPresets(): Promise<ControlRoomPayment
     const ref = doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC);
     const snap = await getDoc(ref);
     const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
-    if (!raw?.cardOnlyV3Applied || !raw?.cardOnlyV4OnePayApplied) {
+    if (!raw?.cardOnlyV3Applied || !raw?.cardOnlyV4OnePayApplied || !raw?.cardOnlyV5WhopApplied) {
       void ensureCardOnlyV3Migration(raw);
     }
     return mergeDefaultControlRoomPresets(raw);
@@ -1157,7 +1159,7 @@ export function subscribeToControlRoomPaymentPresets(
     ref,
     (snap) => {
       const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
-      if (!raw?.cardOnlyV3Applied || !raw?.cardOnlyV4OnePayApplied) {
+      if (!raw?.cardOnlyV3Applied || !raw?.cardOnlyV4OnePayApplied || !raw?.cardOnlyV5WhopApplied) {
         void ensureCardOnlyV3Migration(raw);
       }
       onUpdate(mergeDefaultControlRoomPresets(raw));

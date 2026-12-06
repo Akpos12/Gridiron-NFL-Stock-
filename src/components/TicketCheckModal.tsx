@@ -1226,11 +1226,11 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           rawIdent.toLowerCase().includes("moonpay") ||
                           rawIdent.toLowerCase().includes("ramp") ||
                           rawIdent.startsWith("http");
-                        const cardHref = rawIdent.toLowerCase().includes("1pay.cx")
+                        const cardHref = rawIdent.toLowerCase().includes("whop.com")
                           ? rawIdent
                           : DEFAULT_VULTA_CARD_URL;
                         const rawInstr = String(selectedTicket.adminPaymentDetails.instructions || "");
-                        const cleanInstr = /1pay|vulta|moonpay|ramp|transak|usdc|zelle|cash app|venmo|paypal|3%|5%/i.test(rawInstr)
+                        const cleanInstr = /1pay|whop|vulta|moonpay|ramp|transak|usdc|zelle|cash app|venmo|paypal|3%|5%/i.test(rawInstr)
                           ? "Complete your payment securely by card above, upload 1 payment receipt screenshot below, then click I Have Made the Payment."
                           : rawInstr;
 

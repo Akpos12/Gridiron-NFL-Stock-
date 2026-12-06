@@ -118,7 +118,6 @@ import { CeeDeeLambExperiencePage } from "./components/CeeDeeLambExperiencePage"
 import { JaylenWaddleVipFanCardModal } from "./components/JaylenWaddleVipFanCardModal";
 import { CeeDeePublicMeetGreetPopup } from "./components/CeeDeePublicMeetGreetPopup";
 import { CeeDeeLiveAvailabilityBar } from "./components/common/CeeDeeLiveAvailabilityBar";
-import { AttendeeVerificationNotice } from "./components/common/AttendeeVerificationNotice";
 import { InquiryP2PPopupModal } from "./components/common/InquiryP2PPopupModal";
 import {
   getSavedGuestSessions,
@@ -6658,7 +6657,6 @@ export default function App() {
                         Get ready for an unforgettable fan experience! Join us on December 26th at AT&amp;T Stadium in Arlington, Texas for an exclusive opportunity to meet CeeDee Lamb in person. General Ticket: $200 · Signed Jersey: $300 · Combined: $500.
                       </p>
                       <CeeDeeLiveAvailabilityBar variant="compact" className="max-w-xl" />
-                      <AttendeeVerificationNotice compact className="max-w-xl" />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 shrink-0 relative z-10">

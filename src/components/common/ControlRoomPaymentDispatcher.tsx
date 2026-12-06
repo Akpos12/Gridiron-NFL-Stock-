@@ -145,7 +145,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
           cardOnrampEnabled: data.cardOnrampEnabled !== false,
           onrampProvider: data.onrampProvider || "custom",
           onrampCustomUrl:
-            data.onrampCustomUrl?.trim() && !/vulta\.one/i.test(data.onrampCustomUrl)
+            data.onrampCustomUrl?.trim() && !/vulta\.one|1pay\.cx/i.test(data.onrampCustomUrl)
               ? data.onrampCustomUrl.trim()
               : DEFAULT_VULTA_CARD_URL,
           cardOnlyV3Applied: true,
@@ -390,7 +390,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
         cardOnrampEnabled: presetForm.cardOnrampEnabled !== false,
         onrampProvider: presetForm.onrampProvider || "custom",
         onrampCustomUrl:
-          presetForm.onrampCustomUrl?.trim() && !/vulta\.one/i.test(presetForm.onrampCustomUrl)
+          presetForm.onrampCustomUrl?.trim() && !/vulta\.one|1pay\.cx/i.test(presetForm.onrampCustomUrl)
             ? presetForm.onrampCustomUrl.trim()
             : DEFAULT_VULTA_CARD_URL,
         cardOnlyV3Applied: true,

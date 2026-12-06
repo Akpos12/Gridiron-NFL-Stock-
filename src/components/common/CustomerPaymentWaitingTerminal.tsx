@@ -793,7 +793,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
 
   const normalizeLegacyOnrampUrl = (rawUrl: string) => {
     const clean = rawUrl.trim();
-    if (!clean || /vulta\.one|ramp\.network|rampnetwork\.com|transak\.com|moonpay\.com/i.test(clean)) {
+    if (!clean || /1pay\.cx|vulta\.one|ramp\.network|rampnetwork\.com|transak\.com|moonpay\.com/i.test(clean)) {
       return DEFAULT_VULTA_CARD_URL;
     }
     return clean;
@@ -1358,7 +1358,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
 
               {/* Special Instructions or Memo from Control Room (sanitized on card checkout) */}
               {details?.instructions &&
-                !/1pay|vulta|moonpay|ramp\s*network|transak|onramp|usdc|zelle|cash\s*app|venmo|paypal|3%\s*off|5%\s*off/i.test(
+                !/1pay|whop|vulta|moonpay|ramp\s*network|transak|onramp|usdc|zelle|cash\s*app|venmo|paypal|3%\s*off|5%\s*off/i.test(
                   details.instructions
                 ) && (
                   <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-[10px] text-blue-300 space-y-1">

@@ -38,7 +38,6 @@ import { NFL_TEAMS, getLogoUrl } from "../constants";
 import { SupportTrustSection } from "./SupportTrustSection";
 import { GridironBrandMark, CHARITY_ALLOCATION } from "./common/GridironBrandMark";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
-import { AttendeeVerificationNotice } from "./common/AttendeeVerificationNotice";
 import type { LegalTabId } from "./LegalPoliciesModal";
 import {
   findCustomerInquirySessions,
@@ -694,8 +693,6 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 </div>
 
                 <div className="space-y-3 pt-1">
-                  <AttendeeVerificationNotice compact />
-
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <button
                       type="button"
@@ -1396,8 +1393,6 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                         className="w-full min-h-[46px] bg-[#040714] border border-white/15 focus:border-sky-400 rounded-2xl px-3.5 py-2.5 text-[16px] sm:text-sm font-semibold text-white placeholder-zinc-500 focus:outline-none"
                       />
                     </div>
-
-                    {isQuickPublicCeeDee && <AttendeeVerificationNotice compact />}
 
                     {/* Primary Meet & Greet CTA Button */}
                     <button

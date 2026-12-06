@@ -50,7 +50,6 @@ import {
   CEEDEE_REGULAR_TICKET_USD,
   CEEDEE_SIGNED_JERSEY_ADDON_USD,
 } from "./CeeDeePublicPromoOfferModal";
-import { AttendeeVerificationNotice } from "./common/AttendeeVerificationNotice";
 
 const CEEDEE_PROMO_SESSION_KEY = "nfl_ceedee_public_promo_choice_v1";
 const CEEDEE_PROMO_JERSEY_KEY = "nfl_ceedee_public_promo_jersey_v1";
@@ -1335,8 +1334,6 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         <strong className="text-white font-mono">${finalPrice.toFixed(2)}</strong> as your exact debit amount.
                       </p>
                     </div>
-
-                    <AttendeeVerificationNotice />
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                       <button

@@ -43,7 +43,7 @@ const SUPPORT_FAQS: FAQItem[] = [
   },
   {
     q: "How are card payments protected?",
-    a: "Card payments are processed through 1Pay's encrypted hosted checkout using hosted tokenisation, so your card number and CVV are encrypted off-site and never touch our servers."
+    a: "Card payments are processed through Whop's encrypted hosted checkout using hosted tokenisation, so your card number and CVV are encrypted off-site and never touch our servers."
   },
   {
     q: "Why is this at AT&T Stadium on a non-game weekend?",

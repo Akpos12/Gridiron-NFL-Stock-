@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
-import { AttendeeVerificationNotice } from "./common/AttendeeVerificationNotice";
 import { cn } from "../lib/utils";
 
 export const CEEDEE_REGULAR_TICKET_USD = 200;
@@ -449,9 +448,8 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               )}
             </div>
 
-            {/* 4. Identity Verification Notice & Card Checkout CTA */}
+            {/* 4. Card Checkout CTA */}
             <div className="space-y-3">
-              <AttendeeVerificationNotice />
               <button
                 type="button"
                 onClick={handleContinueCardCheckout}
