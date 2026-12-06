@@ -114,7 +114,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
                   Hospitality Coordination Standards
                 </h4>
                 <p className="text-xs text-zinc-300 leading-relaxed">
-                  Gridiron Fan Hospitality LLC coordinates private fan hospitality requests, meet-and-greet invitation windows, and autographed memorabilia. All team and athlete references describe fan hospitality request preferences.
+                  Gridiron Fan Hospitality coordinates private fan hospitality requests, meet-and-greet invitation windows, and autographed memorabilia. All team and athlete references describe fan hospitality request preferences.
                 </p>
               </div>
               <div>
@@ -207,7 +207,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
                   Mandatory Charitable Accuracy Disclosure
                 </strong>
                 <p>
-                  Gridiron Fan Hospitality LLC does NOT claim an official partnership, sponsorship, or co-branded agreement with Boys &amp; Girls Clubs of America. Because our platform fee ($75.00) covers operational hospitality coordination, the full $100 is never represented as tax-deductible or as a 100% pass-through donation. Verified disbursements ($25.00 per completed $100 invitation) are tracked individually in our platform ledger.
+                  Gridiron Fan Hospitality does NOT claim an official partnership, sponsorship, or co-branded agreement with Boys &amp; Girls Clubs of America. Because our platform fee ($75.00) covers operational hospitality coordination, the full $100 is never represented as tax-deductible or as a 100% pass-through donation. Verified disbursements ($25.00 per completed $100 invitation) are tracked individually in our platform ledger.
                 </p>
                 <a
                   href="https://www.bgca.org"

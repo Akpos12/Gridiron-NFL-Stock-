@@ -31,7 +31,7 @@ const SUPPORT_FAQS: FAQItem[] = [
   },
   {
     q: "How is the $100 divided between coordination fees and Boys & Girls Clubs of America?",
-    a: `Transparency comes first: $${CHARITY_ALLOCATION.coordinationFeeUsd}.00 of each $100 invitation covers payment processing, hospitality research, and customer messaging operations, while $${CHARITY_ALLOCATION.charitableContributionUsd}.00 is earmarked toward our charitable initiative supporting ${CHARITY_ALLOCATION.beneficiary} youth education and mentorship programs. Gridiron Fan Hospitality LLC does not claim an official partnership or endorsement from BGCA.`
+    a: `Transparency comes first: $${CHARITY_ALLOCATION.coordinationFeeUsd}.00 of each $100 invitation covers payment processing, hospitality research, and customer messaging operations, while $${CHARITY_ALLOCATION.charitableContributionUsd}.00 is earmarked toward our charitable initiative supporting ${CHARITY_ALLOCATION.beneficiary} youth education and mentorship programs. Gridiron Fan Hospitality does not claim an official partnership or endorsement from BGCA.`
   },
   {
     q: "How do I track an order, inquiry, or download my approved pass?",
@@ -43,7 +43,15 @@ const SUPPORT_FAQS: FAQItem[] = [
   },
   {
     q: "How are card payments protected?",
-    a: "Card payments use encrypted hosted payment processing (Stripe Checkout). Complete debit or credit card numbers and CVV codes are never entered or stored on www.nflgridiron.company."
+    a: "Card payments are processed through 1Pay's encrypted hosted checkout using hosted tokenisation, so your card number and CVV are encrypted off-site and never touch our servers."
+  },
+  {
+    q: "Why is this at AT&T Stadium on a non-game weekend?",
+    a: "This is a club-level off-field appearance inside AT&T Stadium — there is no Cowboys home game scheduled that weekend, and stadium tours run normally on non-game days."
+  },
+  {
+    q: "Does my ticket include a game?",
+    a: "No, your ticket provides meet & greet admission only and does not include admission to an NFL game."
   }
 ];
 

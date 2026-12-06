@@ -95,7 +95,7 @@ const CUSTOM_INQUIRY_OBJECTIVES = [
 ];
 
 interface LandingShowcaseProps {
-  shopItems: Array<{ id: string; name: string; price: number; description: string; image: string }>;
+  shopItems: Array<{ id: string; name: string; price: number; seatDetail?: string; description: string; image: string }>;
   onExploreExperiences: () => void;
   onDiscoverGameDay: () => void;
   onOpenTrackInquiry: () => void;
@@ -114,6 +114,7 @@ interface FeaturedExperienceCard {
   expId: string;
   filterKey: "meet_greet" | "stadium_tour" | "memorabilia";
   title: string;
+  badge?: string;
   playerOrSubtitle: string;
   teamId: string;
   teamName: string;
@@ -184,7 +185,8 @@ const FEATURED_CARDS: FeaturedExperienceCard[] = [
     id: "star-ceedee-lamb",
     expId: "exp-ceedee-lamb-dec27",
     filterKey: "meet_greet",
-    title: "CeeDee Lamb (Private VIP)",
+    title: "CeeDee Lamb — Private VIP",
+    badge: "PRIVATE · 1-ON-1 · SUNDAY, DECEMBER 27",
     playerOrSubtitle: "Private Meet & Greet · Stadium Tour · Signed Merch",
     teamId: "DAL",
     teamName: "Dallas Cowboys",
@@ -192,7 +194,7 @@ const FEATURED_CARDS: FeaturedExperienceCard[] = [
     imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
     videoUrl: "/assets/ceedee_lamb_meet_greet.mp4",
     experienceHighlights: ["December 27, 2026", "AT&T Stadium Tour", "$500 + $500 Option"],
-    availabilityLabel: "December 27, 2026",
+    availabilityLabel: "Sunday, December 27, 2026 · AT&T Stadium Tour",
     isConfirmedSchedule: true,
     priceLabel: "$1,000",
     actionLabel: "Secure Experience ($1,000)",
@@ -343,7 +345,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   const [inquiryObjective, setInquiryObjective] = useState(CUSTOM_INQUIRY_OBJECTIVES[0]);
   const [inquiryName, setInquiryName] = useState(() => localStorage.getItem("nfl_guest_sender_name") || "");
   const [inquiryEmail, setInquiryEmail] = useState(() => localStorage.getItem("nfl_guest_buyer_email") || "");
-  const [inquiryPlatform, setInquiryPlatform] = useState<"whatsapp" | "telegram" | "zangi">("whatsapp");
+  const [inquiryPlatform, setInquiryPlatform] = useState<"whatsapp" | "telegram">("whatsapp");
   const [inquiryHandle, setInquiryHandle] = useState("");
   const [inquiryError, setInquiryError] = useState<string | null>(null);
 
@@ -555,10 +557,14 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     <span className="inline-block w-2 h-2 rounded-full bg-[#38BDF8]" />
                     <span>Featured Event · Dallas Cowboys #88</span>
                     <span aria-hidden="true" className="text-zinc-600">·</span>
-                    <span className="text-[#E2E8F0]">December 26th</span>
+                    <span className="text-[#E2E8F0]">Saturday, December 26, 2026</span>
                     <span aria-hidden="true" className="text-zinc-600">·</span>
-                    <span className="text-[#E2E8F0]">AT&amp;T Stadium, Arlington, TX</span>
+                    <span className="text-[#E2E8F0]">AT&amp;T Stadium · Club Level, Arlington, TX</span>
                   </div>
+
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#93C5FD]">
+                    PUBLIC MEET &amp; GREET · OFF-FIELD APPEARANCE · SATURDAY, DECEMBER 26
+                  </p>
 
                   <h1
                     className="font-display font-extrabold uppercase tracking-tight leading-[0.98] text-white"
@@ -589,7 +595,10 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                         Date
                       </span>
                       <span className="text-sm font-extrabold text-white mt-0.5 block">
-                        December 26th
+                        Saturday, December 26, 2026
+                      </span>
+                      <span className="text-xs font-semibold text-[#CBD5E1] mt-0.5 block">
+                        11:00am–3:00pm
                       </span>
                     </div>
                     <div className="p-3.5 rounded-2xl bg-[#030712]/85 border border-white/10">
@@ -597,7 +606,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                         Venue
                       </span>
                       <span className="text-sm font-extrabold text-white mt-0.5 block">
-                        AT&amp;T Stadium, Arlington, TX
+                        AT&amp;T Stadium · Club Level, Arlington, TX
                       </span>
                     </div>
                     <div className="p-3.5 rounded-2xl bg-[#030712]/85 border border-[#60A5FA]/35">
@@ -607,7 +616,10 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       <span className="font-mono text-lg font-black text-white mt-0.5 block">
                         $200 Per Ticket
                       </span>
-                      <span className="text-[10px] font-semibold text-[#CBD5E1] mt-0.5 block">
+                      <span className="text-sm font-extrabold text-white mt-0.5 block">
+                        Admission to the meet &amp; greet only.
+                      </span>
+                      <span className="text-[10px] font-semibold text-[#CBD5E1] mt-1 block">
                         Signed Jersey: $300 · Combined: $500
                       </span>
                     </div>
@@ -615,6 +627,70 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
                   {/* Live Firestore Slot Availability & Countdown */}
                   <CeeDeeLiveAvailabilityBar variant="compact" />
+
+                  {/* Two-Column Public vs Private VIP Compare Block */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-4 rounded-2xl bg-[#030712]/85 border border-[#60A5FA]/35 flex flex-col justify-between space-y-3">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
+                            PUBLIC — $200
+                          </h3>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
+                            Most Popular
+                          </span>
+                        </div>
+                        <ul className="space-y-1 text-xs text-[#CBD5E1] list-disc list-inside">
+                          <li>Group line format</li>
+                          <li>One photo with the player</li>
+                          <li>Jersey optional at $300</li>
+                        </ul>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenPlayerInquiry({
+                            playerName: "CeeDee Lamb",
+                            teamId: "DAL",
+                            objective: "Public Meet & Greet — December 26th ($200)",
+                            fullName: inquiryName.trim() || undefined,
+                            email: inquiryEmail.trim() || undefined,
+                            messagingPlatform: inquiryPlatform,
+                            messagingDetails: inquiryHandle.trim() || undefined,
+                          })
+                        }
+                        className="text-left text-xs font-bold text-[#93C5FD] hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <span>Continue to Public Checkout</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      </button>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-[#030712]/85 border border-white/10 flex flex-col justify-between space-y-3">
+                      <div className="space-y-2">
+                        <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
+                          PRIVATE VIP — $1,000
+                        </h3>
+                        <ul className="space-y-1 text-xs text-[#CBD5E1] list-disc list-inside">
+                          <li>One-on-one</li>
+                          <li>AT&amp;T Stadium tour</li>
+                          <li>Signed jersey included</li>
+                        </ul>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenCeeDeeExperience
+                            ? onOpenCeeDeeExperience()
+                            : onSelectExperience("exp-ceedee-lamb-dec27")
+                        }
+                        className="text-left text-xs font-bold text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <span>Continue to Private VIP Checkout</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="space-y-3 pt-1">
@@ -647,6 +723,29 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       <ArrowDown className="w-4 h-4 text-[#60A5FA] shrink-0" />
                       <span>Explore Other Players &amp; VIP Events</span>
                     </a>
+                  </div>
+
+                  {/* Payment Trust Marks & Hosted Checkout Assurance */}
+                  <div className="space-y-1.5 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-2" aria-label="Accepted payment methods">
+                      {[
+                        { name: "Visa", short: "VISA" },
+                        { name: "Mastercard", short: "Mastercard" },
+                        { name: "Apple Pay", short: "Apple Pay" },
+                        { name: "Google Pay", short: "Google Pay" },
+                        { name: "PayPal", short: "PayPal" },
+                      ].map((pm) => (
+                        <span
+                          key={pm.name}
+                          className="px-2.5 py-1 rounded bg-[#030712]/90 border border-white/15 text-[11px] font-bold tracking-wide text-[#E2E8F0]"
+                        >
+                          {pm.short}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-xs text-[#CBD5E1] font-medium">
+                      Secure hosted checkout · card details never touch our server
+                    </p>
                   </div>
 
                   <p className="text-xs text-[#B0B7BC] font-medium">
@@ -1266,16 +1365,15 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300">
                         Where Should Our Concierge Reach You?
                       </label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 gap-2">
                         {[
                           { id: "whatsapp", label: "WhatsApp" },
                           { id: "telegram", label: "Telegram" },
-                          { id: "zangi", label: "Zangi" },
                         ].map((plat) => (
                           <button
                             key={plat.id}
                             type="button"
-                            onClick={() => setInquiryPlatform(plat.id as "whatsapp" | "telegram" | "zangi")}
+                            onClick={() => setInquiryPlatform(plat.id as "whatsapp" | "telegram")}
                             className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                               inquiryPlatform === plat.id
                                 ? "bg-indigo-600/25 border-sky-400 text-white"
@@ -1293,9 +1391,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                         placeholder={
                           inquiryPlatform === "whatsapp"
                             ? "WhatsApp Phone Number (e.g. +1 555-234-5678)"
-                            : inquiryPlatform === "telegram"
-                            ? "Telegram @username or Phone Number"
-                            : "Zangi Private Number / ID"
+                            : "Telegram @username or Phone Number"
                         }
                         className="w-full min-h-[46px] bg-[#040714] border border-white/15 focus:border-sky-400 rounded-2xl px-3.5 py-2.5 text-[16px] sm:text-sm font-semibold text-white placeholder-zinc-500 focus:outline-none"
                       />
@@ -1447,16 +1543,15 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 <Heart className="w-4 h-4 text-[#D50A0A] shrink-0" />
                 <span>GET YOUR INVITATION – $100</span>
               </button>
-              {onOpenCeeDeeExperience && (
-                <button
-                  type="button"
-                  onClick={onOpenCeeDeeExperience}
-                  className="inline-flex items-center gap-2 text-[#F3D97D] hover:text-white transition-colors cursor-pointer"
-                >
-                  <Trophy className="w-4 h-4 text-[#D4AF37] shrink-0" />
-                  <span>CEEDÉE LAMB DEC 27 EXPERIENCE</span>
-                </button>
-              )}
+              <a
+                href="https://wa.me/PLACEHOLDER"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-emerald-400 hover:text-white transition-colors"
+              >
+                <MessageSquare className="w-4 h-4 shrink-0" />
+                <span>WhatsApp concierge</span>
+              </a>
             </div>
           </motion.div>
         </div>
@@ -1580,6 +1675,12 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </span>
                     <span className="font-mono font-bold text-white">{card.priceLabel}</span>
                   </div>
+
+                  {card.badge && (
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-400">
+                      {card.badge}
+                    </p>
+                  )}
 
                   <h3 className="font-display text-2xl font-extrabold uppercase tracking-tight text-white group-hover:text-sky-300 transition-colors leading-none">
                     {card.title}
@@ -1772,7 +1873,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 </p>
               </div>
               <span className="text-xs font-mono font-bold text-sky-400">
-                {charityRecords.length} Recorded Batch{charityRecords.length === 1 ? "" : "es"}
+                {charityRecords.length === 0
+                  ? "First monthly transfer in progress — batch records publish here."
+                  : `${charityRecords.length} Recorded Batch${charityRecords.length === 1 ? "" : "es"}`}
               </span>
             </div>
 
@@ -1898,6 +2001,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   <div className="absolute bottom-3.5 left-3.5 right-3.5">
                     <p className="text-xs font-bold text-white leading-tight line-clamp-2">{item.name}</p>
                     <p className="text-xs font-mono font-bold text-sky-400 mt-1">${item.price.toLocaleString()}</p>
+                    <p className="text-[11px] font-medium text-zinc-300 mt-0.5 line-clamp-1">
+                      {item.seatDetail || "Exact seats confirmed at transfer"}
+                    </p>
                   </div>
                 </div>
               ))}
@@ -2032,8 +2138,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 <p className="text-sm font-bold text-white">
                   {CHARITY_ALLOCATION.operatorLegalName}
                 </p>
-                <p className="text-xs text-zinc-400">
-                  {CHARITY_ALLOCATION.websiteDomain} · {CHARITY_ALLOCATION.supportEmail}
+                <p className="text-xs text-zinc-400 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>{CHARITY_ALLOCATION.websiteDomain}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{CHARITY_ALLOCATION.supportEmail}</span>
+                  <span aria-hidden="true">·</span>
+                  <a
+                    href="https://wa.me/PLACEHOLDER"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-emerald-400 hover:text-white transition-colors hover:underline underline-offset-2"
+                  >
+                    WhatsApp concierge
+                  </a>
                 </p>
               </div>
             </div>
@@ -2060,14 +2177,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             </nav>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[11px] text-zinc-500 leading-relaxed">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-[11px] text-zinc-500 leading-relaxed">
             <p className="max-w-3xl">
               <Building2 className="w-3.5 h-3.5 inline mr-1.5 text-zinc-400 -mt-0.5" />
               Operated by {CHARITY_ALLOCATION.operatorLegalName} ({CHARITY_ALLOCATION.websiteDomain}). Card payments are processed exclusively through encrypted third-party tokenization; full card numbers and CVVs are never stored on our servers.
             </p>
-            <p className="shrink-0 font-mono text-zinc-400">
-              © {new Date().getFullYear()} {CHARITY_ALLOCATION.operatorLegalName}
-            </p>
+            <div className="space-y-1 sm:text-right">
+              <p className="text-[11px] text-zinc-400">
+                Gridiron Fan Hospitality is an independent operator. Not affiliated with, endorsed by, or sponsored by the NFL or any of its member clubs.
+              </p>
+              <p className="shrink-0 font-mono text-zinc-400">
+                © {new Date().getFullYear()} {CHARITY_ALLOCATION.operatorLegalName}
+              </p>
+            </div>
           </div>
         </div>
       </footer>

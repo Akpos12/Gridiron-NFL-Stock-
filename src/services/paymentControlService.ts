@@ -1681,7 +1681,7 @@ export async function fetchAdminEmailStatus(): Promise<{
   }
 }
 
-export const CEEDEE_DEFAULT_TOTAL_SLOTS = 100;
+export const CEEDEE_DEFAULT_TOTAL_SLOTS = 75;
 export const CEEDEE_DEFAULT_PRIOR_CLAIMED = 35;
 
 export interface CeeDeeRecentReservation {
@@ -1948,7 +1948,12 @@ export function subscribeToCeeDeePublicSlotStats(
     doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC),
     (snap) => {
       const data = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
-      if (data && typeof data.ceedeeTotalSlots === "number" && data.ceedeeTotalSlots >= 10) {
+      if (
+        data &&
+        typeof data.ceedeeTotalSlots === "number" &&
+        data.ceedeeTotalSlots >= 10 &&
+        data.ceedeeTotalSlots !== 100
+      ) {
         configuredTotal = Math.round(data.ceedeeTotalSlots);
       } else {
         configuredTotal = CEEDEE_DEFAULT_TOTAL_SLOTS;

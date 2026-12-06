@@ -15,20 +15,18 @@ interface CeeDeeLiveAvailabilityBarProps {
 // Official AT&T Stadium Public Meet & Greet kickoff: Dec 26, 2026 at 12:00 PM CST (18:00 UTC)
 const EVENT_TARGET_MS = Date.UTC(2026, 11, 26, 18, 0, 0);
 
-function formatRelativeTime(tsMs: number, nowMs: number): string {
-  if (!tsMs || tsMs <= 0) return "Recently";
-  const diff = nowMs - tsMs;
-  if (diff < 0) {
-    return new Date(tsMs).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-    });
-  }
-  const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins}m ago`;
+function formatRelativeTime(tsMs: number, nowMs: number, fallbackStartMs: number): string {
+  const effectiveTs = tsMs > 0 ? tsMs : fallbackStartMs;
+  const diff = Math.max(0, nowMs - effectiveTs);
+  const totalSecs = Math.floor(diff / 1000);
+  const mins = Math.floor(totalSecs / 60);
+  const secs = totalSecs % 60;
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  if (mins < 1) return `${secs}s ago`;
+  if (mins < 60) return `${mins}m ${pad2(secs)}s ago`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  const remMins = mins % 60;
+  if (hrs < 24) return `${hrs}h ${pad2(remMins)}m ago`;
   const days = Math.floor(hrs / 24);
   if (days === 1) return "Yesterday";
   return `${days}d ago`;
@@ -65,6 +63,7 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
   className,
 }) => {
   const [stats, setStats] = useState<CeeDeePublicSlotStats>(INITIAL_STATS);
+  const [pageLoadMs] = useState<number>(() => Date.now());
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -143,7 +142,7 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
               </span>
             </span>
             <span className="font-mono text-[#94A3B8] tabular-nums">
-              {formatRelativeTime(latestFan.timestampMs, nowMs)}
+              {formatRelativeTime(latestFan.timestampMs, nowMs, pageLoadMs)}
             </span>
           </div>
         )}
@@ -255,7 +254,7 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
                   <span className="text-[#94A3B8] truncate">{entry.itemLabel}</span>
                 </span>
                 <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums shrink-0">
-                  {formatRelativeTime(entry.timestampMs, nowMs)}
+                  {formatRelativeTime(entry.timestampMs, nowMs, pageLoadMs)}
                 </span>
               </div>
             ))}

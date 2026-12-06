@@ -1164,6 +1164,7 @@ async function startServer() {
         url: "https://www.ticketmaster.com/seattle-seahawks-tickets/artist/806020",
         image: "/postimages/IMG-0463.jpg",
         venueMapImage: "/postimages/IMG-0464.jpg",
+        seatDetails: "Sec 333SR–100 · Row SR–A · Seat assigned at selection",
         isResale: true
       },
       {

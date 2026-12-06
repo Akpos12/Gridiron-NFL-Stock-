@@ -135,7 +135,7 @@ const SEED_EXPERIENCES: Experience[] = [
     features: [
       "$75 Hospitality Coordination Fee + $25 Boys & Girls Clubs of America allocation",
       "Direct message notification when your requested player invitation opens",
-      "Choose your preferred contact channel (WhatsApp, Zangi, or Telegram)",
+      "Choose your preferred contact channel (WhatsApp or Telegram)",
       "Secure hosted checkout and verified digital receipt upon payment",
       "Digital Guest Pass issued upon coordinator confirmation"
     ],
@@ -1409,7 +1409,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
               </span>
               <span className="text-zinc-600">·</span>
               <span className="flex items-center gap-1.5 text-zinc-200">
-                <Smartphone className="w-3.5 h-3.5 text-sky-400" /> WhatsApp · Zangi · Telegram
+                <Smartphone className="w-3.5 h-3.5 text-sky-400" /> WhatsApp · Telegram
               </span>
             </div>
           </div>

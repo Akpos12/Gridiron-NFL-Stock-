@@ -77,7 +77,6 @@ interface PlayerInquiryModalProps {
 
 const MESSAGING_PLATFORMS = [
   { id: "whatsapp", name: "WhatsApp", icon: "💬", badge: "Direct Chat & Voice", color: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" },
-  { id: "zangi", name: "Zangi", icon: "🛡️", badge: "Private Zangi Safe Chat", color: "text-amber-400 border-amber-500/30 bg-amber-500/10" },
   { id: "telegram", name: "Telegram", icon: "✈️", badge: "Fast Encrypted Ping", color: "text-blue-400 border-blue-500/30 bg-blue-500/10" }
 ];
 
@@ -1506,7 +1505,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       <label className="text-[10px] font-black uppercase text-zinc-400 tracking-wider block">
                         Choose Your Messaging Platform for Direct Liaison <span className="text-rose-400">*</span>
                       </label>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {MESSAGING_PLATFORMS.map(p => {
                           const isSelected = messagingPlatform === p.id;
                           return (
@@ -1552,8 +1551,6 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         placeholder={
                           messagingPlatform === "whatsapp"
                             ? "e.g. +1 (203) 815-5944 (include country code)"
-                            : messagingPlatform === "zangi"
-                            ? "e.g. Zangi Number or Account Number (e.g. 10-1234-5678)"
                             : "e.g. @your_telegram_username or +1 phone"
                         }
                         value={messagingDetails}

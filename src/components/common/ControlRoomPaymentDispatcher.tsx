@@ -1746,12 +1746,12 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       type="number"
                       min={10}
                       max={5000}
-                      placeholder="100"
-                      value={presetForm.ceedeeTotalSlots ?? 100}
+                      placeholder="75"
+                      value={presetForm.ceedeeTotalSlots === 100 ? 75 : (presetForm.ceedeeTotalSlots ?? 75)}
                       onChange={(e) =>
                         setPresetForm({
                           ...presetForm,
-                          ceedeeTotalSlots: Math.max(10, parseInt(e.target.value || "100", 10) || 100),
+                          ceedeeTotalSlots: Math.max(10, parseInt(e.target.value || "75", 10) || 75),
                         })
                       }
                       className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-1.5 text-white font-mono text-xs"

@@ -541,7 +541,7 @@ export const ExperienceAdmin: React.FC = () => {
           await setDoc(doc(db, "experiences", "exp-player-inquiry-session"), {
             id: "exp-player-inquiry-session",
             title: "NFL STAR PLAYER INQUIRY & LIAISON SESSION",
-            description: "Direct inquiry session for ANY active NFL player across all 32 teams. Submit your favorite star player, team, and preferred messaging platform (WhatsApp, Zangi, or Telegram). Following liaison review, our verified player coordinator connects with player management and supplies you with private availability, schedule, and encounter details.",
+            description: "Direct inquiry session for ANY active NFL player across all 32 teams. Submit your favorite star player, team, and preferred messaging platform (WhatsApp or Telegram). Following liaison review, our verified player coordinator connects with player management and supplies you with private availability, schedule, and encounter details.",
             type: "player_inquiry",
             category: "Player Inquiry Session",
             price: 100,
@@ -555,7 +555,7 @@ export const ExperienceAdmin: React.FC = () => {
             timeSlots: ["Awaiting Player Details"],
             features: [
               "Direct inquiry access for any active player across all 32 NFL franchises",
-              "Customer chooses preferred messaging app (WhatsApp, Zangi, or Telegram)",
+              "Customer chooses preferred messaging app (WhatsApp or Telegram)",
               "Official liaison verification & direct outreach to player management",
               "Digital VIP Clearance Pass & QR Code issued immediately upon confirmation",
               "Status tracking: Awaiting Player Details with direct notification"
@@ -730,7 +730,7 @@ export const ExperienceAdmin: React.FC = () => {
         {
           id: "exp-player-inquiry-session",
           title: "NFL STAR PLAYER INQUIRY & LIAISON SESSION",
-          description: "Direct inquiry session for ANY active NFL player across all 32 teams. Submit your favorite star player, team, and preferred messaging platform (WhatsApp, Zangi, or Telegram). Following liaison review, our verified player coordinator connects with player management and supplies you with private availability, schedule, and encounter details.",
+          description: "Direct inquiry session for ANY active NFL player across all 32 teams. Submit your favorite star player, team, and preferred messaging platform (WhatsApp or Telegram). Following liaison review, our verified player coordinator connects with player management and supplies you with private availability, schedule, and encounter details.",
           type: "player_inquiry",
           category: "Player Inquiry Session",
           price: 100,
@@ -744,7 +744,7 @@ export const ExperienceAdmin: React.FC = () => {
           timeSlots: ["Awaiting Player Details"],
           features: [
             "Direct inquiry access for any active player across all 32 NFL franchises",
-            "Customer chooses preferred messaging app (WhatsApp, Zangi, or Telegram)",
+            "Customer chooses preferred messaging app (WhatsApp or Telegram)",
             "Official liaison verification & direct outreach to player management",
             "Digital VIP Clearance Pass & QR Code issued immediately upon confirmation",
             "Status tracking: Awaiting Player Details with direct notification"

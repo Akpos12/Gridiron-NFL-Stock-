@@ -144,9 +144,9 @@ import { syncApproveOrder, syncRejectOrder } from "./utils/orderSync";
 // --- Constants ---
 const SHOP_ITEMS = {
   tickets: [
-    { id: 't1', name: 'Executive Suite - Season Access', price: 25000, description: 'Private climate-controlled suite, 12 guests, all-inclusive catering', image: stadiumVipImg },
-    { id: 't2', name: 'Lower Level Sideline', price: 850, description: 'Row 1-10 sideline seating with VIP lounge entrance', image: '/postimages/IMG-0463.jpg' },
-    { id: 't3', name: 'Club Level Endzone', price: 425, description: 'Elevated endzone views with exclusive hospitality access', image: stadiumVipImg }
+    { id: 't1', name: 'Executive Suite - Season Access', price: 25000, seatDetail: 'Exact seats confirmed at transfer', description: 'Private climate-controlled suite, 12 guests, all-inclusive catering', image: stadiumVipImg },
+    { id: 't2', name: 'Lower Level Sideline', price: 850, seatDetail: 'Lower Level Sideline · Row 1–10 · Exact seats confirmed at transfer', description: 'Row 1-10 sideline seating with VIP lounge entrance', image: '/postimages/IMG-0463.jpg' },
+    { id: 't3', name: 'Club Level Endzone', price: 425, seatDetail: 'Exact seats confirmed at transfer', description: 'Elevated endzone views with exclusive hospitality access', image: stadiumVipImg }
   ],
   seasonPasses: [
     { id: 'sp1', name: 'Franchise All-Access Season Pass', price: 1850, description: 'Guaranteed lower bowl seats for all home games + 15% merch discount + pre-season access', image: stadiumVipImg },
@@ -1182,6 +1182,7 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
               url: "https://www.ticketmaster.com/seattle-seahawks-tickets/artist/806020",
               image: "/images/seahawks-patriots-pass.jpg",
               venueMapImage: "/images/stadium-seating-minimap.jpg",
+              seatDetails: "Sec 333SR–100 · Row SR–A · Seat assigned at selection",
               isResale: true
             },
             {
@@ -1967,6 +1968,9 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
                           <span className="text-[9px] text-zinc-500 font-semibold lowercase">to</span>
                           <span className="font-mono text-zinc-400 text-xs font-bold">${Number(game.vipPrice).toLocaleString()} (VIP)</span>
                         </div>
+                        <p className="text-[10px] font-semibold text-zinc-400 mt-1">
+                          {game.seatDetails || "Exact seats confirmed at transfer"}
+                        </p>
                       </div>
 
                       <div className="pt-2 flex items-center gap-2">

@@ -7,7 +7,7 @@ export const CHARITY_ALLOCATION = {
   charitableContributionUsd: 25,
   charitablePercent: 25,
   transferCadence: "Monthly consolidated organizational disbursement",
-  operatorLegalName: "Gridiron Fan Hospitality LLC",
+  operatorLegalName: "Gridiron Fan Hospitality",
   websiteDomain: "www.nflgridiron.company",
   supportEmail: "concierge@nflgridiron.company",
 } as const;
