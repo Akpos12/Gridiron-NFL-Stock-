@@ -162,6 +162,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
   const [paymentRef, setPaymentRef] = useState("");
   const [paymentReceiptUrl, setPaymentReceiptUrl] = useState("");
   const [paymentReceiptUrls, setPaymentReceiptUrls] = useState<string[]>([]);
+  const [showReceiptPrompt, setShowReceiptPrompt] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [selectedSeat, setSelectedSeat] = useState<SeatListing>(SEAHAWKS_PATRIOTS_SEATS[0]);
@@ -489,7 +490,8 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
         ? [paymentReceiptUrl]
         : [];
     if (activeReceipts.length === 0) {
-      setFormError("Please upload 1 screenshot or photo of your payment receipt before clicking 'I Have Made the Payment'.");
+      setShowReceiptPrompt(true);
+      setFormError("Please attach your payment receipt or proof of payment below to confirm.");
       return;
     }
 
@@ -1703,6 +1705,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                       }
                     }}
                     isConfirmingExternal={isSubmitting}
+                    onReceiptPromptRequired={() => setShowReceiptPrompt(true)}
                     onQuickConfirmPayment={async (ref, _receipt, all) => {
                       await executeCompleteTicketOrder({ ref, receipts: all });
                     }}
@@ -1717,11 +1720,12 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                 </div>
               )}
 
-              {/* Step 5: Required Payment Receipt */}
-              <div className="space-y-3">
-                <div className="pt-2">
-                  <PaymentReceiptUploader
-                    maxFiles={1}
+              {/* Payment Receipt Uploader (Revealed when customer clicks I Have Made the Payment or already attached) */}
+              {(showReceiptPrompt || paymentReceiptUrls.length > 0 || Boolean(paymentReceiptUrl)) && (
+                <div className="space-y-3">
+                  <div className="pt-2">
+                    <PaymentReceiptUploader
+                      maxFiles={1}
                       value={paymentReceiptUrl}
                       values={paymentReceiptUrls}
                       onChange={(dataUrl) => {
@@ -1734,17 +1738,13 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                         setPaymentReceiptUrl(dataUrls[0] || "");
                         if (dataUrls.length > 0) setFormError(null);
                       }}
-                      label="REQUIRED: ATTACH PAYMENT RECEIPT SCREENSHOT"
-                      description="Upload 1 clear screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
+                      label="ATTACH PAYMENT RECEIPT OR PROOF OF PAYMENT"
+                      description="Upload a screenshot or photo of your payment receipt or proof of payment."
                       required={true}
                     />
                   </div>
-
-                  <div className="p-3 bg-zinc-900/80 rounded-xl border border-white/5 flex items-center gap-2 text-zinc-400 text-xs">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                    <span>No account needed to reserve. Attach 1 payment receipt screenshot and click &ldquo;I Have Made the Payment&rdquo; so our Control Room can verify payment and issue your pass.</span>
-                  </div>
                 </div>
+              )}
 
               {/* Order Total & Submit Bar */}
               <div className="p-5 bg-zinc-950 rounded-2xl border border-white/10 space-y-4">

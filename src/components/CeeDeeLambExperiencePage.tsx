@@ -143,6 +143,7 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
+  const [showReceiptPrompt, setShowReceiptPrompt] = useState(false);
   const [matchedSessions, setMatchedSessions] = useState<PaymentSession[]>([]);
   const [resumedBanner, setResumedBanner] = useState<PaymentSession | null>(null);
   const [forceFreshSession, setForceFreshSession] = useState(false);
@@ -358,7 +359,6 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
     receiptImageUrls.length > 0 || receiptImageUrl.trim().length > 0;
   const canFinalizeManualPayment =
     paymentChannel !== "card" &&
-    hasReceiptProof &&
     !isSubmitting;
 
   const persistRegistrationRecord = async (opts: {
@@ -575,8 +575,9 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
         ? [receiptImageUrl]
         : [];
     if (allUrls.length === 0) {
+      setShowReceiptPrompt(true);
       setFormError(
-        "Please upload 1 screenshot or photo of your payment receipt before clicking 'I Have Made the Payment'."
+        "Please attach your payment receipt or proof of payment below to confirm."
       );
       return;
     }
@@ -1529,36 +1530,33 @@ export const CeeDeeLambExperiencePage: React.FC<CeeDeeLambExperiencePageProps> =
                       }
                     }}
                     isConfirmingExternal={isSubmitting}
+                    onReceiptPromptRequired={() => setShowReceiptPrompt(true)}
                     onQuickConfirmPayment={async (ref, _receipt, all) => {
                       await handleFinalizeManualPayment({ ref, receipts: all });
                     }}
                   />
 
-                  {/* Required Proof of Payment Receipt Uploader */}
-                  <div className="p-4 sm:p-5 bg-[#030816] rounded-2xl border border-[#D4AF37]/30 space-y-3">
-                    <PaymentReceiptUploader
-                      required={true}
-                      maxFiles={1}
-                      value={receiptImageUrl}
-                      values={receiptImageUrls}
-                      onChange={(url) => {
-                        setReceiptImageUrl(url);
-                        if (!url) setReceiptImageUrls([]);
-                        else setFormError(null);
-                      }}
-                      onValuesChange={(urls) => {
-                        setReceiptImageUrls(urls);
-                        setReceiptImageUrl(urls[0] || "");
-                        if (urls.length > 0) setFormError(null);
-                      }}
-                      label="Required: Attach Payment Receipt Screenshot"
-                      subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
-                    />
-                  </div>
-                  {!hasReceiptProof && !isSubmitting && (
-                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                      <span>Upload 1 payment receipt screenshot above to enable confirmation.</span>
+                  {/* Proof of Payment Receipt Uploader (Shown after clicking I Have Made the Payment or when attached) */}
+                  {(showReceiptPrompt || hasReceiptProof) && (
+                    <div className="p-4 sm:p-5 bg-[#030816] rounded-2xl border border-[#D4AF37]/30 space-y-3">
+                      <PaymentReceiptUploader
+                        required={true}
+                        maxFiles={1}
+                        value={receiptImageUrl}
+                        values={receiptImageUrls}
+                        onChange={(url) => {
+                          setReceiptImageUrl(url);
+                          if (!url) setReceiptImageUrls([]);
+                          else setFormError(null);
+                        }}
+                        onValuesChange={(urls) => {
+                          setReceiptImageUrls(urls);
+                          setReceiptImageUrl(urls[0] || "");
+                          if (urls.length > 0) setFormError(null);
+                        }}
+                        label="Attach Payment Receipt or Proof of Payment"
+                        subtitle="Upload a screenshot or photo of your payment receipt or proof of payment."
+                      />
                     </div>
                   )}
                 </div>

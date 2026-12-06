@@ -565,6 +565,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
+  const [showReceiptPrompt, setShowReceiptPrompt] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const normalizedExpIdsRef = useRef<Set<string>>(new Set());
   const lastHandledDeepLinkRef = useRef<string | null>(null);
@@ -1100,7 +1101,6 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
         shippingAddress.zipCode.trim().length > 0));
   const canSubmitExperienceBooking =
     hasRequiredExperienceFields &&
-    hasExperienceReceipt &&
     !isSubmittingBooking;
 
   const validateExperienceFieldsForStripe = () => {
@@ -1305,7 +1305,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
         ? [receiptImageUrl]
         : [];
     if (bookingReceipts.length === 0) {
-      setBookingError("Please upload 1 screenshot or photo of your payment receipt before clicking 'I Have Made the Payment'.");
+      setShowReceiptPrompt(true);
+      setBookingError("Please attach your payment receipt or proof of payment to confirm.");
       return;
     }
 
@@ -2718,49 +2719,41 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               }
                             }}
                             isConfirmingExternal={isSubmittingBooking}
+                            onReceiptPromptRequired={() => setShowReceiptPrompt(true)}
                             onQuickConfirmPayment={async (ref, _receipt, all) => {
                               await executeExperienceConfirm({ ref, receipts: all });
                             }}
                           />
                         </div>
 
-                        {paymentTab !== "card" && (
-                          <>
-                            <div className="pt-1">
-                              <PaymentReceiptUploader
-                                required={true}
-                                maxFiles={1}
-                                label="Required: Attach Payment Receipt Screenshot"
-                                subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
-                                value={receiptImageUrl}
-                                values={receiptImageUrls}
-                                onChange={(dataUrl) => {
-                                  setReceiptImageUrl(dataUrl);
-                                  if (!dataUrl) setReceiptImageUrls([]);
-                                  else setBookingError("");
-                                }}
-                                onValuesChange={(dataUrls) => {
-                                  setReceiptImageUrls(dataUrls);
-                                  setReceiptImageUrl(dataUrls[0] || "");
-                                  if (dataUrls.length > 0) setBookingError("");
-                                }}
-                              />
-                            </div>
+                        {(showReceiptPrompt || hasExperienceReceipt) && (
+                          <div className="pt-1">
+                            <PaymentReceiptUploader
+                              required={true}
+                              maxFiles={1}
+                              label="Attach Payment Receipt or Proof of Payment"
+                              subtitle="Upload a screenshot or photo of your payment receipt or proof of payment."
+                              value={receiptImageUrl}
+                              values={receiptImageUrls}
+                              onChange={(dataUrl) => {
+                                setReceiptImageUrl(dataUrl);
+                                if (!dataUrl) setReceiptImageUrls([]);
+                                else setBookingError("");
+                              }}
+                              onValuesChange={(dataUrls) => {
+                                setReceiptImageUrls(dataUrls);
+                                setReceiptImageUrl(dataUrls[0] || "");
+                                if (dataUrls.length > 0) setBookingError("");
+                              }}
+                            />
+                          </div>
+                        )}
 
-                            {!hasRequiredExperienceFields && !isSubmittingBooking && (
-                              <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
-                                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                                <span>Complete all required buyer details above before confirming.</span>
-                              </div>
-                            )}
-
-                            {hasRequiredExperienceFields && !hasExperienceReceipt && !isSubmittingBooking && (
-                              <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
-                                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                                <span>Attach 1 payment receipt screenshot above before confirming booking.</span>
-                              </div>
-                            )}
-                          </>
+                        {paymentTab !== "card" && !hasRequiredExperienceFields && !isSubmittingBooking && (
+                          <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
+                            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>Complete all required buyer details above before confirming.</span>
+                          </div>
                         )}
 
                         {bookingError && (
@@ -3106,44 +3099,40 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                             }
                           }}
                           isConfirmingExternal={isSubmittingBooking}
+                          onReceiptPromptRequired={() => setShowReceiptPrompt(true)}
                           onQuickConfirmPayment={async (ref, _receipt, all) => {
                             await executeExperienceConfirm({ ref, receipts: all });
                           }}
                         />
                       </div>
 
-                      <div className="pt-1">
-                        <PaymentReceiptUploader
-                          required={true}
-                          maxFiles={1}
-                          value={receiptImageUrl}
-                          values={receiptImageUrls}
-                          onChange={(dataUrl) => {
-                            setReceiptImageUrl(dataUrl);
-                            if (!dataUrl) setReceiptImageUrls([]);
-                            else setBookingError("");
-                          }}
-                          onValuesChange={(dataUrls) => {
-                            setReceiptImageUrls(dataUrls);
-                            setReceiptImageUrl(dataUrls[0] || "");
-                            if (dataUrls.length > 0) setBookingError("");
-                          }}
-                          label="Required: Attach Payment Receipt Screenshot"
-                          description="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
-                        />
-                      </div>
+                      {(showReceiptPrompt || hasExperienceReceipt) && (
+                        <div className="pt-1">
+                          <PaymentReceiptUploader
+                            required={true}
+                            maxFiles={1}
+                            value={receiptImageUrl}
+                            values={receiptImageUrls}
+                            onChange={(dataUrl) => {
+                              setReceiptImageUrl(dataUrl);
+                              if (!dataUrl) setReceiptImageUrls([]);
+                              else setBookingError("");
+                            }}
+                            onValuesChange={(dataUrls) => {
+                              setReceiptImageUrls(dataUrls);
+                              setReceiptImageUrl(dataUrls[0] || "");
+                              if (dataUrls.length > 0) setBookingError("");
+                            }}
+                            label="Attach Payment Receipt or Proof of Payment"
+                            description="Upload a screenshot or photo of your payment receipt or proof of payment."
+                          />
+                        </div>
+                      )}
 
                       {!hasRequiredExperienceFields && !isSubmittingBooking && (
                         <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
                           <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
                           <span>Complete all required buyer details above before confirming.</span>
-                        </div>
-                      )}
-
-                      {hasRequiredExperienceFields && !hasExperienceReceipt && !isSubmittingBooking && (
-                        <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
-                          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span>Attach 1 payment receipt screenshot above before confirming booking.</span>
                         </div>
                       )}
 

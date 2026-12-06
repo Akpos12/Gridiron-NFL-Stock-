@@ -71,6 +71,7 @@ interface CustomerPaymentWaitingTerminalProps {
   onReceiptsChange?: (receiptUrl: string, receiptUrls: string[]) => void;
   onPaymentSubmitted?: (referenceTag: string, receiptUrl: string, receiptUrls?: string[]) => void;
   onQuickConfirmPayment?: (referenceTag: string, receiptUrl: string, receiptUrls?: string[]) => void | Promise<void>;
+  onReceiptPromptRequired?: () => void;
   isConfirmingExternal?: boolean;
   quickConfirmLabel?: string;
 }
@@ -94,6 +95,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
   onReceiptsChange,
   onPaymentSubmitted,
   onQuickConfirmPayment,
+  onReceiptPromptRequired,
   isConfirmingExternal = false,
   quickConfirmLabel
 }) => {
@@ -106,6 +108,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
   const [receiptUrls, setReceiptUrls] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasConfirmedCardPayment, setHasConfirmedCardPayment] = useState(false);
+  const [showReceiptPrompt, setShowReceiptPrompt] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [replyInput, setReplyInput] = useState("");
   const [isSendingReply, setIsSendingReply] = useState(false);
@@ -582,11 +585,9 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     setSubmitError(null);
 
     if (safeAmount > 0 && mergedReceipts.length === 0) {
-      setSubmitError(
-        hideReceiptSection
-          ? "Payment receipt required: please upload 1 screenshot or photo of your payment receipt below before clicking 'I Have Made the Payment'."
-          : "Payment receipt required: please upload 1 screenshot or photo of your payment receipt below before confirming."
-      );
+      setShowReceiptPrompt(true);
+      onReceiptPromptRequired?.();
+      setSubmitError("Please attach your payment receipt or proof of payment to confirm.");
       return;
     }
 
@@ -1222,39 +1223,12 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               {/* White-Labeled Debit / Credit Card Checkout Card */}
               <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[9px] font-black uppercase tracking-wider text-sky-300 block">
-                      Secure Card Payment
-                    </span>
-                    <h5 className="text-xs sm:text-sm font-black text-white">
-                      Debit / Credit Card
-                    </h5>
-                  </div>
+                  <h5 className="text-xs sm:text-sm font-black text-white">
+                    Debit / Credit Card
+                  </h5>
                   <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
                     ${safeAmount.toFixed(2)} USD
                   </span>
-                </div>
-
-                <p className="text-[11px] text-zinc-300 leading-relaxed">
-                  Click <strong className="text-white">Enter Card Details &amp; Pay</strong> below, complete your <strong className="text-white font-mono">${safeAmount.toFixed(2)}</strong> card payment, attach <strong className="text-amber-300">1 payment receipt screenshot</strong> below, and then click <strong className="text-emerald-300">I Have Made the Payment</strong> so we can verify it in our Control Room before issuing your pass.
-                </p>
-
-                <div className={`px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center gap-2 ${
-                  hasAnyReceipt
-                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                    : "bg-amber-500/10 border-amber-500/30 text-amber-200"
-                }`}>
-                  {hasAnyReceipt ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Payment receipt attached — click &ldquo;I Have Made the Payment&rdquo; to submit for Control Room confirmation.</span>
-                    </>
-                  ) : (
-                    <>
-                      <AlertCircle className="w-4 h-4 text-amber-300 shrink-0" />
-                      <span>Receipt required: attach 1 payment receipt screenshot below before clicking &ldquo;I Have Made the Payment&rdquo;.</span>
-                    </>
-                  )}
                 </div>
 
                 <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
@@ -1352,15 +1326,12 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
                 />
               </div>
-            ) : (
+            ) : (showReceiptPrompt || hasAnyReceipt) ? (
               <form onSubmit={handleConfirmAndProceed} className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-3">
                 <div className="border-b border-white/5 pb-2">
                   <h5 className="text-xs font-black uppercase tracking-wider text-white">
-                    Step 2: Upload Payment Receipt &amp; Confirm
+                    Attach Payment Receipt or Proof of Payment
                   </h5>
-                  <p className="text-[10px] text-zinc-400">
-                    Attach <strong className="text-white">1 payment receipt screenshot</strong> below before clicking <strong className="text-emerald-300">I Have Made the Payment</strong> so Control Room can verify your transfer.
-                  </p>
                 </div>
 
                 <div className="space-y-1">
@@ -1383,13 +1354,13 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   />
                 </div>
 
-                {/* Single Receipt Upload (Required) */}
+                {/* Single Receipt Upload */}
                 <div className="space-y-1 pt-1">
                   <PaymentReceiptUploader
                     maxFiles={1}
                     required={true}
-                    label="Required: Payment Receipt Screenshot"
-                    subtitle="Upload 1 clear screenshot or photo of your completed payment receipt before confirming."
+                    label="Attach Payment Receipt or Proof of Payment"
+                    subtitle="Upload a screenshot or photo of your payment receipt or proof of payment."
                     value={receiptUrl}
                     values={receiptUrls}
                     onChange={(url) => handleReceiptsUpdated(url ? [url] : [])}
@@ -1422,7 +1393,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   )}
                 </button>
               </form>
-            )}
+            ) : null}
 
             {session?.messages && session.messages.length > 0 && (
               <div className="p-4 bg-zinc-950 border border-sky-500/25 rounded-2xl space-y-2.5">
