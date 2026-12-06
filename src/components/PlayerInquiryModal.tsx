@@ -1323,7 +1323,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         <span className="font-black uppercase tracking-wider text-amber-300 text-[11px]">
                           {includeSignedJersey
                             ? "Combined Ticket + Signed Jersey Total"
-                            : "Total You Will Pay at Card Checkout"}
+                            : "Total Due"}
                         </span>
                         <span className="font-mono font-black text-lg text-emerald-300 tabular-nums">
                           ${finalPrice.toFixed(2)} USD
