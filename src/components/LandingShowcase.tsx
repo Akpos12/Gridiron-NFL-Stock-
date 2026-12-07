@@ -38,6 +38,7 @@ import { NFL_TEAMS, getLogoUrl } from "../constants";
 import { SupportTrustSection } from "./SupportTrustSection";
 import { GridironBrandMark, CHARITY_ALLOCATION } from "./common/GridironBrandMark";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
+import { CEEDEE_WHOP_CHECKOUT_URL } from "./common/WhopCheckoutButton";
 import type { LegalTabId } from "./LegalPoliciesModal";
 import {
   findCustomerInquirySessions,
@@ -192,7 +193,7 @@ const FEATURED_CARDS: FeaturedExperienceCard[] = [
     city: "Arlington, TX",
     imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
     videoUrl: "/assets/ceedee_lamb_meet_greet.mp4",
-    experienceHighlights: ["December 27, 2026", "AT&T Stadium Tour", "$500 + $500 Option"],
+    experienceHighlights: ["December 27, 2026", "AT&T Stadium Tour", "Signed jersey included."],
     availabilityLabel: "Sunday, December 27, 2026 · AT&T Stadium Tour",
     isConfirmedSchedule: true,
     priceLabel: "$1,000",
@@ -619,7 +620,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                         Admission to the meet &amp; greet only.
                       </span>
                       <span className="text-[10px] font-semibold text-[#CBD5E1] mt-1 block">
-                        Signed Jersey: $300 · Combined: $500
+                        Combined: $450
                       </span>
                     </div>
                   </div>
@@ -642,27 +643,20 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                         <ul className="space-y-1 text-xs text-[#CBD5E1] list-disc list-inside">
                           <li>Group line format</li>
                           <li>One photo with the player</li>
+                          <li>Signed 8x10 included</li>
+                          <li>Pro photo emailed after</li>
                           <li>Jersey optional at $300</li>
                         </ul>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenPlayerInquiry({
-                            playerName: "CeeDee Lamb",
-                            teamId: "DAL",
-                            objective: "Public Meet & Greet — December 26th ($200)",
-                            fullName: inquiryName.trim() || undefined,
-                            email: inquiryEmail.trim() || undefined,
-                            messagingPlatform: inquiryPlatform,
-                            messagingDetails: inquiryHandle.trim() || undefined,
-                          })
-                        }
+                      <a
+                        href={CEEDEE_WHOP_CHECKOUT_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="text-left text-xs font-bold text-[#93C5FD] hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <span>Continue to Public Checkout</span>
                         <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                      </button>
+                      </a>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-[#030712]/85 border border-white/10 flex flex-col justify-between space-y-3">
@@ -676,42 +670,30 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                           <li>Signed jersey included</li>
                         </ul>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenCeeDeeExperience
-                            ? onOpenCeeDeeExperience()
-                            : onSelectExperience("exp-ceedee-lamb-dec27")
-                        }
+                      <a
+                        href={CEEDEE_WHOP_CHECKOUT_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="text-left text-xs font-bold text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <span>Continue to Private VIP Checkout</span>
                         <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                      </button>
+                      </a>
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-3 pt-1">
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenPlayerInquiry({
-                          playerName: "CeeDee Lamb",
-                          teamId: "DAL",
-                          objective: "Public Meet & Greet — December 26th ($200)",
-                          fullName: inquiryName.trim() || undefined,
-                          email: inquiryEmail.trim() || undefined,
-                          messagingPlatform: inquiryPlatform,
-                          messagingDetails: inquiryHandle.trim() || undefined,
-                        })
-                      }
+                    <a
+                      href={CEEDEE_WHOP_CHECKOUT_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="min-h-[54px] px-7 py-4 rounded-xl bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-extrabold text-sm sm:text-base uppercase tracking-wider shadow-[0_14px_34px_-8px_rgba(29,78,216,0.55)] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
                     >
                       <span>SECURE YOUR SLOT — $200</span>
                       <ArrowRight className="w-4 h-4 shrink-0" />
-                    </button>
+                    </a>
 
                     <a
                       href="#featured-experiences"
@@ -724,29 +706,31 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
                   {/* Payment Trust Marks & Hosted Checkout Assurance */}
                   <div className="space-y-1.5 pt-0.5">
-                    <div className="flex flex-wrap items-center gap-2" aria-label="Accepted payment methods">
+                    <div className="flex flex-wrap items-center gap-5" aria-label="Accepted payment methods">
                       {[
-                        { name: "Visa", short: "VISA" },
-                        { name: "Mastercard", short: "Mastercard" },
-                        { name: "Apple Pay", short: "Apple Pay" },
-                        { name: "Google Pay", short: "Google Pay" },
-                        { name: "PayPal", short: "PayPal" },
+                        { name: "Visa", src: "/images/payments/visa.svg" },
+                        { name: "Mastercard", src: "/images/payments/mastercard.svg" },
+                        { name: "Apple Pay", src: "/images/payments/apple-pay.svg" },
+                        { name: "Google Pay", src: "/images/payments/google-pay.svg" },
                       ].map((pm) => (
-                        <span
+                        <img
                           key={pm.name}
-                          className="px-2.5 py-1 rounded bg-[#030712]/90 border border-white/15 text-[11px] font-bold tracking-wide text-[#E2E8F0]"
-                        >
-                          {pm.short}
-                        </span>
+                          src={pm.src}
+                          alt={pm.name}
+                          className="h-[20px] w-auto grayscale opacity-85 object-contain"
+                        />
                       ))}
                     </div>
                     <p className="text-xs text-[#CBD5E1] font-medium">
-                      Secure hosted checkout · card details never touch our server
+                      Secure hosted checkout · card details never touch our server.
+                    </p>
+                    <p className="text-xs text-[#CBD5E1] font-medium">
+                      Paid securely via Whop.
                     </p>
                   </div>
 
                   <p className="text-xs text-[#B0B7BC] font-medium">
-                    Slots are limited. General Ticket: $200 · Signed Jersey: $300 · Combined Ticket + Signed Jersey: $500.
+                    Slots are limited. General Ticket: $200 · Signed Jersey: $300 · Combined Ticket + Signed Jersey: $450.
                   </p>
                 </div>
               </div>
@@ -830,7 +814,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               >
                 GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST{" "}
                 <span className="bg-gradient-to-r from-white via-sky-200 to-blue-400 bg-clip-text text-transparent">
-                  $100
+                  $50
                 </span>
               </h1>
 
@@ -839,7 +823,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 Your favorite player could be closer than you think! Submit your request for an opportunity to attend an exclusive meet-and-greet experience with the player you admire. Choose your favorite player and let our team guide you through the invitation process.
               </p>
 
-              {/* Prominent $100 Invitation CTA + Availability Disclosure */}
+              {/* Prominent $50 Invitation CTA + Availability Disclosure */}
               <div className="space-y-3 pt-1">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                   <button
@@ -861,7 +845,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     }}
                     className="min-h-[54px] px-7 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
                   >
-                    <span>GET YOUR INVITATION – $100</span>
+                    <span>GET YOUR INVITATION – $50</span>
                     <ArrowRight className="w-4 h-4 shrink-0" />
                   </button>
 
@@ -870,9 +854,13 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     className="min-h-[54px] px-5 py-3.5 rounded-xl bg-[#080F22]/90 hover:bg-[#013369] border border-white/[0.1] text-xs sm:text-sm font-bold text-sky-200 hover:text-white inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                   >
                     <HeartHandshake className="w-4 h-4 text-sky-400 shrink-0" />
-                    <span>Includes $25 Youth Charity Allocation</span>
+                    <span>Includes $25 to Charity</span>
                   </a>
                 </div>
+
+                <p className="text-xs font-semibold text-zinc-300">
+                  We reply within 72 hours with available dates for your chosen player.
+                </p>
 
                 {/* Mandatory Availability & Fee-Split Transparency Note */}
                 <div className="p-3.5 rounded-xl bg-[#080F22]/75 border border-white/[0.08] text-xs text-zinc-300 leading-relaxed space-y-1.5">
@@ -880,7 +868,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     <strong className="text-sky-400">Invitation Availability Notice:</strong> Invitations are subject to player availability, confirmed events, and authorized arrangements. Once reviewed, a direct message will be sent to you with details for the next available invite.
                   </p>
                   <p className="text-zinc-400">
-                    Transparent $100 Breakdown: <strong className="text-white">${CHARITY_ALLOCATION.coordinationFeeUsd}</strong> Hospitality Coordination Fee +{" "}
+                    Transparent $50 Breakdown: <strong className="text-white">${CHARITY_ALLOCATION.coordinationFeeUsd}</strong> Hospitality Coordination Fee +{" "}
                     <strong className="text-emerald-400">${CHARITY_ALLOCATION.charitableContributionUsd}</strong> Earmarked Contribution toward{" "}
                     <strong className="text-zinc-200">{CHARITY_ALLOCATION.beneficiary}</strong>.
                   </p>
@@ -970,10 +958,10 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-mono text-xl sm:text-2xl font-black text-white leading-none">
-                      $100
+                      $50
                     </p>
                     <p className="text-[11px] font-semibold text-sky-300 mt-0.5">
-                      $75 Fee · $25 BGCA
+                      $25 Fee · $25 BGCA
                     </p>
                   </div>
                 </div>
@@ -1125,7 +1113,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                               <div>
                                 <p className="text-xs font-extrabold uppercase text-white">{s.itemTitle || "Custom Player Inquiry"}</p>
                                 <p className="text-[11px] text-zinc-300">
-                                  {s.customerName} · <span className="uppercase font-bold">{s.paymentMethod}</span> · ${Number(s.amount || 100).toLocaleString()}
+                                  {s.customerName} · <span className="uppercase font-bold">{s.paymentMethod}</span> · ${Number(s.amount || 50).toLocaleString()}
                                 </p>
                               </div>
 
@@ -1395,13 +1383,30 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
 
                     {/* Primary Meet & Greet CTA Button */}
-                    <button
-                      type="submit"
-                      className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
-                    >
-                      <span>{isQuickPublicCeeDee ? "SECURE YOUR SLOT – $200" : "GET YOUR INVITATION – $100"}</span>
-                      <ArrowRight className="w-4 h-4 shrink-0" />
-                    </button>
+                    {isQuickPublicCeeDee ? (
+                      <a
+                        href={CEEDEE_WHOP_CHECKOUT_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
+                      >
+                        <span>SECURE YOUR SLOT – $200</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" />
+                      </a>
+                    ) : (
+                      <>
+                        <button
+                          type="submit"
+                          className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
+                        >
+                          <span>GET YOUR INVITATION – $50</span>
+                          <ArrowRight className="w-4 h-4 shrink-0" />
+                        </button>
+                        <p className="text-xs text-zinc-300 font-medium text-center">
+                          We reply within 72 hours with available dates for your chosen player.
+                        </p>
+                      </>
+                    )}
 
                     {/* Form Trust & Status Links Footer */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-zinc-400">
@@ -1536,7 +1541,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 className="inline-flex items-center gap-2 text-sky-300 hover:text-white transition-colors cursor-pointer"
               >
                 <Heart className="w-4 h-4 text-[#D50A0A] shrink-0" />
-                <span>GET YOUR INVITATION – $100</span>
+                <span>GET YOUR INVITATION – $50</span>
               </button>
               <a
                 href="https://wa.me/PLACEHOLDER"
@@ -1707,15 +1712,15 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           ))}
         </div>
 
-        {/* Meet & Greet $100 Invitation Banner */}
+        {/* Meet & Greet $50 Invitation Banner */}
         <div className="mt-10 rounded-3xl bg-gradient-to-r from-[#08112B] via-[#050816] to-[#013369]/40 border border-[#013369]/70 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-2xl">
           <div className="space-y-2.5 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-bold text-sky-400 uppercase tracking-wider">
               <Award className="w-4 h-4 text-sky-400" />
-              <span>$100 Meet &amp; Greet Invitation · Direct Notification</span>
+              <span>$50 Meet &amp; Greet Invitation · Direct Notification</span>
             </div>
             <h3 className="font-display text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-white">
-              GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST $100
+              GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST $50
             </h3>
             <p className="text-sm text-zinc-300 leading-relaxed">
               Invitations are subject to player availability, confirmed events, and authorized arrangements. Once reviewed, we send you a direct message for the next available invite. Includes a{" "}
@@ -1723,14 +1728,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               <strong className="text-emerald-400">${CHARITY_ALLOCATION.charitableContributionUsd} earmarked contribution to Boys &amp; Girls Clubs of America</strong>.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenPlayerInquiry()}
-            className="px-7 py-4 min-h-[50px] rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-all shadow-lg shadow-red-900/35 shrink-0 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
-          >
-            <span>GET YOUR INVITATION – $100</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="flex flex-col items-stretch lg:items-end gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenPlayerInquiry()}
+              className="px-7 py-4 min-h-[50px] rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-all shadow-lg shadow-red-900/35 shrink-0 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              <span>GET YOUR INVITATION – $50</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <p className="text-xs text-zinc-300 font-medium lg:text-right">
+              We reply within 72 hours with available dates for your chosen player.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -1834,7 +1844,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       Independence &amp; Disclosure
                     </p>
                     <p className="text-xs text-zinc-300">
-                      {CHARITY_ALLOCATION.operatorLegalName} operates this initiative independently and does not claim an official partnership or endorsement agreement with Boys &amp; Girls Clubs of America. Because $75 covers concierge event fees, the full $100 is not represented as a 100% pass-through donation.
+                      {CHARITY_ALLOCATION.operatorLegalName} operates this initiative independently and does not claim an official partnership or endorsement agreement with Boys &amp; Girls Clubs of America. Because $25 covers concierge event fees, the full $50 is not represented as a 100% pass-through donation.
                     </p>
                   </div>
                 </div>
@@ -2092,7 +2102,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               onClick={() => onOpenPlayerInquiry()}
               className="w-full sm:w-auto px-8 py-4 min-h-[50px] rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm tracking-wide shadow-xl shadow-red-900/35 transition-all cursor-pointer"
             >
-              GET YOUR INVITATION – $100
+              GET YOUR INVITATION – $50
             </button>
             <button
               type="button"
@@ -2102,6 +2112,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               EXPLORE EXPERIENCES
             </button>
           </div>
+          <p className="text-xs text-zinc-300 font-medium">
+            We reply within 72 hours with available dates for your chosen player.
+          </p>
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2 text-xs text-zinc-400">
             <button
               type="button"

@@ -1580,7 +1580,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           required={true}
                           maxFiles={4}
                           label="Upload Corrected Proof of Payment (Required)"
-                          subtitle="Attach a clear screenshot showing transaction amount ($100+ contribution), date/time, and confirmation reference."
+                          subtitle="Attach a clear screenshot showing transaction amount ($50+ contribution), date/time, and confirmation reference."
                           values={correctedReceipts}
                           value={correctedReceipts[0] || ""}
                           onChange={(url) => {
@@ -1894,7 +1894,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <span className="text-[10px] font-black uppercase text-blue-400 flex items-center gap-1.5 tracking-wider">
                                 <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-                                NFL Star Player Inquiry · $100 Charitable Contribution
+                                NFL Star Player Inquiry · $50 Charitable Contribution
                               </span>
                               <span className={cn(
                                 "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[9px] font-black uppercase font-mono",
@@ -1942,10 +1942,10 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
                             <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-[9px] text-blue-300 font-medium">
                               {selectedTicket.status === "approved" || selectedTicket.status === "confirmed" || selectedTicket.isApproved
-                                ? `Your $100 charitable contribution receipt is approved! Look out for direct coordination messages via ${selectedTicket.messagingPlatform || "your selected messaging app"}.`
+                                ? `Your $50 charitable contribution receipt is approved! Look out for direct coordination messages via ${selectedTicket.messagingPlatform || "your selected messaging app"}.`
                                 : selectedTicket.status === "rejected"
-                                ? "Please upload a clearer proof of your $100 charitable contribution above so our administrator can re-verify your inquiry."
-                                : `Your $100 charitable contribution receipt is awaiting administrator verification. Once approved, we will notify you via ${selectedTicket.messagingPlatform || "your messaging app"} so you know you can proceed.`}
+                                ? "Please upload a clearer proof of your $50 charitable contribution above so our administrator can re-verify your inquiry."
+                                : `Your $50 charitable contribution receipt is awaiting administrator verification. Once approved, we will notify you via ${selectedTicket.messagingPlatform || "your messaging app"} so you know you can proceed.`}
                             </div>
                           </div>
                         )}

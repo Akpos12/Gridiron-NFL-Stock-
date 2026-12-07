@@ -119,13 +119,13 @@ const TODAY_ISO = "2026-08-18";
 const SEED_EXPERIENCES: Experience[] = [
   {
     id: "exp-player-inquiry-session",
-    title: "PLAYER MEET & GREET INVITATION REQUEST ($100)",
-    description: "Submit your request for an opportunity to attend an exclusive meet-and-greet experience with the player you admire. Invitations are subject to player availability, confirmed events, and authorized arrangements. Includes a $75 coordination fee and $25 earmarked contribution to Boys & Girls Clubs of America.",
+    title: "PLAYER MEET & GREET INVITATION REQUEST ($50)",
+    description: "Submit your request for an opportunity to attend an exclusive meet-and-greet experience with the player you admire. Invitations are subject to player availability, confirmed events, and authorized arrangements. Includes a $25 coordination fee and $25 earmarked contribution to Boys & Girls Clubs of America.",
     type: "player_inquiry",
     category: "Meet & Greet Invitation",
-    price: 100,
-    vipPrice: 100,
-    premiumPrice: 100,
+    price: 50,
+    vipPrice: 50,
+    premiumPrice: 50,
     teamId: "NFL",
     imageUrl: "/postimages/IMG-0463.jpg",
     player: "Preferred Roster Player (All 32 Teams)",
@@ -133,7 +133,7 @@ const SEED_EXPERIENCES: Experience[] = [
     dates: ["Subject to Player Availability & Confirmed Events"],
     timeSlots: ["Direct Notification When Invite Opens"],
     features: [
-      "$75 Hospitality Coordination Fee + $25 Boys & Girls Clubs of America allocation",
+      "$25 Hospitality Coordination Fee + $25 Boys & Girls Clubs of America allocation",
       "Direct message notification when your requested player invitation opens",
       "Choose your preferred contact channel (WhatsApp or Telegram)",
       "Secure hosted checkout and verified digital receipt upon payment",
@@ -1385,24 +1385,24 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
         </div>
       </div>
 
-      {/* Hero Callout Banner: $100 Meet & Greet Invitation */}
+      {/* Hero Callout Banner: $50 Meet & Greet Invitation */}
       <div className="relative overflow-hidden rounded-[2.25rem] bg-gradient-to-r from-[#050816] via-[#013369]/45 to-[#08112B] border border-[#013369]/60 p-6 sm:p-8 shadow-2xl">
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-sky-400 text-xs font-bold uppercase tracking-widest">
               <Sparkles className="w-3.5 h-3.5 text-[#EF4444]" />
-              <span>$100 Meet &amp; Greet Invitation · Direct Notification</span>
+              <span>$50 Meet &amp; Greet Invitation · Direct Notification</span>
             </div>
             <h3 className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold uppercase tracking-tight text-white leading-tight">
-              GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST $100
+              GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST $50
             </h3>
             <p className="text-xs sm:text-sm text-zinc-200 font-medium leading-relaxed">
               Your favorite player could be closer than you think! Submit your request for an opportunity to attend an exclusive meet-and-greet experience with the player you admire. Choose your favorite player and let our team guide you through the invitation process. Invitations are subject to player availability, confirmed events, and authorized arrangements—a message will be sent to you for the next invite.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-semibold text-zinc-300">
               <span className="flex items-center gap-1.5 text-emerald-300">
-                <Heart className="w-3.5 h-3.5 text-emerald-400" /> $75 Coordination Fee + $25 Boys &amp; Girls Clubs of America
+                <Heart className="w-3.5 h-3.5 text-emerald-400" /> $25 Coordination Fee + $25 Boys &amp; Girls Clubs of America
               </span>
               <span className="text-zinc-600">·</span>
               <span className="flex items-center gap-1.5 text-sky-300">
@@ -1414,22 +1414,23 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
               </span>
             </div>
           </div>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-            <button
-              onClick={() => {
-                setInquiryInitialPlayer(undefined);
-                setInquiryInitialTeam(undefined);
-                setInquiryInitialSessionId(undefined);
-                setInquiryInitialPaymentMethod(undefined);
-                setInquiryInitialStep("details");
-                setInquiryInitialMode("new");
-                setIsPlayerInquiryOpen(true);
-              }}
-              className="px-7 py-4 min-h-[48px] rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white font-extrabold uppercase tracking-wider text-xs flex items-center justify-center gap-2.5 shadow-2xl shadow-[#D50A0A]/30 border border-white/15 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
-            >
-              <span>GET YOUR INVITATION – $100</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+          <div className="flex flex-col items-stretch lg:items-end gap-2 shrink-0">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <button
+                onClick={() => {
+                  setInquiryInitialPlayer(undefined);
+                  setInquiryInitialTeam(undefined);
+                  setInquiryInitialSessionId(undefined);
+                  setInquiryInitialPaymentMethod(undefined);
+                  setInquiryInitialStep("details");
+                  setInquiryInitialMode("new");
+                  setIsPlayerInquiryOpen(true);
+                }}
+                className="px-7 py-4 min-h-[48px] rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white font-extrabold uppercase tracking-wider text-xs flex items-center justify-center gap-2.5 shadow-2xl shadow-[#D50A0A]/30 border border-white/15 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
+              >
+                <span>GET YOUR INVITATION – $50</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             <button
               onClick={() => {
                 setInquiryInitialPlayer(undefined);
@@ -1445,6 +1446,10 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
               <Clock className="w-4 h-4 text-emerald-400" />
               <span>Already Started? Check Details</span>
             </button>
+            </div>
+            <p className="text-xs text-zinc-300 font-medium lg:text-right">
+              We reply within 72 hours with available dates for your chosen player.
+            </p>
           </div>
         </div>
       </div>
@@ -1521,7 +1526,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       )}
                     >
                       {isInquiryType
-                        ? "$100 Meet & Greet"
+                        ? "$50 Meet & Greet"
                         : hasConfirmedDates
                           ? "Confirmed Dates"
                           : "By Player Availability"}
@@ -1596,7 +1601,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       </p>
                       {isInquiryType ? (
                         <p className="text-sm font-mono font-black text-sky-400 mt-1">
-                          $100 ($75 Fee · $25 BGCA)
+                          $50 ($25 Fee · $25 BGCA)
                         </p>
                       ) : (
                         <p className={cn(
@@ -1620,7 +1625,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       )}
                     >
                       {isInquiryType
-                        ? "GET YOUR INVITATION – $100" 
+                        ? "GET YOUR INVITATION – $50" 
                         : (exp.id === "exp-bo-nix-podcast" || exp.title?.toLowerCase().includes("podcast") ? "Book Podcast" : "Book Pass")}
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>

@@ -118,6 +118,7 @@ import { CeeDeeLambExperiencePage } from "./components/CeeDeeLambExperiencePage"
 import { JaylenWaddleVipFanCardModal } from "./components/JaylenWaddleVipFanCardModal";
 import { CeeDeePublicMeetGreetPopup } from "./components/CeeDeePublicMeetGreetPopup";
 import { CeeDeeLiveAvailabilityBar } from "./components/common/CeeDeeLiveAvailabilityBar";
+import { CEEDEE_WHOP_CHECKOUT_URL } from "./components/common/WhopCheckoutButton";
 import { InquiryP2PPopupModal } from "./components/common/InquiryP2PPopupModal";
 import {
   getSavedGuestSessions,
@@ -3159,14 +3160,14 @@ const AdminPortal = ({ user }: { user: any }) => {
                       Contribution Earmarks &amp; Disbursement Audit Ledger
                     </h3>
                     <p className="text-xs text-zinc-400 mt-1 max-w-2xl">
-                      Track ${CHARITY_ALLOCATION.charitableContributionUsd}.00 per verified $100 Meet &amp; Greet Invitation (${CHARITY_ALLOCATION.coordinationFeeUsd}.00 coordination fee / ${CHARITY_ALLOCATION.charitableContributionUsd}.00 BGCA allocation) and publish verified monthly transfers to the public ledger.
+                      Track ${CHARITY_ALLOCATION.charitableContributionUsd}.00 per verified $50 Meet &amp; Greet Invitation (${CHARITY_ALLOCATION.coordinationFeeUsd}.00 coordination fee / ${CHARITY_ALLOCATION.charitableContributionUsd}.00 BGCA allocation) and publish verified monthly transfers to the public ledger.
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="p-5 rounded-2xl bg-[#03050C] border border-white/10">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Verified $100 Invitations</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Verified $50 Invitations</p>
                     <p className="text-2xl font-mono font-bold text-white mt-1">{verifiedInvitationCount}</p>
                     <p className="text-[11px] text-zinc-500 mt-1">{invitationOrders.length} total invitation orders</p>
                   </div>
@@ -6654,29 +6655,20 @@ export default function App() {
                         CEEDÉE LAMB PUBLIC MEET &amp; GREET
                       </h3>
                       <p className="text-xs sm:text-sm text-[#E2E8F0] max-w-xl leading-relaxed">
-                        Get ready for an unforgettable fan experience! Join us on December 26th at AT&amp;T Stadium in Arlington, Texas for an exclusive opportunity to meet CeeDee Lamb in person. General Ticket: $200 · Signed Jersey: $300 · Combined: $500.
+                        Get ready for an unforgettable fan experience! Join us on December 26th at AT&amp;T Stadium in Arlington, Texas for an exclusive opportunity to meet CeeDee Lamb in person. General Ticket: $200 · Signed Jersey: $300 · Combined: $450.
                       </p>
                       <CeeDeeLiveAvailabilityBar variant="compact" className="max-w-xl" />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 shrink-0 relative z-10">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDeepLinkExp({
-                          id: "promo-ceedee-dec26",
-                          prefill: {
-                            playerName: "CeeDee Lamb",
-                            teamId: "DAL",
-                            objective: "Public Meet & Greet — December 26th ($200)",
-                          },
-                          nonce: Date.now(),
-                        });
-                      }}
-                      className="px-6 py-3.5 bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-black uppercase text-xs tracking-wider rounded-xl shadow-xl transition-all cursor-pointer"
+                    <a
+                      href={CEEDEE_WHOP_CHECKOUT_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-6 py-3.5 bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-black uppercase text-xs tracking-wider rounded-xl shadow-xl transition-all cursor-pointer inline-flex items-center justify-center"
                     >
                       SECURE YOUR SLOT ($200)
-                    </button>
+                    </a>
                   </div>
                 </div>
 
@@ -7022,7 +7014,7 @@ export default function App() {
                     <span className="text-sm font-bold text-white">{CHARITY_ALLOCATION.operatorLegalName}</span>
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    {CHARITY_ALLOCATION.websiteDomain} is operated by {CHARITY_ALLOCATION.operatorLegalName}. Each $100 Meet &amp; Greet Invitation includes a ${CHARITY_ALLOCATION.coordinationFeeUsd}.00 coordination fee and a ${CHARITY_ALLOCATION.charitableContributionUsd}.00 charitable contribution toward {CHARITY_ALLOCATION.beneficiary}.
+                    {CHARITY_ALLOCATION.websiteDomain} is operated by {CHARITY_ALLOCATION.operatorLegalName}. Each $50 Meet &amp; Greet Invitation includes a ${CHARITY_ALLOCATION.coordinationFeeUsd}.00 coordination fee and a ${CHARITY_ALLOCATION.charitableContributionUsd}.00 charitable contribution toward {CHARITY_ALLOCATION.beneficiary}.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

@@ -474,7 +474,7 @@ export function buildMessagingDispatchLinks(params: {
 
   const message =
     params.status === "approved"
-      ? `Hi ${attendee}! Great news from NFL Gridiron Box Office — your $100 payment receipt for your ${subject} has been verified and APPROVED. Your official passcode is ${code}. You can now proceed! Reply here if you need assistance with next steps.`
+      ? `Hi ${attendee}! Great news from NFL Gridiron Box Office — your $50 payment receipt for your ${subject} has been verified and APPROVED. Your official passcode is ${code}. You can now proceed! Reply here if you need assistance with next steps.`
       : `Hi ${attendee}, regarding your ${subject} on NFL Gridiron: we could not verify your uploaded payment receipt (${params.rejectReason || "image was unclear or incomplete"}). Please upload a corrected proof of payment in the Ticket & Inquiry Check Portal using reference ${code} so we can verify and approve your submission.`;
 
   const encodedText = encodeURIComponent(message);

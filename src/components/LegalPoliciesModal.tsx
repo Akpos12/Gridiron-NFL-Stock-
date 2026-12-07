@@ -120,7 +120,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
               <div>
                 <h4 className="text-base font-bold text-white mb-1.5">How Our Invitation Coordination Works</h4>
                 <p className="text-xs sm:text-sm text-zinc-300">
-                  Fans submit an invitation request ($100) indicating their preferred player. Our hospitality desk reviews event calendars, appearance windows, and authorized venue access. All invitations remain strictly subject to player availability, confirmed public/private events, and authorized arrangements. When an upcoming window opens, an update notice is delivered directly to your inquiry inbox and email address.
+                  Fans submit an invitation request ($50) indicating their preferred player. Our hospitality desk reviews event calendars, appearance windows, and authorized venue access. All invitations remain strictly subject to player availability, confirmed public/private events, and authorized arrangements. When an upcoming window opens, an update notice is delivered directly to your inquiry inbox and email address.
                 </p>
               </div>
             </div>
@@ -167,7 +167,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
                   Charitable Initiative: Supporting {CHARITY_ALLOCATION.beneficiary}
                 </h3>
                 <p>
-                  Be part of something bigger than the game. Through our independent charitable initiative, we earmark a transparent portion of every verified $100 meet-and-greet invitation request to support youth education, mentorship, leadership development, and safe community programs provided by{" "}
+                  Be part of something bigger than the game. Through our independent charitable initiative, we earmark a transparent portion of every verified $50 meet-and-greet invitation request to support youth education, mentorship, leadership development, and safe community programs provided by{" "}
                   <strong className="text-white">{CHARITY_ALLOCATION.beneficiary}</strong>.
                 </p>
               </div>
@@ -190,7 +190,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
                     ${CHARITY_ALLOCATION.charitableContributionUsd}.00
                   </span>
                   <p className="text-zinc-300 mt-1">
-                    Allocated per verified $100 invitation toward youth community grants.
+                    Allocated per verified $50 invitation toward youth community grants.
                   </p>
                 </div>
                 <div className="p-4 rounded-xl bg-[#03050C] border border-white/10">
@@ -207,7 +207,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
                   Mandatory Charitable Accuracy Disclosure
                 </strong>
                 <p>
-                  Gridiron Fan Hospitality does NOT claim an official partnership, sponsorship, or co-branded agreement with Boys &amp; Girls Clubs of America. Because our platform fee ($75.00) covers operational hospitality coordination, the full $100 is never represented as tax-deductible or as a 100% pass-through donation. Verified disbursements ($25.00 per completed $100 invitation) are tracked individually in our platform ledger.
+                  Gridiron Fan Hospitality does NOT claim an official partnership, sponsorship, or co-branded agreement with Boys &amp; Girls Clubs of America. Because our platform fee ($25.00) covers operational hospitality coordination, the full $50 is never represented as tax-deductible or as a 100% pass-through donation. Verified disbursements ($25.00 per completed $50 invitation) are tracked individually in our platform ledger.
                 </p>
                 <a
                   href="https://www.bgca.org"
@@ -226,7 +226,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
             <div className="space-y-4">
               <h3 className="text-xl font-bold text-white">Privacy &amp; Data Protection Policy</h3>
               <p>
-                <strong>1. Zero Stored Card Credentials:</strong> Card transactions are processed via hosted third-party tokenization (Stripe Checkout). Complete debit/credit card numbers, expiration dates, and CVV codes are never transmitted to or stored within {CHARITY_ALLOCATION.websiteDomain} databases.
+                <strong>1. Zero Stored Card Credentials:</strong> Card transactions are processed via hosted third-party tokenization on Whop (whop.com). Complete debit/credit card numbers, expiration dates, and CVV codes are never transmitted to or stored within {CHARITY_ALLOCATION.websiteDomain} databases.
               </p>
               <p>
                 <strong>2. Inquiry &amp; Verification Data:</strong> We collect only the contact details (name, email, phone number) and payment proof receipts you voluntarily upload to verify your reservation or communicate status updates in your inquiry inbox.
@@ -241,7 +241,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
             <div className="space-y-4">
               <h3 className="text-xl font-bold text-white">Terms &amp; Conditions</h3>
               <p>
-                <strong>1. Invitation Subjectivity:</strong> Every $100 player meet-and-greet invitation request is subject to athlete availability, confirmed public or private hospitality events, venue security clearance, and authorized event arrangements. Submitting an initial request secures placement in our invitation coordination queue and triggers notifications when an upcoming invite becomes available.
+                <strong>1. Invitation Subjectivity:</strong> Every $50 player meet-and-greet invitation request is subject to athlete availability, confirmed public or private hospitality events, venue security clearance, and authorized event arrangements. Submitting an initial request secures placement in our invitation coordination queue and triggers notifications when an upcoming invite becomes available.
               </p>
               <p>
                 <strong>2. Payment Verification Requirement:</strong> Debit / Credit Card checkout payments require a valid transaction reference ID or proof-of-payment screenshot before any order or request is marked as paid or approved.

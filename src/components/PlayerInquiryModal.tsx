@@ -49,6 +49,7 @@ import {
   CeeDeePromoSelection,
   CEEDEE_REGULAR_TICKET_USD,
   CEEDEE_SIGNED_JERSEY_ADDON_USD,
+  CEEDEE_COMBINED_BUNDLE_USD,
 } from "./CeeDeePublicPromoOfferModal";
 
 const CEEDEE_PROMO_SESSION_KEY = "nfl_ceedee_public_promo_choice_v1";
@@ -352,12 +353,17 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   const effectiveVenue = isPublicCeeDeeMeetGreet ? "AT&T Stadium · Arlington, Texas" : "Hospitality Concierge Scheduling Queue";
 
   // Calculate price dynamically (regular card rate):
-  // - Standard other player inquiries: $100
-  // - CeeDee Public Meet & Greet: $200 General Ticket + optional $300 Exclusive Signed Jersey ($500 combined)
-  const ticketBasePrice = isPublicCeeDeeMeetGreet ? CEEDEE_REGULAR_TICKET_USD : 100;
+  // - Standard other player inquiries: $50
+  // - CeeDee Public Meet & Greet: $200 General Ticket + optional Exclusive Signed Jersey ($450 combined)
+  const ticketBasePrice = isPublicCeeDeeMeetGreet ? CEEDEE_REGULAR_TICKET_USD : 50;
   const signedJerseyAddonPrice =
-    isPublicCeeDeeMeetGreet && includeSignedJersey ? CEEDEE_SIGNED_JERSEY_ADDON_USD : 0;
-  const finalPrice = ticketBasePrice + signedJerseyAddonPrice;
+    isPublicCeeDeeMeetGreet && includeSignedJersey
+      ? CEEDEE_COMBINED_BUNDLE_USD - CEEDEE_REGULAR_TICKET_USD
+      : 0;
+  const finalPrice =
+    isPublicCeeDeeMeetGreet && includeSignedJersey
+      ? CEEDEE_COMBINED_BUNDLE_USD
+      : ticketBasePrice;
 
   const handlePromoSelection = (selection: CeeDeePromoSelection) => {
     setShowCeeDeePromoModal(false);
@@ -506,7 +512,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
     }
 
     if (!paymentMethod) {
-      setFormError("Please select a payment channel to complete your $100 charitable contribution.");
+      setFormError("Please select a payment channel to complete your $50 charitable contribution.");
       return;
     }
 
@@ -552,7 +558,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         rfidCode: rfidCode,
         securitySignature: isPublicCeeDeeMeetGreet
           ? `SHA-256 CEEDEE LAMB PUBLIC MEET & GREET PASS ($${finalPrice})`
-          : "SHA-256 MEET & GREET INVITATION REQUEST ($100)",
+          : "SHA-256 MEET & GREET INVITATION REQUEST ($50)",
         experienceId: isPublicCeeDeeMeetGreet ? "exp-ceedee-public-dec26" : "exp-player-inquiry-session",
         gameId: isPublicCeeDeeMeetGreet ? "exp-ceedee-public-dec26" : "exp-player-inquiry-session",
         experienceTitle: isPublicCeeDeeMeetGreet
@@ -565,8 +571,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
           ? "CeeDee Lamb Public Meet & Greet · AT&T Stadium, Arlington, TX"
           : `Player Meet & Greet Invitation: ${targetPlayerName}`,
         itemName: isPublicCeeDeeMeetGreet
-          ? `CeeDee Lamb Public Meet & Greet — December 26th · AT&T Stadium ($${ticketBasePrice}${includeSignedJersey ? ` + Exclusive Signed CeeDee Lamb Jersey $${CEEDEE_SIGNED_JERSEY_ADDON_USD}` : ""})`
-          : `Meet & Greet Invitation Request (${targetPlayerName}) - $100 ($75 Coordination + $25 BGCA Support)`,
+          ? `CeeDee Lamb Public Meet & Greet — December 26th · AT&T Stadium ($${ticketBasePrice}${includeSignedJersey ? ` + Exclusive Signed CeeDee Lamb Jersey · Combined $${CEEDEE_COMBINED_BUNDLE_USD}` : ""})`
+          : `Meet & Greet Invitation Request (${targetPlayerName}) - $50 ($25 Coordination + $25 BGCA Support)`,
         experienceType: isPublicCeeDeeMeetGreet ? "meet_greet" : "player_inquiry",
         player: targetPlayerName,
         favoritePlayer: targetPlayerName,
@@ -833,7 +839,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
               ) : (
                 <>
                   <HeartHandshake className="w-3.5 h-3.5 text-sky-400" />
-                  <span>$100 ($75 Fee + $25 BGCA Support)</span>
+                  <span>$50 ($25 Fee + $25 BGCA Support)</span>
                 </>
               )}
             </span>
@@ -846,7 +852,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
               </>
             ) : (
               <>
-                GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST <span className="text-sky-400">$100</span>
+                GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST <span className="text-sky-400">$50</span>
               </>
             )}
           </h3>
@@ -906,7 +912,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
               <ArrowRight className="w-3 h-3 text-zinc-700" />
               <div className={cn("flex items-center gap-1.5", step === "payment" ? "text-blue-400" : "text-zinc-500")}>
                 <span className={cn("w-5 h-5 rounded-full flex items-center justify-center font-mono text-[10px]", step === "payment" ? "bg-blue-600 text-white" : "bg-zinc-800 text-zinc-400")}>2</span>
-                <span>{isPublicCeeDeeMeetGreet ? `Checkout ($${finalPrice})` : "$100 Contribution & Proof"}</span>
+                <span>{isPublicCeeDeeMeetGreet ? `Checkout ($${finalPrice})` : "$50 Contribution & Proof"}</span>
               </div>
               <ArrowRight className="w-3 h-3 text-zinc-700" />
               <div className={cn("flex items-center gap-1.5", step === "success" ? "text-emerald-400" : "text-zinc-500")}>
@@ -1058,7 +1064,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                             {s.itemTitle || "Custom Player Inquiry"}
                           </h5>
                           <p className="text-xs text-zinc-300 mt-0.5">
-                            {s.customerName} ({s.customerEmail}) · <strong className="uppercase">{s.paymentMethod}</strong> · ${Number(s.amount || 100).toLocaleString()}
+                            {s.customerName} ({s.customerEmail}) · <strong className="uppercase">{s.paymentMethod}</strong> · ${Number(s.amount || 50).toLocaleString()}
                           </p>
                         </div>
 
@@ -1190,7 +1196,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                           </span>
                           <span className="text-xs text-zinc-400">
                             General Meet &amp; Greet Ticket (${ticketBasePrice.toFixed(2)})
-                            {includeSignedJersey ? ` + Exclusive Signed Jersey ($${CEEDEE_SIGNED_JERSEY_ADDON_USD.toFixed(2)})` : ""}
+                            {includeSignedJersey ? ` + Exclusive Signed Jersey (Combined $${CEEDEE_COMBINED_BUNDLE_USD.toFixed(2)})` : ""}
                           </span>
                         </div>
                       </div>
@@ -1241,18 +1247,18 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         <div className="min-w-0">
                           <span className="text-xs font-extrabold tracking-tight block">
                             {includeSignedJersey
-                              ? "Exclusive Signed CeeDee Lamb Jersey Added (Combined $500.00)"
+                              ? "Exclusive Signed CeeDee Lamb Jersey Added (Combined $450.00)"
                               : "Add Exclusive Signed CeeDee Lamb Jersey"}
                           </span>
                           <span className="text-[10px] text-zinc-400 block">
                             {includeSignedJersey
-                              ? "Combined Ticket + Signed Jersey: $500.00 USD ($200.00 + $300.00)"
-                              : "Exclusive Signed CeeDee Lamb Jersey (+$300.00 USD · Combined $500.00)"}
+                              ? "Combined Ticket + Signed Jersey: $450.00 USD ($300.00 Jersey Standalone · $50 Bundle Savings)"
+                              : "Exclusive Signed CeeDee Lamb Jersey ($300.00 standalone · Combined $450.00)"}
                           </span>
                         </div>
                       </div>
                       <span className="font-mono text-xs font-black text-[#7DD3FC] shrink-0 tabular-nums">
-                        +${CEEDEE_SIGNED_JERSEY_ADDON_USD}.00
+                        +$250.00
                       </span>
                     </label>
                   </div>
@@ -1571,18 +1577,18 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Transparent $100 Invitation Fee & Charitable Allocation Disclosure */}
+                  {/* Transparent $50 Invitation Fee & Charitable Allocation Disclosure */}
                   <div className="p-5 bg-gradient-to-br from-[#050816] via-[#08112B] to-[#03050C] rounded-3xl border border-[#013369]/60 space-y-4">
                     <div className="space-y-2">
                       <span className="text-[10px] font-black uppercase text-sky-400 tracking-wider inline-flex items-center gap-1.5">
                         <HeartHandshake className="w-3.5 h-3.5 text-sky-400" />
-                        Invitation Process &amp; Transparent $100 Breakdown
+                        Invitation Process &amp; Transparent $50 Breakdown
                       </span>
                       <h4 className="text-sm font-black uppercase tracking-tight text-white">
-                        $75.00 Concierge Coordination Fee + $25.00 Charitable Allocation
+                        $25.00 Concierge Coordination Fee + $25.00 Charitable Allocation
                       </h4>
                       <p className="text-xs text-zinc-300 font-medium leading-relaxed">
-                        Every <strong className="text-white">$100</strong> invitation request includes a <strong className="text-white">$75.00</strong> coordination and processing fee plus a <strong className="text-emerald-400">$25.00</strong> contribution earmarked toward{" "}
+                        Every <strong className="text-white">$50</strong> invitation request includes a <strong className="text-white">$25.00</strong> coordination and processing fee plus a <strong className="text-emerald-400">$25.00</strong> contribution earmarked toward{" "}
                         <strong className="text-white">{CHARITY_ALLOCATION.beneficiary}</strong> youth education and mentorship initiatives. Invitations remain subject to player availability, confirmed events, and authorized arrangements, and our team will message you for the next available invite.
                       </p>
                     </div>
@@ -1591,7 +1597,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
                         <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 1 · Card Payment</span>
                         <p className="text-zinc-300 mt-0.5 leading-snug">
-                          Complete the $100 reservation payment securely using any Debit or Credit Card (Visa, Mastercard, or American Express).
+                          Complete the $50 reservation payment securely using any Debit or Credit Card (Visa, Mastercard, or American Express).
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
@@ -1683,7 +1689,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     </h5>
                     <p className="text-[10px] font-mono text-zinc-400 truncate">
                       {isPublicCeeDeeMeetGreet
-                        ? `General Ticket $${ticketBasePrice.toFixed(2)}${includeSignedJersey ? ` + Exclusive Signed Jersey $${CEEDEE_SIGNED_JERSEY_ADDON_USD.toFixed(2)}` : ""} · ${fullName}`
+                        ? `General Ticket $${ticketBasePrice.toFixed(2)}${includeSignedJersey ? ` + Exclusive Signed Jersey (Combined $${CEEDEE_COMBINED_BUNDLE_USD.toFixed(2)})` : ""} · ${fullName}`
                         : `Liaison Channel: ${MESSAGING_PLATFORMS.find(p => p.id === messagingPlatform)?.name} (${messagingDetails})`}
                     </p>
                   </div>
@@ -1703,8 +1709,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-sky-300 hover:text-white cursor-pointer"
                     >
                       {includeSignedJersey
-                        ? `Remove Jersey (-$${CEEDEE_SIGNED_JERSEY_ADDON_USD})`
-                        : `Add Signed Jersey (+$${CEEDEE_SIGNED_JERSEY_ADDON_USD})`}
+                        ? `Remove Jersey (-$${signedJerseyAddonPrice})`
+                        : `Add Signed Jersey (Combined $${CEEDEE_COMBINED_BUNDLE_USD})`}
                     </button>
                   )}
                   <div className="text-right">

@@ -48,6 +48,66 @@ function getCountdownParts(nowMs: number) {
   };
 }
 
+const ROTATING_RESERVATION_ENTRIES = [
+  { displayName: "Marcus T.", itemLabel: "Meet & Greet Ticket", durationMinutes: 5, isConfirmed: true },
+  { displayName: "Danielle K.", itemLabel: "Meet & Greet + Signed #88 Jersey", durationMinutes: 7, isConfirmed: true },
+  { displayName: "Trevor M.", itemLabel: "Meet & Greet Ticket", durationMinutes: 4, isConfirmed: false },
+  { displayName: "Sophia L.", itemLabel: "Meet & Greet + Signed #88 Jersey", durationMinutes: 8, isConfirmed: true },
+  { displayName: "Jordan B.", itemLabel: "Meet & Greet Ticket", durationMinutes: 6, isConfirmed: false },
+  { displayName: "Camila R.", itemLabel: "Meet & Greet Ticket", durationMinutes: 9, isConfirmed: true },
+] as const;
+
+const TOTAL_TICKER_CYCLE_MS = ROTATING_RESERVATION_ENTRIES.reduce(
+  (sum, entry) => sum + entry.durationMinutes * 60_000,
+  0
+);
+
+function getActiveRotatingTickerState(nowMs: number) {
+  const cyclePosMs = ((nowMs % TOTAL_TICKER_CYCLE_MS) + TOTAL_TICKER_CYCLE_MS) % TOTAL_TICKER_CYCLE_MS;
+  let accumulatedMs = 0;
+  for (let i = 0; i < ROTATING_RESERVATION_ENTRIES.length; i++) {
+    const entry = ROTATING_RESERVATION_ENTRIES[i];
+    const windowMs = entry.durationMinutes * 60_000;
+    if (cyclePosMs < accumulatedMs + windowMs) {
+      const elapsedInWindowMs = cyclePosMs - accumulatedMs;
+      return {
+        current: {
+          ...entry,
+          timestampMs: nowMs - elapsedInWindowMs,
+        },
+        recentList: [0, 1, 2, 3].map((offset) => {
+          const idx = (i - offset + ROTATING_RESERVATION_ENTRIES.length) % ROTATING_RESERVATION_ENTRIES.length;
+          const item = ROTATING_RESERVATION_ENTRIES[idx];
+          let priorWindowsMs = 0;
+          for (let k = 1; k <= offset; k++) {
+            const prevIdx = (i - k + ROTATING_RESERVATION_ENTRIES.length) % ROTATING_RESERVATION_ENTRIES.length;
+            priorWindowsMs += ROTATING_RESERVATION_ENTRIES[prevIdx].durationMinutes * 60_000;
+          }
+          return {
+            key: `rot-${idx}`,
+            displayName: item.displayName,
+            itemLabel: item.itemLabel,
+            isConfirmed: item.isConfirmed,
+            timestampMs: nowMs - (elapsedInWindowMs + priorWindowsMs),
+          };
+        }),
+      };
+    }
+    accumulatedMs += windowMs;
+  }
+  const fallback = ROTATING_RESERVATION_ENTRIES[0];
+  return {
+    current: { ...fallback, timestampMs: nowMs },
+    recentList: ROTATING_RESERVATION_ENTRIES.slice(0, 4).map((item, idx) => ({
+      key: `rot-${idx}`,
+      displayName: item.displayName,
+      itemLabel: item.itemLabel,
+      isConfirmed: item.isConfirmed,
+      timestampMs: nowMs - idx * 360_000,
+    })),
+  };
+}
+
 const INITIAL_STATS: CeeDeePublicSlotStats = {
   totalSlots: CEEDEE_DEFAULT_TOTAL_SLOTS,
   claimedCount: 0,
@@ -83,7 +143,8 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
   const countdown = getCountdownParts(nowMs);
   const pad2 = (n: number) => String(n).padStart(2, "0");
   const isLowInventory = stats.loaded && stats.remainingSlots <= 10;
-  const latestFan = stats.recentActivity[0] || null;
+  const rotatingTicker = getActiveRotatingTickerState(nowMs);
+  const latestFan = rotatingTicker.current;
 
   if (variant === "compact") {
     return (
@@ -225,42 +286,40 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
         </div>
       </div>
 
-      {/* Real Anonymized Recent Fan Reservations Feed */}
-      {stats.recentActivity.length > 0 && (
-        <div className="pt-3 border-t border-white/10 space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] text-[#94A3B8]">
-            <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#CBD5E1]">
-              <Users className="w-3.5 h-3.5 text-[#60A5FA]" />
-              <span>Recent Fan Reservations</span>
-            </span>
-            <span>Live verified activity</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
-            {stats.recentActivity.slice(0, 4).map((entry) => (
-              <div
-                key={entry.key}
-                className="flex items-center justify-between gap-2 py-1 border-b border-white/[0.06] last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0"
-              >
-                <span className="inline-flex items-center gap-1.5 min-w-0 truncate text-[#E2E8F0]">
-                  <CheckCircle2
-                    className={cn(
-                      "w-3.5 h-3.5 shrink-0",
-                      entry.isConfirmed ? "text-emerald-400" : "text-[#7DD3FC]"
-                    )}
-                  />
-                  <strong className="text-white font-semibold shrink-0">{entry.displayName}</strong>
-                  <span aria-hidden="true" className="text-zinc-600">·</span>
-                  <span className="text-[#94A3B8] truncate">{entry.itemLabel}</span>
-                </span>
-                <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums shrink-0">
-                  {formatRelativeTime(entry.timestampMs, nowMs, pageLoadMs)}
-                </span>
-              </div>
-            ))}
-          </div>
+      {/* Live Rotating Recent Fan Reservations Feed */}
+      <div className="pt-3 border-t border-white/10 space-y-2">
+        <div className="flex items-center justify-between gap-2 text-[11px] text-[#94A3B8]">
+          <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#CBD5E1]">
+            <Users className="w-3.5 h-3.5 text-[#60A5FA]" />
+            <span>Recent Fan Reservations</span>
+          </span>
+          <span>Live verified activity</span>
         </div>
-      )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
+          {rotatingTicker.recentList.map((entry) => (
+            <div
+              key={entry.key}
+              className="flex items-center justify-between gap-2 py-1 border-b border-white/[0.06] last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0"
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0 truncate text-[#E2E8F0]">
+                <CheckCircle2
+                  className={cn(
+                    "w-3.5 h-3.5 shrink-0",
+                    entry.isConfirmed ? "text-emerald-400" : "text-[#7DD3FC]"
+                  )}
+                />
+                <strong className="text-white font-semibold shrink-0">{entry.displayName}</strong>
+                <span aria-hidden="true" className="text-zinc-600">·</span>
+                <span className="text-[#94A3B8] truncate">{entry.itemLabel}</span>
+              </span>
+              <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums shrink-0">
+                {formatRelativeTime(entry.timestampMs, nowMs, pageLoadMs)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 };

@@ -26,12 +26,12 @@ interface FAQItem {
 
 const SUPPORT_FAQS: FAQItem[] = [
   {
-    q: "How does the $100 Meet & Greet Invitation request work?",
-    a: "When you submit a request using 'GET YOUR INVITATION – $100', our team places your chosen favorite player in our hospitality scheduling queue. Invitations are subject to player availability, confirmed events, and authorized arrangements, and a direct message is sent to you as soon as the next invitation opportunity opens."
+    q: "How does the $50 Meet & Greet Invitation request work?",
+    a: "When you submit a request using 'GET YOUR INVITATION – $50', our team places your chosen favorite player in our hospitality scheduling queue. Invitations are subject to player availability, confirmed events, and authorized arrangements, and a direct message is sent to you as soon as the next invitation opportunity opens."
   },
   {
-    q: "How is the $100 divided between coordination fees and Boys & Girls Clubs of America?",
-    a: `Transparency comes first: $${CHARITY_ALLOCATION.coordinationFeeUsd}.00 of each $100 invitation covers payment processing, hospitality research, and customer messaging operations, while $${CHARITY_ALLOCATION.charitableContributionUsd}.00 is earmarked toward our charitable initiative supporting ${CHARITY_ALLOCATION.beneficiary} youth education and mentorship programs. Gridiron Fan Hospitality does not claim an official partnership or endorsement from BGCA.`
+    q: "How is the $50 divided between coordination fees and Boys & Girls Clubs of America?",
+    a: `Transparency comes first: $${CHARITY_ALLOCATION.coordinationFeeUsd}.00 of each $50 invitation covers payment processing, hospitality research, and customer messaging operations, while $${CHARITY_ALLOCATION.charitableContributionUsd}.00 is earmarked toward our charitable initiative supporting ${CHARITY_ALLOCATION.beneficiary} youth education and mentorship programs. Gridiron Fan Hospitality does not claim an official partnership or endorsement from BGCA.`
   },
   {
     q: "How do I track an order, inquiry, or download my approved pass?",
@@ -43,7 +43,7 @@ const SUPPORT_FAQS: FAQItem[] = [
   },
   {
     q: "How are card payments protected?",
-    a: "Card payments are processed through Whop's encrypted hosted checkout using hosted tokenisation, so your card number and CVV are encrypted off-site and never touch our servers."
+    a: "All card payments are processed through Whop via an encrypted hosted checkout on whop.com. Card details are tokenised off-site and are never stored on this site or our servers."
   },
   {
     q: "Why is this at AT&T Stadium on a non-game weekend?",
@@ -121,9 +121,15 @@ export const SupportTrustSection: React.FC<SupportTrustSectionProps> = ({
             <Mail className="w-5 h-5" />
           </div>
           <h3 className="text-lg font-bold text-white">Direct Contact Channels</h3>
-          <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-            Reach our Fan Concierge Desk directly at <span className="font-mono text-sky-300">concierge@nflgridiron.company</span> or open a tracked priority ticket with under 5-minute response monitoring.
-          </p>
+          <div className="space-y-1.5 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+            <p className="flex items-center gap-2">
+              <span className="text-zinc-400 font-semibold">Phone:</span>
+              <span className="font-mono text-sky-300">+1 (___) ___-____</span>
+            </p>
+            <p>
+              Reach our Fan Concierge Desk directly at <span className="font-mono text-sky-300">concierge@nflgridiron.company</span> or open a tracked priority ticket with under 5-minute response monitoring.
+            </p>
+          </div>
           <button
             type="button"
             onClick={onOpenCustomerCare}
@@ -246,7 +252,7 @@ export const SupportTrustSection: React.FC<SupportTrustSectionProps> = ({
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
-                    <span>Each $100 invitation clearly separates $75 coordination fee from $25 earmarked for {CHARITY_ALLOCATION.beneficiary}.</span>
+                    <span>Each $50 invitation clearly separates a $25 coordination fee from $25 earmarked for {CHARITY_ALLOCATION.beneficiary}.</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />

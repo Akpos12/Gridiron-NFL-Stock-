@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Calendar, MapPin, ShieldCheck, Ticket, X } from "lucide-react";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
+import { CEEDEE_WHOP_CHECKOUT_URL } from "./common/WhopCheckoutButton";
 
 interface CeeDeePublicMeetGreetPopupProps {
   isOpen: boolean;
@@ -151,7 +152,7 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
                         Date
                       </span>
                       <span className="font-bold text-white text-right">
-                        December 26th
+                        Saturday, December 26, 2026 · 11:00am–3:00pm
                       </span>
                     </div>
 
@@ -161,7 +162,7 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
                         Venue
                       </span>
                       <span className="font-bold text-white text-right">
-                        AT&amp;T Stadium · Arlington, Texas
+                        AT&amp;T Stadium · Club Level, Arlington, TX
                       </span>
                     </div>
 
@@ -189,7 +190,7 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
                         Combined Ticket + Signed Jersey
                       </span>
                       <span className="font-mono font-black text-emerald-300 text-right">
-                        $500
+                        Combined $450
                       </span>
                     </div>
                   </div>
@@ -200,14 +201,16 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
 
                 {/* Primary CTA & Dismiss Row */}
                 <div className="space-y-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={onSecureSlot}
+                  <a
+                    href={CEEDEE_WHOP_CHECKOUT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={onClose}
                     className="w-full min-h-[52px] px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-extrabold text-sm sm:text-base uppercase tracking-wider shadow-[0_14px_34px_-6px_rgba(0,53,148,0.65)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
                   >
                     <span>SECURE YOUR SLOT</span>
                     <ArrowRight className="w-4 h-4 shrink-0" />
-                  </button>
+                  </a>
 
                   <div className="flex items-center justify-between gap-3 text-[11px] text-[#94A3B8]">
                     <span className="inline-flex items-center gap-1.5">

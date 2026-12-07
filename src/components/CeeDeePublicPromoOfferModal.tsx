@@ -24,6 +24,7 @@ export const CEEDEE_P2P_TICKET_USD = 200;
 export const CEEDEE_CRYPTO_DISCOUNT_USD = 0;
 export const CEEDEE_DISCOUNTED_TICKET_USD = 200;
 export const CEEDEE_SIGNED_JERSEY_ADDON_USD = 300;
+export const CEEDEE_COMBINED_BUNDLE_USD = 450;
 
 export interface CeeDeePromoSelection {
   includeJersey: boolean;
@@ -104,7 +105,8 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
   const hasValidForm = trimmedName.length >= 2 && isValidEmail;
 
   const jerseyAddonTotal = includeJersey ? CEEDEE_SIGNED_JERSEY_ADDON_USD : 0;
-  const regularTotal = CEEDEE_REGULAR_TICKET_USD + jerseyAddonTotal;
+  const bundleSavings = includeJersey ? (CEEDEE_REGULAR_TICKET_USD + CEEDEE_SIGNED_JERSEY_ADDON_USD - CEEDEE_COMBINED_BUNDLE_USD) : 0;
+  const regularTotal = includeJersey ? CEEDEE_COMBINED_BUNDLE_USD : CEEDEE_REGULAR_TICKET_USD;
 
   const handleNameChange = (val: string) => {
     setCustomerName(val);
@@ -288,18 +290,18 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   </div>
                   <div className="space-y-1.5 flex-1">
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD] block">
-                      Exclusive Signed Jersey · Combined Ticket + Jersey $500
+                      Exclusive Signed Jersey · Combined Ticket + Jersey $450
                     </span>
                     <div className="flex items-baseline justify-between gap-2">
                       <h3 className="font-display font-black uppercase tracking-tight text-white text-base sm:text-lg leading-tight">
                         Exclusive Signed CeeDee Lamb Jersey
                       </h3>
                       <span className="font-mono font-black text-[#7DD3FC] text-sm shrink-0">
-                        +${CEEDEE_SIGNED_JERSEY_ADDON_USD}
+                        ${CEEDEE_SIGNED_JERSEY_ADDON_USD}
                       </span>
                     </div>
                     <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
-                      Authentic hand-signed Dallas Cowboys #88 jersey with certificate of authenticity ($300.00). Combined Ticket + Signed Jersey: $500.00 USD.
+                      Authentic hand-signed Dallas Cowboys #88 jersey with certificate of authenticity ($300.00). Combined Ticket + Signed Jersey: $450.00 USD.
                     </p>
                   </div>
                 </div>
@@ -333,12 +335,12 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     </span>
                     <span className="text-xs font-extrabold tracking-tight truncate">
                       {includeJersey
-                        ? "Combined Ticket + Signed Jersey Selected ($500.00)"
-                        : "Add Exclusive Signed CeeDee Lamb Jersey (Combined $500.00)"}
+                        ? "Combined Ticket + Signed Jersey Selected ($450.00)"
+                        : "Add Exclusive Signed CeeDee Lamb Jersey (Combined $450.00)"}
                     </span>
                   </div>
                   <span className="font-mono text-xs font-black text-[#7DD3FC] shrink-0 tabular-nums">
-                    +${CEEDEE_SIGNED_JERSEY_ADDON_USD}.00
+                    +$250.00
                   </span>
                 </label>
               </div>
@@ -373,12 +375,20 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   </span>
                 </div>
                 {includeJersey && (
-                  <div className="flex items-center justify-between text-[#7DD3FC]">
-                    <span>Exclusive Signed CeeDee Lamb Jersey</span>
-                    <span className="font-mono font-bold tabular-nums">
-                      +${CEEDEE_SIGNED_JERSEY_ADDON_USD.toFixed(2)}
-                    </span>
-                  </div>
+                  <>
+                    <div className="flex items-center justify-between text-[#7DD3FC]">
+                      <span>Exclusive Signed CeeDee Lamb Jersey</span>
+                      <span className="font-mono font-bold tabular-nums">
+                        +${jerseyAddonTotal.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-emerald-300">
+                      <span>Combined Bundle Savings</span>
+                      <span className="font-mono font-bold tabular-nums">
+                        -${bundleSavings.toFixed(2)}
+                      </span>
+                    </div>
+                  </>
                 )}
                 <div className="pt-2 mt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
                   <span className="font-black uppercase tracking-wider text-amber-300 text-[11px]">

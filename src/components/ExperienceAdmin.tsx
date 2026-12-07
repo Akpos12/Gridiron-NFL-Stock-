@@ -2155,7 +2155,7 @@ export const ExperienceAdmin: React.FC = () => {
                           {(b.experienceType === "player_inquiry" || rawB.favoritePlayer) ? (
                             <div className="space-y-1">
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[8px] font-black uppercase tracking-wider">
-                                <Sparkles className="w-2.5 h-2.5" /> CHARITY INQUIRY ($100)
+                                <Sparkles className="w-2.5 h-2.5" /> CHARITY INQUIRY ($50)
                               </span>
                               <h4 className="text-xs font-black text-white uppercase">
                                 {rawB.favoritePlayer || b.experienceTitle} ({rawB.teamId || "NFL"})

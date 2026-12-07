@@ -24,7 +24,7 @@ const DEFAULT_BANNERS: PromoBanner[] = [
     id: "promo-ceedee-dec26",
     title: "CEEDÉE LAMB PUBLIC MEET & GREET · DECEMBER 26TH · $200",
     subtitle: "AT&T STADIUM · ARLINGTON, TX · FEATURED PUBLIC EVENT",
-    description: "Get ready for an unforgettable fan experience! Join us on December 26th at AT&T Stadium in Arlington, TX for an exclusive opportunity to meet CeeDee Lamb in person. General Ticket: $200 · Signed Jersey: $300 · Combined: $500.",
+    description: "Get ready for an unforgettable fan experience! Join us on December 26th at AT&T Stadium in Arlington, TX for an exclusive opportunity to meet CeeDee Lamb in person. General Ticket: $200 · Signed Jersey: $300 · Combined: $450.",
     imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
     badge: "DEC 26 · AT&T STADIUM · $200",
     linkText: "SECURE YOUR SLOT ($200)",
@@ -32,12 +32,12 @@ const DEFAULT_BANNERS: PromoBanner[] = [
   },
   {
     id: "promo-player-inquiry",
-    title: "GET AN INVITATION TO YOUR FAVORITE PLAYER'S MEET & GREET FOR JUST $100",
+    title: "GET AN INVITATION TO YOUR FAVORITE PLAYER'S MEET & GREET FOR JUST $50",
     subtitle: "VIP HOSPITALITY INVITATION",
     description: "Choose your favorite player and let our concierge team guide you through the invitation process. Subject to player availability and confirmed events.",
     imageUrl: stadiumVipImg,
     badge: "MEET & GREET INVITE",
-    linkText: "GET YOUR INVITATION – $100",
+    linkText: "GET YOUR INVITATION – $50",
     accentColor: "from-[#013369] via-[#1D4ED8] to-[#D50A0A]"
   },
   {

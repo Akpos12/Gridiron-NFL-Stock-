@@ -2,10 +2,10 @@ import React from "react";
 
 export const CHARITY_ALLOCATION = {
   beneficiary: "Boys & Girls Clubs of America",
-  invitationTotalUsd: 100,
-  coordinationFeeUsd: 75,
+  invitationTotalUsd: 50,
+  coordinationFeeUsd: 25,
   charitableContributionUsd: 25,
-  charitablePercent: 25,
+  charitablePercent: 50,
   transferCadence: "Monthly consolidated organizational disbursement",
   operatorLegalName: "Gridiron Fan Hospitality",
   websiteDomain: "www.nflgridiron.company",
