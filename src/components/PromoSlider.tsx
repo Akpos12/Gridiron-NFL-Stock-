@@ -164,13 +164,25 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ customBanners, onActio
 
             {/* Action CTA Button */}
             <div className="pt-2">
-              <button
-                onClick={() => onActionClick(activeBanner)}
-                className="inline-flex items-center gap-2 px-6 py-3.5 bg-white text-zinc-950 hover:bg-zinc-200 text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all shadow-md transform hover:-translate-y-0.5"
-              >
-                <Ticket className="w-4 h-4 text-zinc-950" />
-                {activeBanner.linkText}
-              </button>
+              {activeBanner.id === "promo-ceedee-dec26" ? (
+                <a
+                  href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 bg-white text-zinc-950 hover:bg-zinc-200 text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all shadow-md transform hover:-translate-y-0.5"
+                >
+                  <Ticket className="w-4 h-4 text-zinc-950" />
+                  {activeBanner.linkText}
+                </a>
+              ) : (
+                <button
+                  onClick={() => onActionClick(activeBanner)}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 bg-white text-zinc-950 hover:bg-zinc-200 text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all shadow-md transform hover:-translate-y-0.5"
+                >
+                  <Ticket className="w-4 h-4 text-zinc-950" />
+                  {activeBanner.linkText}
+                </button>
+              )}
             </div>
           </motion.div>
         </AnimatePresence>

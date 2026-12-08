@@ -4825,13 +4825,11 @@ export default function App() {
         unsubUser = onSnapshot(userRef, (snap) => {
           if (snap.exists()) setBalance(snap.data().balance || 0);
         }, (error) => {
-          // If the error happens during a logout/session transition, don't throw
           if (auth.currentUser) {
-            handleFirestoreError(error, OperationType.GET, `users/${userId}`);
+            console.warn("User doc listener warning:", error?.message || error);
           }
         });
 
-        const portfolioPath = `users/${userId}/portfolio`;
         unsubPortfolio = onSnapshot(collection(db, "users", userId, "portfolio"), (snap) => {
           const items: any[] = [];
           snap.forEach(d => items.push(d.data()));
@@ -4839,7 +4837,7 @@ export default function App() {
           setPortfolio(items);
         }, (error) => {
           if (auth.currentUser) {
-            handleFirestoreError(error, OperationType.LIST, portfolioPath);
+            console.warn("Portfolio listener warning:", error?.message || error);
           }
         });
 
@@ -4865,10 +4863,16 @@ export default function App() {
         portfolioRef.current = [];
         setActiveTab((prev) => (prev === "markets" || prev === "draft" || prev === "portfolio" || prev === "admin" ? "experiences" : prev));
       }
+      clearTimeout(authTimeout);
       setLoading(false);
     });
 
+    const authTimeout = setTimeout(() => {
+      setLoading(false);
+    }, 1500);
+
     return () => {
+      clearTimeout(authTimeout);
       if (unsubUser) unsubUser();
       if (unsubPortfolio) unsubPortfolio();
       if (unsubBookings) unsubBookings();
@@ -5496,7 +5500,7 @@ export default function App() {
     return cash + assets;
   }, [balance, portfolio, marketPrices]);
 
-  if (loading) return null;
+  if (loading) return <div className="min-h-screen bg-[#040711]" />;
 
   return (
     <div className="min-h-screen flex flex-col text-zinc-100 selection:bg-blue-600/30">
@@ -6619,27 +6623,21 @@ export default function App() {
                       <p className="text-xs sm:text-sm text-[#E2E8F0] max-w-xl leading-relaxed">
                         Get ready for an unforgettable fan experience! Join us on December 26th at AT&amp;T Stadium in Arlington, Texas for an exclusive opportunity to meet CeeDee Lamb in person. General Ticket: $200 · Signed Jersey: $300 · Combined: $450.
                       </p>
+                      <p className="text-xs font-bold text-[#E2E8F0] line-through decoration-rose-400/90">
+                        Early bird — $100 · 25 tickets · SOLD OUT
+                      </p>
                       <CeeDeeLiveAvailabilityBar variant="compact" className="max-w-xl" />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 shrink-0 relative z-10">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDeepLinkExp({
-                          id: "promo-ceedee-dec26",
-                          prefill: {
-                            playerName: "CeeDee Lamb",
-                            teamId: "DAL",
-                            objective: "Public Meet & Greet — December 26th ($200)",
-                          },
-                          nonce: Date.now(),
-                        });
-                      }}
-                      className="px-6 py-3.5 bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-black uppercase text-xs tracking-wider rounded-xl shadow-xl transition-all cursor-pointer"
+                    <a
+                      href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-6 py-3.5 bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-black uppercase text-xs tracking-wider rounded-xl shadow-xl transition-all cursor-pointer inline-flex items-center gap-2"
                     >
                       SECURE YOUR SLOT ($200)
-                    </button>
+                    </a>
                   </div>
                 </div>
 

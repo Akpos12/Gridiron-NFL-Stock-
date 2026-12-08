@@ -1374,13 +1374,25 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
 
                     {/* Primary Meet & Greet CTA Button */}
-                    <button
-                      type="submit"
-                      className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
-                    >
-                      <span>{isQuickPublicCeeDee ? "SECURE YOUR SLOT – $200" : "SUBMIT A TICKET ENQUIRY – $50"}</span>
-                      <ArrowRight className="w-4 h-4 shrink-0" />
-                    </button>
+                    {isQuickPublicCeeDee ? (
+                      <a
+                        href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
+                      >
+                        <span>SECURE YOUR SLOT – $200</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" />
+                      </a>
+                    ) : (
+                      <button
+                        type="submit"
+                        className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
+                      >
+                        <span>SUBMIT A TICKET ENQUIRY – $50</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" />
+                      </button>
+                    )}
                     {!isQuickPublicCeeDee && (
                       <p className="text-xs text-zinc-300 font-medium text-center">
                         We reply within 72 hours with available dates for your chosen player.

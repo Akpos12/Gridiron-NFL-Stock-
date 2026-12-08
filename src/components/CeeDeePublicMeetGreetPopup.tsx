@@ -6,7 +6,7 @@ import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
 interface CeeDeePublicMeetGreetPopupProps {
   isOpen: boolean;
   onClose: () => void;
-  onSecureSlot: () => void;
+  onSecureSlot?: () => void;
 }
 
 export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProps> = ({
@@ -200,14 +200,18 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
 
                 {/* Primary CTA & Dismiss Row */}
                 <div className="space-y-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={onSecureSlot}
+                  <a
+                    href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      onClose();
+                    }}
                     className="w-full min-h-[52px] px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-extrabold text-sm sm:text-base uppercase tracking-wider shadow-[0_14px_34px_-6px_rgba(0,53,148,0.65)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
                   >
                     <span>SECURE YOUR SLOT</span>
                     <ArrowRight className="w-4 h-4 shrink-0" />
-                  </button>
+                  </a>
 
                   <div className="flex items-center justify-between gap-3 text-[11px] text-[#94A3B8]">
                     <span className="inline-flex items-center gap-1.5">
