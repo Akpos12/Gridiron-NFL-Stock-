@@ -602,22 +602,25 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   {/* Live Firestore Slot Availability & Countdown */}
                   <CeeDeeLiveAvailabilityBar variant="compact" />
 
-                  {/* Two-Column Public vs All-In Tier Cards */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
-                    {/* Card A: PUBLIC — $200 */}
-                    <div className="h-full p-4 rounded-2xl bg-[#030712]/85 border border-white/15 flex flex-col justify-between space-y-4">
-                      <div className="space-y-2.5">
-                        <p className="text-[11px] font-semibold text-zinc-400 line-through">
-                          Early bird — $100 · 25 tickets · SOLD OUT
-                        </p>
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
-                            PUBLIC — $200
-                          </h3>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
-                            Most Popular
-                          </span>
-                        </div>
+                  {/* Early-Bird Sold-Out Notice Above $200 Card */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-[#E2E8F0] line-through decoration-rose-400/90">
+                      Early bird — $100 · 25 tickets · SOLD OUT
+                    </p>
+
+                    {/* Two-Column Public vs All-In Tier Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+                      {/* Card A: PUBLIC — $200 */}
+                      <div className="h-full p-4 rounded-2xl bg-[#030712]/85 border border-white/15 flex flex-col justify-between space-y-4">
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
+                              PUBLIC — $200
+                            </h3>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
+                              Most Popular
+                            </span>
+                          </div>
                         <ul className="space-y-1.5 text-xs text-[#CBD5E1] list-disc list-inside">
                           <li>Group line format</li>
                           <li>One photo with the player</li>
@@ -675,6 +678,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
                   </div>
                 </div>
+              </div>
 
                 <div className="space-y-3 pt-1">
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
