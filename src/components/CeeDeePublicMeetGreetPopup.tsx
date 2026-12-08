@@ -165,6 +165,12 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
                       </span>
                     </div>
 
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                      <span className="font-bold text-[#E2E8F0] line-through decoration-rose-400/90">
+                        Early bird — $100 · 25 tickets · SOLD OUT
+                      </span>
+                    </div>
+
                     <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm">
                       <span className="inline-flex items-center gap-2 text-[#B0B7BC] font-semibold">
                         <ShieldCheck className="w-4 h-4 text-[#60A5FA] shrink-0" />
