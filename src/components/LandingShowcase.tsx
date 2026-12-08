@@ -38,7 +38,6 @@ import { NFL_TEAMS, getLogoUrl } from "../constants";
 import { SupportTrustSection } from "./SupportTrustSection";
 import { GridironBrandMark, CHARITY_ALLOCATION } from "./common/GridironBrandMark";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
-import { CEEDEE_WHOP_CHECKOUT_URL } from "./common/WhopCheckoutButton";
 import type { LegalTabId } from "./LegalPoliciesModal";
 import {
   findCustomerInquirySessions,
@@ -105,7 +104,6 @@ interface LandingShowcaseProps {
   onOpenTicketCheck: () => void;
   onOpenSignIn: () => void;
   onOpenLegalModal: (tab: LegalTabId) => void;
-  onOpenCeeDeeExperience?: () => void;
   onOpenWaddleVipCard?: () => void;
 }
 
@@ -126,7 +124,7 @@ interface FeaturedExperienceCard {
   isConfirmedSchedule: boolean;
   priceLabel: string;
   actionLabel: string;
-  actionType: "experience" | "shop" | "inquiry" | "ceedee" | "waddle";
+  actionType: "experience" | "shop" | "inquiry" | "waddle";
 }
 
 const FEATURED_CARDS: FeaturedExperienceCard[] = [
@@ -180,25 +178,6 @@ const FEATURED_CARDS: FeaturedExperienceCard[] = [
     priceLabel: "$1,000",
     actionLabel: "View VIP Fan Card ($1,000)",
     actionType: "waddle",
-  },
-  {
-    id: "star-ceedee-lamb",
-    expId: "exp-ceedee-lamb-dec27",
-    filterKey: "meet_greet",
-    title: "CeeDee Lamb — Private VIP",
-    badge: "PRIVATE · 1-ON-1 · SUNDAY, DECEMBER 27",
-    playerOrSubtitle: "Private Meet & Greet · Stadium Tour · Signed Merch",
-    teamId: "DAL",
-    teamName: "Dallas Cowboys",
-    city: "Arlington, TX",
-    imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
-    videoUrl: "/assets/ceedee_lamb_meet_greet.mp4",
-    experienceHighlights: ["December 27, 2026", "AT&T Stadium Tour", "Signed jersey included."],
-    availabilityLabel: "Sunday, December 27, 2026 · AT&T Stadium Tour",
-    isConfirmedSchedule: true,
-    priceLabel: "$1,000",
-    actionLabel: "Secure Experience ($1,000)",
-    actionType: "ceedee",
   },
   {
     id: "star-purdy",
@@ -332,7 +311,6 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   onOpenTicketCheck,
   onOpenSignIn,
   onOpenLegalModal,
-  onOpenCeeDeeExperience,
   onOpenWaddleVipCard,
 }) => {
   const [showcaseFilter, setShowcaseFilter] = useState<"all" | "meet_greet" | "stadium_tour" | "memorabilia">("all");
@@ -462,9 +440,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
       : FEATURED_CARDS.filter((c) => c.filterKey === showcaseFilter);
 
   const handleCardClick = (card: FeaturedExperienceCard) => {
-    if (card.actionType === "ceedee" && onOpenCeeDeeExperience) {
-      onOpenCeeDeeExperience();
-    } else if (card.actionType === "waddle" && onOpenWaddleVipCard) {
+    if (card.actionType === "waddle" && onOpenWaddleVipCard) {
       onOpenWaddleVipCard();
     } else if (card.actionType === "shop") {
       onDiscoverGameDay();
@@ -628,8 +604,8 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   {/* Live Firestore Slot Availability & Countdown */}
                   <CeeDeeLiveAvailabilityBar variant="compact" />
 
-                  {/* Two-Column Public vs Private VIP Compare Block */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Public Meet & Greet Offer Block */}
+                  <div className="grid grid-cols-1 gap-3">
                     <div className="p-4 rounded-2xl bg-[#030712]/85 border border-[#60A5FA]/35 flex flex-col justify-between space-y-3">
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -648,52 +624,48 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                           <li>Jersey optional at $300</li>
                         </ul>
                       </div>
-                      <a
-                        href={CEEDEE_WHOP_CHECKOUT_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenPlayerInquiry({
+                            playerName: "CeeDee Lamb",
+                            teamId: "DAL",
+                            objective: "Public Meet & Greet — December 26th ($200)",
+                            fullName: inquiryName.trim() || undefined,
+                            email: inquiryEmail.trim() || undefined,
+                            messagingPlatform: inquiryPlatform,
+                            messagingDetails: inquiryHandle.trim() || undefined,
+                          })
+                        }
                         className="text-left text-xs font-bold text-[#93C5FD] hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <span>Continue to Public Checkout</span>
                         <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                      </a>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-[#030712]/85 border border-white/10 flex flex-col justify-between space-y-3">
-                      <div className="space-y-2">
-                        <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
-                          PRIVATE VIP — $1,000
-                        </h3>
-                        <ul className="space-y-1 text-xs text-[#CBD5E1] list-disc list-inside">
-                          <li>One-on-one</li>
-                          <li>AT&amp;T Stadium tour</li>
-                          <li>Signed jersey included</li>
-                        </ul>
-                      </div>
-                      <a
-                        href={CEEDEE_WHOP_CHECKOUT_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-left text-xs font-bold text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                      >
-                        <span>Continue to Private VIP Checkout</span>
-                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                      </a>
+                      </button>
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-3 pt-1">
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <a
-                      href={CEEDEE_WHOP_CHECKOUT_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenPlayerInquiry({
+                          playerName: "CeeDee Lamb",
+                          teamId: "DAL",
+                          objective: "Public Meet & Greet — December 26th ($200)",
+                          fullName: inquiryName.trim() || undefined,
+                          email: inquiryEmail.trim() || undefined,
+                          messagingPlatform: inquiryPlatform,
+                          messagingDetails: inquiryHandle.trim() || undefined,
+                        })
+                      }
                       className="min-h-[54px] px-7 py-4 rounded-xl bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-extrabold text-sm sm:text-base uppercase tracking-wider shadow-[0_14px_34px_-8px_rgba(29,78,216,0.55)] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
                     >
                       <span>SECURE YOUR SLOT — $200</span>
                       <ArrowRight className="w-4 h-4 shrink-0" />
-                    </a>
+                    </button>
 
                     <a
                       href="#featured-experiences"
@@ -1383,29 +1355,17 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
 
                     {/* Primary Meet & Greet CTA Button */}
-                    {isQuickPublicCeeDee ? (
-                      <a
-                        href={CEEDEE_WHOP_CHECKOUT_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
-                      >
-                        <span>SECURE YOUR SLOT – $200</span>
-                        <ArrowRight className="w-4 h-4 shrink-0" />
-                      </a>
-                    ) : (
-                      <>
-                        <button
-                          type="submit"
-                          className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
-                        >
-                          <span>GET YOUR INVITATION – $50</span>
-                          <ArrowRight className="w-4 h-4 shrink-0" />
-                        </button>
-                        <p className="text-xs text-zinc-300 font-medium text-center">
-                          We reply within 72 hours with available dates for your chosen player.
-                        </p>
-                      </>
+                    <button
+                      type="submit"
+                      className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
+                    >
+                      <span>{isQuickPublicCeeDee ? "SECURE YOUR SLOT – $200" : "GET YOUR INVITATION – $50"}</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </button>
+                    {!isQuickPublicCeeDee && (
+                      <p className="text-xs text-zinc-300 font-medium text-center">
+                        We reply within 72 hours with available dates for your chosen player.
+                      </p>
                     )}
 
                     {/* Form Trust & Status Links Footer */}
