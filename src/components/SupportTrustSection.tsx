@@ -26,12 +26,12 @@ interface FAQItem {
 
 const SUPPORT_FAQS: FAQItem[] = [
   {
-    q: "How does the $50 Meet & Greet Invitation request work?",
-    a: "When you submit a request using 'GET YOUR INVITATION – $50', our team places your chosen favorite player in our hospitality scheduling queue. Invitations are subject to player availability, confirmed events, and authorized arrangements, and a direct message is sent to you as soon as the next invitation opportunity opens."
+    q: "How does the $50 Enquiry Fee work?",
+    a: "The $50 covers the enquiry only; ticket price is separate. When you submit a request using 'SUBMIT A TICKET ENQUIRY – $50', our team places your chosen favorite player in our hospitality scheduling queue. Enquiries are subject to player availability, confirmed events, and authorized arrangements, and a direct message is sent to you as soon as an opportunity opens."
   },
   {
     q: "How is the $50 divided between coordination fees and Boys & Girls Clubs of America?",
-    a: `Transparency comes first: $${CHARITY_ALLOCATION.coordinationFeeUsd}.00 of each $50 invitation covers payment processing, hospitality research, and customer messaging operations, while $${CHARITY_ALLOCATION.charitableContributionUsd}.00 is earmarked toward our charitable initiative supporting ${CHARITY_ALLOCATION.beneficiary} youth education and mentorship programs. Gridiron Fan Hospitality does not claim an official partnership or endorsement from BGCA.`
+    a: `Transparency comes first: $${CHARITY_ALLOCATION.coordinationFeeUsd}.00 of each $50 enquiry covers payment processing, hospitality research, and customer messaging operations, while $${CHARITY_ALLOCATION.charitableContributionUsd}.00 is earmarked toward our charitable initiative supporting ${CHARITY_ALLOCATION.beneficiary} youth education and mentorship programs. Gridiron Fan Hospitality does not claim an official partnership or endorsement from BGCA.`
   },
   {
     q: "How do I track an order, inquiry, or download my approved pass?",
@@ -39,7 +39,7 @@ const SUPPORT_FAQS: FAQItem[] = [
   },
   {
     q: "What is your refund and cancellation policy?",
-    a: "If a meet-and-greet invitation request cannot be scheduled within 60 days of payment verification—or if an administrator declines your request—you may request a full refund to your original payment method. Please allow 5–7 business days for processing."
+    a: "If a meet-and-greet enquiry cannot be scheduled within 60 days of payment verification—or if an administrator declines your request—you may request a full refund to your original payment method. Please allow 5–7 business days for processing."
   },
   {
     q: "How are card payments protected?",
@@ -252,7 +252,7 @@ export const SupportTrustSection: React.FC<SupportTrustSectionProps> = ({
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
-                    <span>Each $50 invitation clearly separates a $25 coordination fee from $25 earmarked for {CHARITY_ALLOCATION.beneficiary}.</span>
+                    <span>Each $50 enquiry clearly separates a $25 coordination fee from $25 earmarked for {CHARITY_ALLOCATION.beneficiary}.</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />

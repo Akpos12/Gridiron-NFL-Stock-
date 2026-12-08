@@ -607,6 +607,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     {/* Card A: PUBLIC — $200 */}
                     <div className="h-full p-4 rounded-2xl bg-[#030712]/85 border border-white/15 flex flex-col justify-between space-y-4">
                       <div className="space-y-2.5">
+                        <p className="text-[11px] font-semibold text-zinc-400 line-through">
+                          Early bird — $100 · 25 tickets · SOLD OUT
+                        </p>
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
                             PUBLIC — $200
@@ -749,7 +752,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
         </div>
       </section>
 
-      {/* 0. CONCIERGE OFFER: $100 MEET-AND-GREET INVITATION */}
+      {/* 0. CONCIERGE OFFER: $50 MEET-AND-GREET ENQUIRY */}
       <section
         id="custom-player-inquiry"
         className="relative overflow-hidden border-b border-white/[0.08] bg-[#040711]"
@@ -792,18 +795,22 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 className="font-display font-extrabold uppercase tracking-tight leading-[0.98] text-white"
                 style={{ fontSize: "clamp(1.95rem, 4.1vw, 3.35rem)" }}
               >
-                GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST{" "}
+                SUBMIT AN ENQUIRY FOR YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR{" "}
                 <span className="bg-gradient-to-r from-white via-sky-200 to-blue-400 bg-clip-text text-transparent">
                   $50
                 </span>
               </h1>
 
-              {/* Required Supporting Copy */}
-              <p className="text-sm sm:text-base lg:text-lg text-zinc-200 leading-relaxed max-w-xl font-medium">
-                Your favorite player could be closer than you think! Submit your request for an opportunity to attend an exclusive meet-and-greet experience with the player you admire. Choose your favorite player and let our team guide you through the invitation process.
+              <p className="text-sm sm:text-base font-bold text-sky-200 leading-snug max-w-xl">
+                The $50 covers the enquiry only. Ticket price is separate.
               </p>
 
-              {/* Prominent $50 Invitation CTA + Availability Disclosure */}
+              {/* Required Supporting Copy */}
+              <p className="text-sm sm:text-base lg:text-lg text-zinc-200 leading-relaxed max-w-xl font-medium">
+                Your favorite player could be closer than you think! Submit an enquiry for an opportunity to attend an exclusive meet-and-greet experience with the player you admire. Choose your favorite player and let our team guide you through the enquiry process.
+              </p>
+
+              {/* Prominent $50 Enquiry CTA + Availability Disclosure */}
               <div className="space-y-3 pt-1">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                   <button
@@ -825,7 +832,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     }}
                     className="min-h-[54px] px-7 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
                   >
-                    <span>GET YOUR INVITATION – $50</span>
+                    <span>SUBMIT A TICKET ENQUIRY – $50</span>
                     <ArrowRight className="w-4 h-4 shrink-0" />
                   </button>
 
@@ -845,7 +852,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 {/* Mandatory Availability & Fee-Split Transparency Note */}
                 <div className="p-3.5 rounded-xl bg-[#080F22]/75 border border-white/[0.08] text-xs text-zinc-300 leading-relaxed space-y-1.5">
                   <p>
-                    <strong className="text-sky-400">Invitation Availability Notice:</strong> Invitations are subject to player availability, confirmed events, and authorized arrangements. Once reviewed, a direct message will be sent to you with details for the next available invite.
+                    <strong className="text-sky-400">Enquiry Availability Notice:</strong> Enquiries are subject to player availability, confirmed events, and authorized arrangements. Once reviewed, a direct message will be sent to you with details for the next available opportunity.
                   </p>
                   <p className="text-zinc-400">
                     Transparent $50 Breakdown: <strong className="text-white">${CHARITY_ALLOCATION.coordinationFeeUsd}</strong> Hospitality Coordination Fee +{" "}
@@ -929,7 +936,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
                     <div className="min-w-0">
                       <h2 className="text-sm sm:text-base font-extrabold uppercase tracking-tight text-white truncate">
-                        Meet &amp; Greet Invitation Request
+                        Meet &amp; Greet Ticket Enquiry
                       </h2>
                       <p className="text-xs text-zinc-400 truncate">
                         {selectedInquiryTeam.city} {selectedInquiryTeam.name} · Concierge Managed
@@ -1367,7 +1374,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       type="submit"
                       className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm sm:text-base uppercase tracking-wide shadow-[0_14px_34px_-8px_rgba(213,10,10,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer inline-flex items-center justify-center gap-2.5"
                     >
-                      <span>{isQuickPublicCeeDee ? "SECURE YOUR SLOT – $200" : "GET YOUR INVITATION – $50"}</span>
+                      <span>{isQuickPublicCeeDee ? "SECURE YOUR SLOT – $200" : "SUBMIT A TICKET ENQUIRY – $50"}</span>
                       <ArrowRight className="w-4 h-4 shrink-0" />
                     </button>
                     {!isQuickPublicCeeDee && (
@@ -1380,7 +1387,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-zinc-400">
                       <span className="inline-flex items-center gap-1.5">
                         <Lock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                        <span>Secure Checkout · Direct Invite Messaging</span>
+                        <span>Secure Checkout · Direct Enquiry Messaging</span>
                       </span>
                       <div className="flex items-center gap-3">
                         <button
@@ -1469,7 +1476,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
             {/* Supporting Copy */}
             <p className="text-base sm:text-lg md:text-xl text-zinc-200 max-w-2xl font-medium leading-relaxed mb-9">
-              Discover unforgettable football hospitality experiences, invitation opportunities to meet-and-greet events, authentic memorabilia, and stadium access passes.
+              Discover unforgettable football hospitality experiences, enquiry opportunities for meet-and-greet events, authentic memorabilia, and stadium access passes.
             </p>
 
             {/* Primary & Secondary CTAs */}
@@ -1509,7 +1516,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 className="inline-flex items-center gap-2 text-sky-300 hover:text-white transition-colors cursor-pointer"
               >
                 <Heart className="w-4 h-4 text-[#D50A0A] shrink-0" />
-                <span>GET YOUR INVITATION – $50</span>
+                <span>SUBMIT A TICKET ENQUIRY – $50</span>
               </button>
               <a
                 href="https://wa.me/PLACEHOLDER"
@@ -1680,18 +1687,21 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           ))}
         </div>
 
-        {/* Meet & Greet $50 Invitation Banner */}
+        {/* Meet & Greet $50 Enquiry Banner */}
         <div className="mt-10 rounded-3xl bg-gradient-to-r from-[#08112B] via-[#050816] to-[#013369]/40 border border-[#013369]/70 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-2xl">
           <div className="space-y-2.5 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-bold text-sky-400 uppercase tracking-wider">
               <Award className="w-4 h-4 text-sky-400" />
-              <span>$50 Meet &amp; Greet Invitation · Direct Notification</span>
+              <span>$50 Enquiry Fee · Direct Notification</span>
             </div>
             <h3 className="font-display text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-white">
-              GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST $50
+              SUBMIT AN ENQUIRY FOR YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR $50
             </h3>
+            <p className="text-xs sm:text-sm font-bold text-sky-200">
+              The $50 covers the enquiry only. Ticket price is separate.
+            </p>
             <p className="text-sm text-zinc-300 leading-relaxed">
-              Invitations are subject to player availability, confirmed events, and authorized arrangements. Once reviewed, we send you a direct message for the next available invite. Includes a{" "}
+              Enquiries are subject to player availability, confirmed events, and authorized arrangements. Once reviewed, we send you a direct message for the next available opportunity. Includes a{" "}
               <strong className="text-white">${CHARITY_ALLOCATION.coordinationFeeUsd} coordination fee</strong> and a{" "}
               <strong className="text-emerald-400">${CHARITY_ALLOCATION.charitableContributionUsd} earmarked contribution to Boys &amp; Girls Clubs of America</strong>.
             </p>
@@ -1702,7 +1712,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               onClick={() => onOpenPlayerInquiry()}
               className="px-7 py-4 min-h-[50px] rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-all shadow-lg shadow-red-900/35 shrink-0 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <span>GET YOUR INVITATION – $50</span>
+              <span>SUBMIT A TICKET ENQUIRY – $50</span>
               <ArrowRight className="w-4 h-4" />
             </button>
             <p className="text-xs text-zinc-300 font-medium lg:text-right">
@@ -1763,12 +1773,12 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 rounded-2xl bg-[#03050C] border border-white/10 space-y-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                    Total Invitation Fee
+                    Total Enquiry Fee
                   </span>
                   <p className="font-mono text-2xl font-black text-white">
                     ${CHARITY_ALLOCATION.invitationTotalUsd}.00
                   </p>
-                  <p className="text-[11px] text-zinc-400">Paid per concierge invitation</p>
+                  <p className="text-[11px] text-zinc-400">Paid per concierge enquiry</p>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-[#03050C] border border-[#013369]/60 space-y-1">
@@ -1803,7 +1813,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       How Contributions Are Transferred
                     </p>
                     <p className="text-xs text-zinc-300">
-                      Each verified paid invitation automatically records a ${CHARITY_ALLOCATION.charitableContributionUsd}.00 allocation in our ledger. Contributions are pooled and transferred monthly via consolidated organizational disbursement to Boys &amp; Girls Clubs of America.
+                      Each verified paid enquiry automatically records a ${CHARITY_ALLOCATION.charitableContributionUsd}.00 allocation in our ledger. Contributions are pooled and transferred monthly via consolidated organizational disbursement to Boys &amp; Girls Clubs of America.
                     </p>
                   </div>
                   <div>
@@ -2062,7 +2072,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             </span>
           </h2>
           <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
-            Explore VIP stadium tours, player meet-and-greet invitations, certified autographed memorabilia, game-day seats, and dedicated fan hospitality support.
+            Explore VIP stadium tours, player meet-and-greet enquiries, certified autographed memorabilia, game-day seats, and dedicated fan hospitality support.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
             <button
@@ -2070,7 +2080,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               onClick={() => onOpenPlayerInquiry()}
               className="w-full sm:w-auto px-8 py-4 min-h-[50px] rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white border border-white/15 font-extrabold text-sm tracking-wide shadow-xl shadow-red-900/35 transition-all cursor-pointer"
             >
-              GET YOUR INVITATION – $50
+              SUBMIT A TICKET ENQUIRY – $50
             </button>
             <button
               type="button"

@@ -119,10 +119,10 @@ const TODAY_ISO = "2026-08-18";
 const SEED_EXPERIENCES: Experience[] = [
   {
     id: "exp-player-inquiry-session",
-    title: "PLAYER MEET & GREET INVITATION REQUEST ($50)",
-    description: "Submit your request for an opportunity to attend an exclusive meet-and-greet experience with the player you admire. Invitations are subject to player availability, confirmed events, and authorized arrangements. Includes a $25 coordination fee and $25 earmarked contribution to Boys & Girls Clubs of America.",
+    title: "PLAYER MEET & GREET TICKET ENQUIRY ($50)",
+    description: "The $50 covers the enquiry only. Ticket price is separate. Submit an enquiry for an opportunity to attend a meet-and-greet experience with the player you admire. Enquiries are subject to player availability, confirmed events, and authorized arrangements. Includes a $25 coordination fee and $25 earmarked contribution to Boys & Girls Clubs of America.",
     type: "player_inquiry",
-    category: "Meet & Greet Invitation",
+    category: "Enquiry Fee",
     price: 50,
     vipPrice: 50,
     premiumPrice: 50,
@@ -131,10 +131,10 @@ const SEED_EXPERIENCES: Experience[] = [
     player: "Preferred Roster Player (All 32 Teams)",
     location: "Gridiron Fan Hospitality · Direct Messaging",
     dates: ["Subject to Player Availability & Confirmed Events"],
-    timeSlots: ["Direct Notification When Invite Opens"],
+    timeSlots: ["Direct Notification When Opportunity Opens"],
     features: [
       "$25 Hospitality Coordination Fee + $25 Boys & Girls Clubs of America allocation",
-      "Direct message notification when your requested player invitation opens",
+      "Direct message notification when your requested player opportunity opens",
       "Choose your preferred contact channel (WhatsApp or Telegram)",
       "Secure hosted checkout and verified digital receipt upon payment",
       "Digital Guest Pass issued upon coordinator confirmation"
@@ -1385,20 +1385,23 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
         </div>
       </div>
 
-      {/* Hero Callout Banner: $50 Meet & Greet Invitation */}
+      {/* Hero Callout Banner: $50 Enquiry Fee */}
       <div className="relative overflow-hidden rounded-[2.25rem] bg-gradient-to-r from-[#050816] via-[#013369]/45 to-[#08112B] border border-[#013369]/60 p-6 sm:p-8 shadow-2xl">
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-sky-400 text-xs font-bold uppercase tracking-widest">
               <Sparkles className="w-3.5 h-3.5 text-[#EF4444]" />
-              <span>$50 Meet &amp; Greet Invitation · Direct Notification</span>
+              <span>$50 Enquiry Fee · Direct Notification</span>
             </div>
             <h3 className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold uppercase tracking-tight text-white leading-tight">
-              GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST $50
+              SUBMIT AN ENQUIRY FOR YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR $50
             </h3>
+            <p className="text-xs sm:text-sm font-bold text-sky-200">
+              The $50 covers the enquiry only. Ticket price is separate.
+            </p>
             <p className="text-xs sm:text-sm text-zinc-200 font-medium leading-relaxed">
-              Your favorite player could be closer than you think! Submit your request for an opportunity to attend an exclusive meet-and-greet experience with the player you admire. Choose your favorite player and let our team guide you through the invitation process. Invitations are subject to player availability, confirmed events, and authorized arrangements—a message will be sent to you for the next invite.
+              Your favorite player could be closer than you think! Submit an enquiry for an opportunity to attend an exclusive meet-and-greet experience with the player you admire. Choose your favorite player and let our team guide you through the enquiry process. Enquiries are subject to player availability, confirmed events, and authorized arrangements—a message will be sent to you for the next available opportunity.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-semibold text-zinc-300">
               <span className="flex items-center gap-1.5 text-emerald-300">
@@ -1428,7 +1431,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                 }}
                 className="px-7 py-4 min-h-[48px] rounded-xl bg-[#D50A0A] hover:bg-[#B91C1C] text-white font-extrabold uppercase tracking-wider text-xs flex items-center justify-center gap-2.5 shadow-2xl shadow-[#D50A0A]/30 border border-white/15 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
               >
-                <span>GET YOUR INVITATION – $50</span>
+                <span>SUBMIT A TICKET ENQUIRY – $50</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             <button
@@ -1625,7 +1628,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       )}
                     >
                       {isInquiryType
-                        ? "GET YOUR INVITATION – $50" 
+                        ? "SUBMIT A TICKET ENQUIRY – $50" 
                         : (exp.id === "exp-bo-nix-podcast" || exp.title?.toLowerCase().includes("podcast") ? "Book Podcast" : "Book Pass")}
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>

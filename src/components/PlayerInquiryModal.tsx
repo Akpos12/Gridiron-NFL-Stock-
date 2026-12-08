@@ -558,21 +558,21 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         rfidCode: rfidCode,
         securitySignature: isPublicCeeDeeMeetGreet
           ? `SHA-256 CEEDEE LAMB PUBLIC MEET & GREET PASS ($${finalPrice})`
-          : "SHA-256 MEET & GREET INVITATION REQUEST ($50)",
+          : "SHA-256 MEET & GREET ENQUIRY REQUEST ($50)",
         experienceId: isPublicCeeDeeMeetGreet ? "exp-ceedee-public-dec26" : "exp-player-inquiry-session",
         gameId: isPublicCeeDeeMeetGreet ? "exp-ceedee-public-dec26" : "exp-player-inquiry-session",
         experienceTitle: isPublicCeeDeeMeetGreet
           ? "CEEDÉE LAMB PUBLIC MEET & GREET — DECEMBER 26TH"
-          : `MEET & GREET INVITATION REQUEST: ${targetPlayerName.toUpperCase()} (${selectedTeam.city} ${selectedTeam.name})`,
+          : `MEET & GREET ENQUIRY REQUEST: ${targetPlayerName.toUpperCase()} (${selectedTeam.city} ${selectedTeam.name})`,
         gameName: isPublicCeeDeeMeetGreet
           ? "CeeDee Lamb Public Meet & Greet · December 26th"
-          : `Player Meet & Greet Invitation: ${targetPlayerName}`,
+          : `Player Meet & Greet Enquiry: ${targetPlayerName}`,
         eventTitle: isPublicCeeDeeMeetGreet
           ? "CeeDee Lamb Public Meet & Greet · AT&T Stadium, Arlington, TX"
-          : `Player Meet & Greet Invitation: ${targetPlayerName}`,
+          : `Player Meet & Greet Enquiry: ${targetPlayerName}`,
         itemName: isPublicCeeDeeMeetGreet
           ? `CeeDee Lamb Public Meet & Greet — December 26th · AT&T Stadium ($${ticketBasePrice}${includeSignedJersey ? ` + Exclusive Signed CeeDee Lamb Jersey · Combined $${CEEDEE_COMBINED_BUNDLE_USD}` : ""})`
-          : `Meet & Greet Invitation Request (${targetPlayerName}) - $50 ($25 Coordination + $25 BGCA Support)`,
+          : `Meet & Greet Enquiry Fee (${targetPlayerName}) - $50 ($25 Coordination + $25 BGCA Support)`,
         experienceType: isPublicCeeDeeMeetGreet ? "meet_greet" : "player_inquiry",
         player: targetPlayerName,
         favoritePlayer: targetPlayerName,
@@ -590,10 +590,10 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         displayDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Pending Control Room Approval",
         formattedDate: isPublicCeeDeeMeetGreet ? "December 26th" : "Awaiting Control Room Verification",
         time: isPublicCeeDeeMeetGreet ? "Doors Open · Public Meet & Greet" : "Priority Concierge Review",
-        timeSlot: isPublicCeeDeeMeetGreet ? "December 26th Public Access" : "Next Invite Notification",
+        timeSlot: isPublicCeeDeeMeetGreet ? "December 26th Public Access" : "Next Opportunity Notification",
         admissionTime: isPublicCeeDeeMeetGreet ? "December 26th" : "Pass Issued Upon Control Room Approval",
         tier: "standard",
-        tierName: isPublicCeeDeeMeetGreet ? "PUBLIC MEET & GREET ADMISSION" : "MEET & GREET INVITATION REQUEST",
+        tierName: isPublicCeeDeeMeetGreet ? "PUBLIC MEET & GREET ADMISSION" : "MEET & GREET ENQUIRY FEE",
         seatDetails: isPublicCeeDeeMeetGreet
           ? `AT&T Stadium · Arlington, Texas · December 26th · Delivery: ${email.trim()}${includeSignedJersey ? ` · Add-On: Exclusive Signed CeeDee Lamb Jersey ($${CEEDEE_SIGNED_JERSEY_ADDON_USD})` : ""}`
           : `Requested Player: ${targetPlayerName} · Preferred Contact: ${platformName} (${resolvedContact})`,
@@ -827,7 +827,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-sky-400" />
               {isPublicCeeDeeMeetGreet
                 ? "CeeDee Lamb Public Meet & Greet · December 26th"
-                : "Meet & Greet Invitation Request"}
+                : "$50 Enquiry Fee"}
             </span>
             <span aria-hidden="true" className="text-zinc-600">·</span>
             <span className="inline-flex items-center gap-1.5 font-mono text-white">
@@ -852,14 +852,14 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
               </>
             ) : (
               <>
-                GET AN INVITATION TO YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR JUST <span className="text-sky-400">$50</span>
+                SUBMIT AN ENQUIRY FOR YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR <span className="text-sky-400">$50</span>
               </>
             )}
           </h3>
           <p className="text-xs text-zinc-300 mt-1.5 max-w-lg font-medium leading-relaxed">
             {isPublicCeeDeeMeetGreet
               ? "Enter your Full Name and Gmail Address below to proceed immediately to checkout for December 26th at AT&T Stadium, Arlington, Texas."
-              : "Your favorite player could be closer than you think! Submit your request for an opportunity to attend an exclusive meet-and-greet experience with the player you admire. Invitations are subject to player availability, confirmed events, and authorized arrangements — a direct message will be sent to you for the next available invite."}
+              : "The $50 covers the enquiry only. Ticket price is separate. Submit your enquiry for an opportunity to attend an exclusive meet-and-greet experience with the player you admire — a direct message will be sent to you for the next available opportunity."}
           </p>
 
           {/* Mode Switcher: New Inquiry vs Already Started? Check Awaiting Details */}
@@ -1577,19 +1577,19 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Transparent $50 Invitation Fee & Charitable Allocation Disclosure */}
+                  {/* Transparent $50 Enquiry Fee & Charitable Allocation Disclosure */}
                   <div className="p-5 bg-gradient-to-br from-[#050816] via-[#08112B] to-[#03050C] rounded-3xl border border-[#013369]/60 space-y-4">
                     <div className="space-y-2">
                       <span className="text-[10px] font-black uppercase text-sky-400 tracking-wider inline-flex items-center gap-1.5">
                         <HeartHandshake className="w-3.5 h-3.5 text-sky-400" />
-                        Invitation Process &amp; Transparent $50 Breakdown
+                        Enquiry Process &amp; Transparent $50 Breakdown
                       </span>
                       <h4 className="text-sm font-black uppercase tracking-tight text-white">
                         $25.00 Concierge Coordination Fee + $25.00 Charitable Allocation
                       </h4>
                       <p className="text-xs text-zinc-300 font-medium leading-relaxed">
-                        Every <strong className="text-white">$50</strong> invitation request includes a <strong className="text-white">$25.00</strong> coordination and processing fee plus a <strong className="text-emerald-400">$25.00</strong> contribution earmarked toward{" "}
-                        <strong className="text-white">{CHARITY_ALLOCATION.beneficiary}</strong> youth education and mentorship initiatives. Invitations remain subject to player availability, confirmed events, and authorized arrangements, and our team will message you for the next available invite.
+                        Every <strong className="text-white">$50</strong> enquiry fee covers the enquiry only (ticket price is separate) and includes a <strong className="text-white">$25.00</strong> coordination and processing fee plus a <strong className="text-emerald-400">$25.00</strong> contribution earmarked toward{" "}
+                        <strong className="text-white">{CHARITY_ALLOCATION.beneficiary}</strong> youth education and mentorship initiatives. Enquiries remain subject to player availability, confirmed events, and authorized arrangements, and our team will message you for the next available opportunity.
                       </p>
                     </div>
 
@@ -1719,7 +1719,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         ? includeSignedJersey
                           ? "Combined Ticket + Signed Jersey"
                           : "General Ticket Price"
-                        : "Invitation Fee"}
+                        : "$50 Enquiry Fee"}
                     </span>
                     <span className="text-xl font-mono font-black text-emerald-300 tabular-nums">
                       ${finalPrice.toFixed(2)} USD

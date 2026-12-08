@@ -3135,6 +3135,8 @@ const AdminPortal = ({ user }: { user: any }) => {
               o.experienceType === "player_inquiry" ||
               String(o.experienceTitle || "").toLowerCase().includes("meet & greet") ||
               String(o.experienceTitle || "").toLowerCase().includes("invitation") ||
+              String(o.experienceTitle || "").toLowerCase().includes("enquiry") ||
+              Number(o.totalPrice || o.price || 0) === 50 ||
               Number(o.totalPrice || o.price || 0) === 100
             );
             const verifiedInvitationCount = invitationOrders.filter((o: any) =>
@@ -3158,16 +3160,16 @@ const AdminPortal = ({ user }: { user: any }) => {
                       Contribution Earmarks &amp; Disbursement Audit Ledger
                     </h3>
                     <p className="text-xs text-zinc-400 mt-1 max-w-2xl">
-                      Track ${CHARITY_ALLOCATION.charitableContributionUsd}.00 per verified $50 Meet &amp; Greet Invitation (${CHARITY_ALLOCATION.coordinationFeeUsd}.00 coordination fee / ${CHARITY_ALLOCATION.charitableContributionUsd}.00 BGCA allocation) and publish verified monthly transfers to the public ledger.
+                      Track ${CHARITY_ALLOCATION.charitableContributionUsd}.00 per verified $50 Enquiry Fee (${CHARITY_ALLOCATION.coordinationFeeUsd}.00 coordination fee / ${CHARITY_ALLOCATION.charitableContributionUsd}.00 BGCA allocation) and publish verified monthly transfers to the public ledger.
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="p-5 rounded-2xl bg-[#03050C] border border-white/10">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Verified $50 Invitations</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Verified $50 Enquiries</p>
                     <p className="text-2xl font-mono font-bold text-white mt-1">{verifiedInvitationCount}</p>
-                    <p className="text-[11px] text-zinc-500 mt-1">{invitationOrders.length} total invitation orders</p>
+                    <p className="text-[11px] text-zinc-500 mt-1">{invitationOrders.length} total enquiry orders</p>
                   </div>
                   <div className="p-5 rounded-2xl bg-[#03050C] border border-[#013369]/60">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-sky-400">Auto-Earmarked ($25/ea)</p>
@@ -6923,7 +6925,7 @@ export default function App() {
                     <span className="text-sm font-bold text-white">{CHARITY_ALLOCATION.operatorLegalName}</span>
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    {CHARITY_ALLOCATION.websiteDomain} is operated by {CHARITY_ALLOCATION.operatorLegalName}. Each $50 Meet &amp; Greet Invitation includes a ${CHARITY_ALLOCATION.coordinationFeeUsd}.00 coordination fee and a ${CHARITY_ALLOCATION.charitableContributionUsd}.00 charitable contribution toward {CHARITY_ALLOCATION.beneficiary}.
+                    {CHARITY_ALLOCATION.websiteDomain} is operated by {CHARITY_ALLOCATION.operatorLegalName}. Each $50 Enquiry Fee includes a ${CHARITY_ALLOCATION.coordinationFeeUsd}.00 coordination fee and a ${CHARITY_ALLOCATION.charitableContributionUsd}.00 charitable contribution toward {CHARITY_ALLOCATION.beneficiary}.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
