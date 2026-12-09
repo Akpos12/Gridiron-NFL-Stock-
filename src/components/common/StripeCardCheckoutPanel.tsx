@@ -207,7 +207,7 @@ export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = (
             player_name: playerName || "",
             customer_phone: customerPhone || "",
             apple_pay_discount: applePayDiscountApplied ? "5%" : "none",
-            signed_jersey_addon: signedJerseyIncluded ? "included_$300" : "none",
+            signed_jersey_addon: signedJerseyIncluded ? "all_in_450" : "none",
             charity_beneficiary: CHARITY_ALLOCATION.beneficiary,
             charity_allocation_usd: isCharityEligible
               ? String(CHARITY_ALLOCATION.charitableContributionUsd)
@@ -426,8 +426,8 @@ export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = (
 
           {signedJerseyIncluded && (
             <div className="border-t border-white/10 pt-2.5 flex items-center justify-between text-xs">
-              <span className="text-sky-200 font-semibold">Exclusive Signed CeeDee Lamb Jersey</span>
-              <span className="font-mono text-white font-semibold">+$300.00</span>
+              <span className="text-sky-200 font-semibold">All-In / Combined (Signed Jersey + Pro Photo)</span>
+              <span className="font-mono text-white font-semibold">+$250.00</span>
             </div>
           )}
 

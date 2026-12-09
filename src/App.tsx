@@ -6621,7 +6621,7 @@ export default function App() {
                         CEEDÉE LAMB PUBLIC MEET &amp; GREET
                       </h3>
                       <p className="text-xs sm:text-sm text-[#E2E8F0] max-w-xl leading-relaxed">
-                        Get ready for an unforgettable fan experience! Join us on December 26th at AT&amp;T Stadium in Arlington, Texas for an exclusive opportunity to meet CeeDee Lamb in person. General Ticket: $200 · Signed Jersey: $300 · Combined: $450.
+                        Get ready for an unforgettable fan experience! Headlined by CeeDee Lamb with special guest Dallas Cowboys players and Dallas Cowboys Cheerleaders on December 26th at AT&amp;T Stadium (11:00am–3:00pm, Club Level). General Admission: $200 · All-In / Combined (Signed Jersey + Pro Photo): $450. Limited to 75 attendees — non-ticketed family may watch &amp; take pictures, but a ticket is required to interact. Game ticket not included.
                       </p>
                       <p className="text-xs font-bold text-[#E2E8F0] line-through decoration-rose-400/90">
                         Early bird — $100 · 25 tickets · SOLD OUT

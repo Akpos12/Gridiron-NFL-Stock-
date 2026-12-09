@@ -315,7 +315,6 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 }) => {
   const [showcaseFilter, setShowcaseFilter] = useState<"all" | "meet_greet" | "stadium_tour" | "memorabilia">("all");
   const [charityRecords, setCharityRecords] = useState<CharityRecordEntry[]>([]);
-  const [includeJerseyAddon, setIncludeJerseyAddon] = useState(false);
 
   // Top-of-page Custom Player Inquiry Quick Form State
   const [cardMode, setCardMode] = useState<"new" | "check_existing">("new");
@@ -554,7 +553,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </h1>
 
                   <p className="text-sm sm:text-base lg:text-lg text-zinc-200 leading-relaxed max-w-2xl font-medium">
-                    Get ready for an unforgettable fan experience! Join us on December 26th for an exclusive opportunity to meet CeeDee Lamb in person.
+                    Get ready for an unforgettable fan experience! Headlined by CeeDee Lamb — plus special guest Dallas Cowboys players and Dallas Cowboys Cheerleaders — join us on December 26th at AT&amp;T Stadium.
                   </p>
 
                   {/* Event Details Row */}
@@ -588,13 +587,13 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
                     <div className="p-3.5 rounded-2xl bg-[#030712]/85 border border-[#60A5FA]/35">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD] block">
-                        Admission
+                        2 Ticket Options
                       </span>
                       <span className="font-mono text-lg font-black text-white mt-0.5 block">
-                        $200 Per Ticket.
+                        $200 · $450
                       </span>
-                      <span className="text-sm font-extrabold text-white mt-0.5 block">
-                        Admission to the meet &amp; greet only. Combined with signed jersey: $450.
+                      <span className="text-xs font-semibold text-[#CBD5E1] mt-0.5 block">
+                        General Admission or All-In w/ Signed Jersey. Game ticket not included.
                       </span>
                     </div>
                   </div>
@@ -602,83 +601,72 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   {/* Live Firestore Slot Availability & Countdown */}
                   <CeeDeeLiveAvailabilityBar variant="compact" />
 
-                  {/* Early-Bird Sold-Out Notice Above $200 Card */}
+                  {/* Early-Bird Sold-Out Notice Above 2 Ticket Cards */}
                   <div className="space-y-2">
                     <p className="text-xs font-bold text-[#E2E8F0] line-through decoration-rose-400/90">
                       Early bird — $100 · 25 tickets · SOLD OUT
                     </p>
 
-                    {/* Two-Column Public vs All-In Tier Cards */}
+                    {/* Two-Column General Admission ($200) vs All-In / Combined ($450) Tier Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
-                      {/* Card A: PUBLIC — $200 */}
+                      {/* Card A: GENERAL ADMISSION — $200 */}
                       <div className="h-full p-4 rounded-2xl bg-[#030712]/85 border border-white/15 flex flex-col justify-between space-y-4">
                         <div className="space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
                             <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
-                              PUBLIC — $200
+                              GENERAL ADMISSION — $200
                             </h3>
                             <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
                               Most Popular
                             </span>
                           </div>
-                        <ul className="space-y-1.5 text-xs text-[#CBD5E1] list-disc list-inside">
-                          <li>Group line format</li>
-                          <li>One photo with the player</li>
-                          <li>Signed 8x10 included</li>
-                          <li className="list-none pt-0.5">
-                            <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs text-[#E2E8F0] hover:text-white">
-                              <input
-                                type="checkbox"
-                                checked={includeJerseyAddon}
-                                onChange={(e) => setIncludeJerseyAddon(e.target.checked)}
-                                className="w-3.5 h-3.5 rounded border-white/30 bg-[#030712] accent-[#2563EB] cursor-pointer"
-                              />
-                              <span>Jersey add-on +$300</span>
-                            </label>
-                          </li>
-                          {includeJerseyAddon && <li>Pro photo emailed after</li>}
-                        </ul>
-                      </div>
-                      <a
-                        href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#08122B] hover:bg-[#10204A] text-white border border-[#60A5FA]/40 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                      >
-                        <span>SECURE YOUR SLOT — $200</span>
-                        <ArrowRight className="w-4 h-4 shrink-0" />
-                      </a>
-                    </div>
-
-                    {/* Card B: ALL-IN — $450 (Visually Stronger Top Tier) */}
-                    <div className="h-full p-4 rounded-2xl bg-gradient-to-br from-[#071638]/95 via-[#041029]/95 to-[#030712]/95 border border-[#60A5FA]/65 shadow-[0_14px_34px_-12px_rgba(37,99,235,0.45)] flex flex-col justify-between space-y-4">
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
-                            ALL-IN — $450
-                          </h3>
+                          <ul className="space-y-1.5 text-xs text-[#CBD5E1] list-disc list-inside">
+                            <li>CeeDee Lamb + guest Cowboys players &amp; Cheerleaders</li>
+                            <li>One photo op included (group line format)</li>
+                            <li>Signed 8x10 included</li>
+                            <li>Admission only — game ticket not included</li>
+                          </ul>
                         </div>
-                        <ul className="space-y-1.5 text-xs text-[#E2E8F0] list-disc list-inside">
-                          <li>Group line format</li>
-                          <li>One photo with the player</li>
-                          <li>Signed 8x10 included</li>
-                          <li>Signed jersey included</li>
-                          <li>Pro photo emailed after</li>
-                        </ul>
+                        <a
+                          href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#08122B] hover:bg-[#10204A] text-white border border-[#60A5FA]/40 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                        >
+                          <span>SECURE YOUR SLOT — $200</span>
+                          <ArrowRight className="w-4 h-4 shrink-0" />
+                        </a>
                       </div>
-                      <a
-                        href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/40 font-extrabold text-xs uppercase tracking-wider shadow-[0_14px_34px_-8px_rgba(29,78,216,0.6)] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                      >
-                        <span>SECURE YOUR SLOT — $450</span>
-                        <ArrowRight className="w-4 h-4 shrink-0" />
-                      </a>
+
+                      {/* Card B: ALL-IN / COMBINED — $450 (Visually Stronger Top Tier) */}
+                      <div className="h-full p-4 rounded-2xl bg-gradient-to-br from-[#071638]/95 via-[#041029]/95 to-[#030712]/95 border border-[#60A5FA]/65 shadow-[0_14px_34px_-12px_rgba(37,99,235,0.45)] flex flex-col justify-between space-y-4">
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
+                              ALL-IN / COMBINED — $450
+                            </h3>
+                          </div>
+                          <ul className="space-y-1.5 text-xs text-[#E2E8F0] list-disc list-inside">
+                            <li>CeeDee Lamb + guest Cowboys players &amp; Cheerleaders</li>
+                            <li>One photo op &amp; signed 8x10 included</li>
+                            <li>CeeDee Lamb signed jersey included</li>
+                            <li>Pro photo emailed after</li>
+                            <li>Admission only — game ticket not included</li>
+                          </ul>
+                        </div>
+                        <a
+                          href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/40 font-extrabold text-xs uppercase tracking-wider shadow-[0_14px_34px_-8px_rgba(29,78,216,0.6)] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                        >
+                          <span>SECURE YOUR SLOT — $450</span>
+                          <ArrowRight className="w-4 h-4 shrink-0" />
+                        </a>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
                 <div className="space-y-3 pt-1">
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -716,8 +704,8 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </p>
                   </div>
 
-                  <p className="text-xs text-[#B0B7BC] font-medium">
-                    Slots are limited. General Ticket: $200 · Signed Jersey: $300 · Combined Ticket + Signed Jersey: $450.
+                  <p className="text-xs text-[#B0B7BC] font-medium leading-relaxed">
+                    Limited to 75 attendees ($100 early bird sold out — 50 slots remaining). Non-ticketed family may watch and take pictures from the viewing area, but a valid ticket is required to interact with players or cheerleaders. Admission only — game ticket not included.
                   </p>
                 </div>
               </div>

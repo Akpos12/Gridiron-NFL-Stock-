@@ -130,7 +130,7 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
 
                   {/* Opening Description */}
                   <p className="text-sm sm:text-[15px] text-zinc-200 leading-relaxed font-medium">
-                    Get ready for an unforgettable fan experience! Join us on December 26th for an exclusive opportunity to meet CeeDee Lamb in person.
+                    Get ready for an unforgettable fan experience! Headlined by CeeDee Lamb — plus special guest Dallas Cowboys players and Dallas Cowboys Cheerleaders — join us on December 26th at AT&amp;T Stadium.
                   </p>
 
                   {/* Structured Event Specifications List */}
@@ -172,31 +172,37 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
                     </div>
 
                     <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm">
-                      <span className="inline-flex items-center gap-2 text-[#B0B7BC] font-semibold">
-                        <ShieldCheck className="w-4 h-4 text-[#60A5FA] shrink-0" />
-                        General Meet &amp; Greet Ticket
-                      </span>
-                      <span className="font-mono text-base font-black text-white text-right">
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center gap-2 text-white font-bold">
+                          <ShieldCheck className="w-4 h-4 text-[#60A5FA] shrink-0" />
+                          General Admission
+                        </span>
+                        <span className="text-[11px] text-[#B0B7BC] block pl-6">
+                          Meet &amp; greet entry + photo op + signed 8x10
+                        </span>
+                      </div>
+                      <span className="font-mono text-base font-black text-white text-right shrink-0">
                         $200
                       </span>
                     </div>
 
-                    <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
-                      <span className="text-[#B0B7BC] font-semibold">
-                        Exclusive Signed CeeDee Lamb Jersey
-                      </span>
-                      <span className="font-mono font-bold text-[#93C5FD] text-right">
-                        $300
+                    <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm">
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center gap-2 text-white font-bold">
+                          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                          All-In / Combined
+                        </span>
+                        <span className="text-[11px] text-[#B0B7BC] block pl-6">
+                          Entry + photo op + signed 8x10 + CeeDee Lamb signed jersey + pro photo
+                        </span>
+                      </div>
+                      <span className="font-mono text-base font-black text-emerald-300 text-right shrink-0">
+                        $450
                       </span>
                     </div>
 
-                    <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
-                      <span className="text-[#B0B7BC] font-semibold">
-                        Combined Ticket + Signed Jersey
-                      </span>
-                      <span className="font-mono font-black text-emerald-300 text-right">
-                        Combined $450
-                      </span>
+                    <div className="px-4 py-2.5 text-[11px] text-[#CBD5E1] leading-relaxed">
+                      Limited to 75 attendees. Non-ticketed family may watch &amp; take pictures, but a valid ticket is required to interact with players or cheerleaders. Admission only — game ticket not included.
                     </div>
                   </div>
 
@@ -222,7 +228,7 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
                   <div className="flex items-center justify-between gap-3 text-[11px] text-[#94A3B8]">
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
-                      <span>AT&amp;T Stadium, Arlington TX · $200 Admission</span>
+                      <span>AT&amp;T Stadium · Club Level · $200 / $450</span>
                     </span>
                     <button
                       type="button"

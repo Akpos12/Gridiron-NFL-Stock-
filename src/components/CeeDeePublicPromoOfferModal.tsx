@@ -222,21 +222,21 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   CEEDÉE LAMB PUBLIC MEET &amp; GREET
                 </h2>
                 <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1.5 leading-relaxed max-w-2xl">
-                  In-person Cowboys fan event at AT&amp;T Stadium. Complete your pass registration securely by <strong className="text-white">Debit / Credit Card</strong> — instant entry confirmation, no account required.
+                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium. Choose between <strong className="text-white">General Admission ($200)</strong> or <strong className="text-white">All-In / Combined ($450)</strong>.
                 </p>
               </div>
 
               <CeeDeeLiveAvailabilityBar variant="compact" />
             </div>
 
-            {/* 2. Pass Rate & Optional Signed Jersey Add-On */}
+            {/* 2. Pass Rate & All-In / Combined Upgrade */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
               {/* Left: Admission Details */}
               <div className="md:col-span-5 rounded-2xl border border-[#7DD3FC]/30 bg-gradient-to-br from-[#07142E] to-[#030917] p-4 sm:p-5 flex flex-col justify-between gap-4">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD]">
-                      General Meet &amp; Greet Ticket
+                      General Admission
                     </span>
                     <span className="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-[10px] font-black uppercase text-sky-300">
                       Card Checkout
@@ -250,22 +250,22 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     <span className="text-xs font-bold text-[#94A3B8]">USD</span>
                   </div>
                   <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
-                    Includes confirmed December 26th meet &amp; greet entry at AT&amp;T Stadium. Pay securely via Visa, Mastercard, or Amex debit/credit card.
+                    Includes December 26th meet &amp; greet entry, photo op, and signed 8x10. Non-ticketed family may watch &amp; take pictures, but a ticket is required to interact. Game ticket not included.
                   </p>
                 </div>
 
                 <div className="pt-3 border-t border-white/10 space-y-1 text-[11px] text-[#94A3B8]">
                   <div className="flex items-center gap-2 text-[#E2E8F0]">
                     <Calendar className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
-                    <span>Friday, December 26th · In-Person</span>
+                    <span>Saturday, December 26, 2026 · 11:00am–3:00pm</span>
                   </div>
                   <div className="flex items-center gap-2 text-[#E2E8F0]">
                     <MapPin className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
-                    <span>AT&amp;T Stadium · Arlington, Texas</span>
+                    <span>AT&amp;T Stadium · Club Level, Arlington, TX</span>
                   </div>
                   <div className="flex items-center gap-2 text-[#E2E8F0]">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#7DD3FC] shrink-0" />
-                    <span>Instant checkout · No account needed</span>
+                    <span>Instant checkout · Limited to 75 attendees</span>
                   </div>
                 </div>
               </div>
@@ -290,18 +290,18 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   </div>
                   <div className="space-y-1.5 flex-1">
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD] block">
-                      Exclusive Signed Jersey · Combined Ticket + Jersey $450
+                      Option 2 · All-In / Combined Tier
                     </span>
                     <div className="flex items-baseline justify-between gap-2">
                       <h3 className="font-display font-black uppercase tracking-tight text-white text-base sm:text-lg leading-tight">
-                        Exclusive Signed CeeDee Lamb Jersey
+                        All-In / Combined Package
                       </h3>
                       <span className="font-mono font-black text-[#7DD3FC] text-sm shrink-0">
-                        ${CEEDEE_SIGNED_JERSEY_ADDON_USD}
+                        ${CEEDEE_COMBINED_BUNDLE_USD}
                       </span>
                     </div>
                     <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
-                      Authentic hand-signed Dallas Cowboys #88 jersey with certificate of authenticity ($300.00). Combined Ticket + Signed Jersey: $450.00 USD.
+                      Includes General Admission (entry, photo op &amp; signed 8x10) plus an authentic hand-signed CeeDee Lamb Dallas Cowboys #88 jersey &amp; pro photo emailed after ($450.00 USD total).
                     </p>
                   </div>
                 </div>
@@ -335,8 +335,8 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     </span>
                     <span className="text-xs font-extrabold tracking-tight truncate">
                       {includeJersey
-                        ? "Combined Ticket + Signed Jersey Selected ($450.00)"
-                        : "Add Exclusive Signed CeeDee Lamb Jersey (Combined $450.00)"}
+                        ? "All-In / Combined Selected ($450.00)"
+                        : "Upgrade to All-In / Combined ($450.00)"}
                     </span>
                   </div>
                   <span className="font-mono text-xs font-black text-[#7DD3FC] shrink-0 tabular-nums">

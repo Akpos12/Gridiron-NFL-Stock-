@@ -1247,13 +1247,13 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         <div className="min-w-0">
                           <span className="text-xs font-extrabold tracking-tight block">
                             {includeSignedJersey
-                              ? "Exclusive Signed CeeDee Lamb Jersey Added (Combined $450.00)"
-                              : "Add Exclusive Signed CeeDee Lamb Jersey"}
+                              ? "All-In / Combined Package Selected ($450.00)"
+                              : "Upgrade to All-In / Combined Package ($450.00)"}
                           </span>
                           <span className="text-[10px] text-zinc-400 block">
                             {includeSignedJersey
-                              ? "Combined Ticket + Signed Jersey: $450.00 USD ($300.00 Jersey Standalone · $50 Bundle Savings)"
-                              : "Exclusive Signed CeeDee Lamb Jersey ($300.00 standalone · Combined $450.00)"}
+                              ? "Includes General Admission + CeeDee Lamb signed jersey + pro photo emailed after"
+                              : "Includes General Admission ($200) + CeeDee Lamb signed jersey + pro photo emailed after"}
                           </span>
                         </div>
                       </div>

@@ -24,7 +24,7 @@ const DEFAULT_BANNERS: PromoBanner[] = [
     id: "promo-ceedee-dec26",
     title: "CEEDÉE LAMB PUBLIC MEET & GREET · DECEMBER 26TH · $200",
     subtitle: "AT&T STADIUM · ARLINGTON, TX · FEATURED PUBLIC EVENT",
-    description: "Get ready for an unforgettable fan experience! Join us on December 26th at AT&T Stadium in Arlington, TX for an exclusive opportunity to meet CeeDee Lamb in person. General Ticket: $200 · Signed Jersey: $300 · Combined: $450.",
+    description: "Get ready for an unforgettable fan experience! Headlined by CeeDee Lamb with special guest Cowboys players and Dallas Cowboys Cheerleaders on Dec 26 at AT&T Stadium ($100 Early Bird SOLD OUT). General Admission: $200 · All-In / Combined (Signed Jersey + Pro Photo): $450. Non-ticketed family may watch & take pictures (ticket required to interact); game ticket not included.",
     imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
     badge: "DEC 26 · AT&T STADIUM · $200",
     linkText: "SECURE YOUR SLOT ($200)",
