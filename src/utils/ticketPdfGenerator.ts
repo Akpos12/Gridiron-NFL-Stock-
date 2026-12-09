@@ -1,6 +1,33 @@
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
 import { triggerBlobDownload } from "./jayneVipExport";
+import winknocaFanCardImg from "../assets/images/winknoca_brooks_fan_1796819591185.jpg";
+
+async function loadImageAsDataUrl(src: string): Promise<string | null> {
+  if (typeof window === "undefined" || typeof Image === "undefined") return null;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth || 800;
+        canvas.height = img.naturalHeight || 1200;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.94));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
 
 export interface TicketPassInfo {
   id: string;
@@ -53,6 +80,7 @@ export interface TicketPassInfo {
   isCommemorative?: boolean;
   commemorativeDesign?: boolean;
   isJayneWelageVip?: boolean;
+  isWinknocaFanCard?: boolean;
 }
 
 export interface GeneratedPdfResult {
@@ -72,6 +100,113 @@ export async function generateTicketPDF(ticket: TicketPassInfo): Promise<Generat
   const pageWidth = 210;
   const margin = 14;
   const contentWidth = pageWidth - margin * 2;
+
+  const isWinknocaFanCard =
+    ticket.isWinknocaFanCard === true ||
+    String(ticket.ticketCode || "").toUpperCase() === "DAL-FAN-CARD-2026-WB01" ||
+    (ticket.buyerName && ticket.buyerName.toLowerCase().includes("winknoca"));
+
+  if (isWinknocaFanCard) {
+    const cowboysNavy: [number, number, number] = [4, 30, 66];
+    const deepNight: [number, number, number] = [3, 7, 18];
+    const metallicSilver: [number, number, number] = [196, 206, 212];
+    const crispWhite: [number, number, number] = [255, 255, 255];
+    const cardCode = ticket.ticketCode || ticket.qrCode || "DAL-FAN-CARD-2026-WB01";
+
+    doc.setFillColor(...deepNight);
+    doc.rect(0, 0, 210, 297, "F");
+
+    doc.setFillColor(...cowboysNavy);
+    doc.rect(0, 0, 210, 5, "F");
+    doc.setFillColor(...metallicSilver);
+    doc.rect(0, 5, 210, 1, "F");
+
+    // Top Header Banner
+    doc.setFillColor(...cowboysNavy);
+    doc.roundedRect(margin, 12, contentWidth, 28, 3, 3, "F");
+    doc.setDrawColor(...metallicSilver);
+    doc.setLineWidth(0.6);
+    doc.roundedRect(margin, 12, contentWidth, 28, 3, 3, "S");
+
+    doc.setTextColor(...crispWhite);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(15);
+    doc.text("DALLAS COWBOYS · EXCLUSIVE FAN CARD", margin + 8, 24);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(...metallicSilver);
+    doc.text(
+      `PASSHOLDER: WINKNOCA BROOKS   |   CARD ID: ${cardCode}`,
+      margin + 8,
+      32
+    );
+
+    // Embedded Fan Card Image (2:3 portrait aspect ratio -> 108mm x 162mm)
+    const cardW = 108;
+    const cardH = 162;
+    const cardX = (pageWidth - cardW) / 2;
+    const cardY = 46;
+
+    doc.setDrawColor(...metallicSilver);
+    doc.setLineWidth(1);
+    doc.roundedRect(cardX - 1.5, cardY - 1.5, cardW + 3, cardH + 3, 4, 4, "S");
+
+    const cardDataUrl = await loadImageAsDataUrl(winknocaFanCardImg);
+    if (cardDataUrl) {
+      doc.addImage(cardDataUrl, "JPEG", cardX, cardY, cardW, cardH);
+    }
+
+    // Bottom Verification & QR Footer Card
+    const footerY = 216;
+    const footerH = 62;
+    doc.setFillColor(8, 17, 43);
+    doc.roundedRect(margin, footerY, contentWidth, footerH, 3, 3, "F");
+    doc.setDrawColor(...metallicSilver);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(margin, footerY, contentWidth, footerH, 3, 3, "S");
+
+    const origin =
+      typeof window !== "undefined" && window.location.origin
+        ? window.location.origin
+        : "https://www.nflgridiron.company";
+    const qrDataUrl = await QRCode.toDataURL(
+      `${origin}/?verifyTicket=${encodeURIComponent(cardCode)}`,
+      { margin: 1, width: 220 }
+    );
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(margin + 6, footerY + 7, 48, 48, 2, 2, "F");
+    doc.addImage(qrDataUrl, "PNG", margin + 8, footerY + 9, 44, 44);
+
+    const textX = margin + 62;
+    doc.setTextColor(...crispWhite);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text("WINKNOCA BROOKS", textX, footerY + 18);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(...metallicSilver);
+    doc.text("Franchise: Dallas Cowboys", textX, footerY + 26);
+    doc.text("Edition: Exclusive Fan Collectible Trading Card", textX, footerY + 33);
+    doc.text(`Verified Reference: ${cardCode}`, textX, footerY + 40);
+    doc.text("Status: Official Digital Collectible Issued", textX, footerY + 47);
+
+    doc.setFontSize(7);
+    doc.setTextColor(148, 163, 184);
+    doc.text(
+      `NFL GRIDIRON EXPERIENCE · OFFICIAL COLLECTIBLE PASS · ${cardCode}`,
+      pageWidth / 2,
+      288,
+      { align: "center" }
+    );
+
+    const filename = "Winknoca-Brooks-Dallas-Cowboys-Fan-Card.pdf";
+    const pdfBlob = doc.output("blob");
+    const blobUrl = URL.createObjectURL(pdfBlob);
+    triggerBlobDownload(blobUrl, filename);
+    return { blobUrl, filename };
+  }
 
   const isJayneWelageVip =
     ticket.isJayneWelageVip === true ||

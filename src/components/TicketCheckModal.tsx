@@ -58,6 +58,7 @@ import {
   PaymentMethodType
 } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
+import winknocaFanCardImg from "../assets/images/winknoca_brooks_fan_1796819591185.jpg";
 
 interface TicketCheckModalProps {
   isOpen: boolean;
@@ -371,6 +372,40 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
     commemorativeImageUrl: "/images/seahawks_vip_ticket_isolated.png"
   };
 
+  const WINKNOCA_FAN_CARD_DATA = {
+    id: "DAL-FAN-CARD-2026-WB01",
+    orderId: "DAL-FAN-CARD-2026-WB01",
+    refCode: "DAL-FAN-CARD-2026-WB01",
+    ticketCode: "DAL-FAN-CARD-2026-WB01",
+    qrCode: "DAL-FAN-CARD-2026-WB01",
+    buyerName: "Winknoca Brooks",
+    senderName: "Winknoca Brooks",
+    userEmail: "winknoca.brooks@nflgridiron.company",
+    buyerEmail: "winknoca.brooks@nflgridiron.company",
+    homeTeam: "Dallas Cowboys",
+    awayTeam: "Exclusive Fan Edition",
+    gameName: "Dallas Cowboys Exclusive Fan Trading Card",
+    eventTitle: "Winknoca Brooks · Dallas Cowboys Fan Card",
+    experienceTitle: "Winknoca Brooks · Exclusive Dallas Cowboys Fan Card",
+    date: "2026 Season Collectible",
+    time: "Instant Digital Download",
+    timeSlot: "Verified Digital Collector Card",
+    stadium: "AT&T Stadium",
+    city: "Arlington, Texas",
+    venue: "AT&T Stadium · Arlington, Texas",
+    price: 0,
+    totalAmount: 0,
+    totalPrice: 0,
+    quantity: 1,
+    tier: "EXCLUSIVE FAN EDITION",
+    category: "Fan Trading Card",
+    seatDetails: "Official Collectible Card · WINKNOCA BROOKS",
+    status: "approved",
+    isApproved: true,
+    isWinknocaFanCard: true,
+    fanCardImageUrl: winknocaFanCardImg,
+  };
+
   const performSearch = async (queryText: string) => {
     const term = queryText.trim();
     if (!term) return;
@@ -411,6 +446,22 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
       if (isJayneMatch) {
         resultsMap.set(JAYNE_WELAGE_PASS_DATA.id, JAYNE_WELAGE_PASS_DATA);
+      }
+
+      // Check if searched query corresponds to Winknoca Brooks Dallas Cowboys Fan Card
+      const isWinknocaMatch =
+        termLower.includes("winknoca") ||
+        termLower.includes("brooks") ||
+        termLower.includes("wb01") ||
+        termLower.includes("dal-fan") ||
+        termLower.includes("fan card") ||
+        termLower.includes("cowboys") ||
+        termLower.includes("dallas") ||
+        "winknoca.brooks@nflgridiron.company".includes(termLower) ||
+        "dal-fan-card-2026-wb01".includes(termLower);
+
+      if (isWinknocaMatch) {
+        resultsMap.set(WINKNOCA_FAN_CARD_DATA.id, WINKNOCA_FAN_CARD_DATA);
       }
 
       const mergeResult = (docId: string, data: any) => {
@@ -797,6 +848,11 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
   const handleDownloadPdf = async (t: any) => {
     setDownloadingId(t.id);
     try {
+      const isWinknocaFanCard =
+        t.isWinknocaFanCard === true ||
+        String(t.ticketCode || "").toUpperCase() === "DAL-FAN-CARD-2026-WB01" ||
+        (t.buyerName && t.buyerName.toLowerCase().includes("winknoca"));
+
       const isJayneWelageVip =
         t.isJayneWelageVip === true ||
         String(t.ticketCode || "").toUpperCase() === "MV-VIP-2027-JW01" ||
@@ -805,6 +861,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
       const isStockholder =
         !isJayneWelageVip &&
+        !isWinknocaFanCard &&
         (t.isStockholder === true ||
           t.isShareholder === true ||
           t.tier === "stockholder_vip" ||
@@ -825,8 +882,10 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         city: t.city || "United States",
         date: t.date || (isStockholder ? "TBD (Schedule Announcement Pending)" : "Scheduled Date"),
         time: t.timeSlot || t.time || (isStockholder ? "TBA (Stockholder Briefing Notice)" : "Event Kickoff"),
-        isDateTbd: !isJayneWelageVip && (t.isDateTbd || !t.date || t.date.toLowerCase().includes("tbd")),
-        tier: isJayneWelageVip
+        isDateTbd: !isJayneWelageVip && !isWinknocaFanCard && (t.isDateTbd || !t.date || t.date.toLowerCase().includes("tbd")),
+        tier: isWinknocaFanCard
+          ? "EXCLUSIVE FAN EDITION"
+          : isJayneWelageVip
           ? "EXCLUSIVE VIP GUEST"
           : isStockholder
           ? "FRANCHISE STOCKHOLDER VIP"
@@ -835,17 +894,18 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         guestsCount: t.guestsCount || t.quantity || 1,
         sidelinePassCount: t.sidelinePassCount,
         sidelinePassTotal: t.sidelinePassTotal,
-        totalAmount: isStockholder || isJayneWelageVip ? 0 : (t.totalPrice || t.totalAmount || 0),
-        totalPrice: isStockholder || isJayneWelageVip ? 0 : (t.totalPrice || t.totalAmount || 0),
+        totalAmount: isStockholder || isJayneWelageVip || isWinknocaFanCard ? 0 : (t.totalPrice || t.totalAmount || 0),
+        totalPrice: isStockholder || isJayneWelageVip || isWinknocaFanCard ? 0 : (t.totalPrice || t.totalAmount || 0),
         isStockholder: isStockholder,
         isShareholder: isStockholder,
         isJayneWelageVip: isJayneWelageVip,
+        isWinknocaFanCard: isWinknocaFanCard,
         stockholderTitle: t.stockholderTitle || (isStockholder ? "Franchise Shareholder & Team Stock Investor" : undefined),
         buyerName: t.buyerName || t.senderName || "VIP Passholder",
         buyerEmail: t.buyerEmail || t.userEmail || "",
         buyerPhone: t.buyerPhone || "",
-        status: isJayneWelageVip ? "approved" : t.status === "completed" ? "approved" : t.status,
-        isApproved: isJayneWelageVip || t.status === "approved" || t.status === "confirmed" || t.status === "completed" || t.isApproved === true,
+        status: isJayneWelageVip || isWinknocaFanCard ? "approved" : t.status === "completed" ? "approved" : t.status,
+        isApproved: isJayneWelageVip || isWinknocaFanCard || t.status === "approved" || t.status === "confirmed" || t.status === "completed" || t.isApproved === true,
         approvedAt: t.approvedAt,
         approvedBy: t.approvedBy || (isStockholder ? "NFL Gridiron Executive Treasury & Investor Relations" : "NFL Gridiron Box Office Management"),
       };
@@ -973,33 +1033,91 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
               </p>
             </div>
           ) : tickets.length === 0 ? (
-            <div className="py-12 text-center max-w-md mx-auto space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-zinc-900 border border-white/5 flex items-center justify-center mx-auto text-zinc-500">
-                <Ticket className="w-7 h-7" />
-              </div>
-              <div>
-                <h4 className="text-sm font-black uppercase text-white">
-                  {hasSearched ? "No Matching Records Found" : "Search Orders & Payment Requests"}
-                </h4>
-                <p className="text-xs text-zinc-400 mt-1">
-                  {hasSearched
-                    ? "We couldn't locate any orders or payment requests matching that email, name, or reference ID. Please double-check your spelling or contact Support."
-                    : "Enter the email address, name, or Reference ID you used during checkout to check approval status, view assigned vendor payment credentials, or download your pass."}
-                </p>
+            <div className="space-y-6">
+              {/* Featured Fan Trading Card Ready to Download */}
+              <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-[#041E42]/80 via-[#08122B] to-zinc-950 border border-[#C4CED4]/30 shadow-2xl flex flex-col sm:flex-row items-center gap-5">
+                <div className="w-28 sm:w-32 aspect-[2/3] rounded-2xl overflow-hidden border border-[#C4CED4]/50 shadow-xl shrink-0 bg-[#030712]">
+                  <img
+                    src={winknocaFanCardImg}
+                    alt="Winknoca Brooks Dallas Cowboys Exclusive Fan Trading Card"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="flex-1 text-center sm:text-left space-y-2.5 min-w-0">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#041E42] border border-[#C4CED4]/40 text-[9px] font-black uppercase tracking-widest text-[#C4CED4]">
+                    <Sparkles className="w-3 h-3 text-sky-400" />
+                    Dallas Cowboys · Exclusive Fan Card Ready
+                  </span>
+                  <h4 className="text-base sm:text-lg font-black uppercase tracking-tight text-white">
+                    WINKNOCA BROOKS — Fan Trading Card
+                  </h4>
+                  <p className="text-xs text-zinc-300 leading-relaxed max-w-xl">
+                    Your custom Dallas Cowboys collectible fan card is ready. View it with your verified QR pass or download it immediately in JPG or PDF format.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1">
+                    <a
+                      href={winknocaFanCardImg}
+                      download="Winknoca-Brooks-Dallas-Cowboys-Fan-Card.jpg"
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition-all"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Download Fan Card (JPG)</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPdf(WINKNOCA_FAN_CARD_DATA)}
+                      disabled={downloadingId === WINKNOCA_FAN_CARD_DATA.id}
+                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>
+                        {downloadingId === WINKNOCA_FAN_CARD_DATA.id ? "Generating PDF..." : "Download Pass (PDF)"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTickets([WINKNOCA_FAN_CARD_DATA]);
+                        setSelectedTicket(WINKNOCA_FAN_CARD_DATA);
+                        setHasSearched(true);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-200 hover:text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                    >
+                      <Eye className="w-4 h-4 text-sky-400" />
+                      <span>Preview Pass</span>
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              {onOpenLiveChat && (
-                <button
-                  onClick={() => {
-                    onClose();
-                    onOpenLiveChat(searchQuery);
-                  }}
-                  className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-blue-400 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 mx-auto transition-colors border border-white/5"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Contact Box Office / Support</span>
-                </button>
-              )}
+              <div className="py-6 text-center max-w-md mx-auto space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-zinc-900 border border-white/5 flex items-center justify-center mx-auto text-zinc-500">
+                  <Ticket className="w-6 h-6" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-black uppercase text-white">
+                    {hasSearched ? "No Matching Order Records Found" : "Search Orders & Payment Requests"}
+                  </h4>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    {hasSearched
+                      ? "We couldn't locate any orders or payment requests matching that email, name, or reference ID. Please double-check your spelling or contact Support."
+                      : "Enter the email address, name, or Reference ID you used during checkout to check approval status, view assigned vendor payment credentials, or download your pass."}
+                  </p>
+                </div>
+
+                {onOpenLiveChat && (
+                  <button
+                    onClick={() => {
+                      onClose();
+                      onOpenLiveChat(searchQuery);
+                    }}
+                    className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-blue-400 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 mx-auto transition-colors border border-white/5"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Contact Box Office / Support</span>
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1751,7 +1869,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               selectedTicket.status === "completed" ||
                               selectedTicket.isApproved === true ||
                               selectedTicket.isCommemorative ||
-                              selectedTicket.isJayneWelageVip
+                              selectedTicket.isJayneWelageVip ||
+                              selectedTicket.isWinknocaFanCard
                               ? "text-emerald-400 select-all"
                               : "text-amber-400"
                           )}
@@ -1761,7 +1880,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           selectedTicket.status === "completed" ||
                           selectedTicket.isApproved === true ||
                           selectedTicket.isCommemorative ||
-                          selectedTicket.isJayneWelageVip
+                          selectedTicket.isJayneWelageVip ||
+                          selectedTicket.isWinknocaFanCard
                             ? selectedTicket.ticketCode || selectedTicket.qrCode || `PASS-${String(selectedTicket.id || selectedTicket.orderId || "AUTH").slice(-8).toUpperCase()}`
                             : "LOCKED · PENDING CONTROL ROOM"}
                         </span>
@@ -1776,8 +1896,14 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                         (selectedTicket.buyerEmail && selectedTicket.buyerEmail.toLowerCase().includes("jayne_welage")) ||
                         (selectedTicket.buyerName && selectedTicket.buyerName.toLowerCase().includes("welage"));
 
+                      const isWinknocaCard =
+                        selectedTicket.isWinknocaFanCard === true ||
+                        String(selectedTicket.ticketCode || "").toUpperCase() === "DAL-FAN-CARD-2026-WB01" ||
+                        (selectedTicket.buyerName && selectedTicket.buyerName.toLowerCase().includes("winknoca"));
+
                       const isStockholder =
                         !isJayneVip &&
+                        !isWinknocaCard &&
                         (selectedTicket.isStockholder === true ||
                           selectedTicket.isShareholder === true ||
                           selectedTicket.tier === "stockholder_vip" ||
@@ -1786,6 +1912,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
                       const isDateTbd =
                         !isJayneVip &&
+                        !isWinknocaCard &&
                         (selectedTicket.isDateTbd ||
                           !selectedTicket.date ||
                           selectedTicket.date.toLowerCase().includes("tbd") ||
@@ -1857,9 +1984,15 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
                           <div>
                             <span className="text-[8px] font-black uppercase tracking-widest text-zinc-500">
-                              {isJayneVip ? "Invitation Status" : "Total Paid"}
+                              {isWinknocaCard ? "Collectible Status" : isJayneVip ? "Invitation Status" : "Total Paid"}
                             </span>
-                            {isJayneVip ? (
+                            {isWinknocaCard ? (
+                              <div className="mt-0.5">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-[#041E42] text-[#C4CED4] border border-[#C4CED4]/40">
+                                  Exclusive Fan Card · Issued
+                                </span>
+                              </div>
+                            ) : isJayneVip ? (
                               <div className="mt-0.5">
                                 <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-[#4F2683]/45 text-[#F6E27A] border border-[#D4AF37]/50">
                                   Black Tie Elegance · Confirmed
@@ -1879,6 +2012,37 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             )}
                           </div>
                         </div>
+
+                        {isWinknocaCard && (
+                          <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#041E42]/75 via-[#061329] to-zinc-950 border border-[#C4CED4]/35 flex flex-col sm:flex-row items-center gap-5">
+                            <div className="w-40 sm:w-44 aspect-[2/3] rounded-2xl overflow-hidden border-2 border-[#C4CED4]/60 shadow-2xl shrink-0 bg-[#030712]">
+                              <img
+                                src={winknocaFanCardImg}
+                                alt="Winknoca Brooks Dallas Cowboys Exclusive Fan Card"
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="flex-1 text-center sm:text-left space-y-3 min-w-0">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#041E42] border border-[#C4CED4]/40 text-[9px] font-black uppercase tracking-widest text-[#C4CED4]">
+                                Dallas Cowboys · Exclusive Fan Edition
+                              </span>
+                              <h5 className="text-base sm:text-lg font-black uppercase text-white">
+                                WINKNOCA BROOKS Collectible Card
+                              </h5>
+                              <p className="text-xs text-zinc-300 leading-relaxed">
+                                High-resolution collectible Dallas Cowboys trading card issued for <strong className="text-white">Winknoca Brooks</strong>. Download the card image directly or save the complete official PDF pass below.
+                              </p>
+                              <a
+                                href={winknocaFanCardImg}
+                                download="Winknoca-Brooks-Dallas-Cowboys-Fan-Card.jpg"
+                                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black text-xs font-black uppercase tracking-wider shadow-lg transition-all"
+                              >
+                                <Download className="w-4 h-4" />
+                                <span>Download Fan Card Image (JPG)</span>
+                              </a>
+                            </div>
+                          </div>
+                        )}
 
                         {selectedTicket.sidelinePassCount > 0 && (
                           <div className="mt-3 p-3 rounded-2xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-between">
@@ -2039,7 +2203,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                         selectedTicket.status === "completed" ||
                         selectedTicket.isApproved === true ||
                         selectedTicket.isCommemorative === true ||
-                        selectedTicket.isJayneWelageVip === true;
+                        selectedTicket.isJayneWelageVip === true ||
+                        selectedTicket.isWinknocaFanCard === true;
                       const passCodeVal =
                         selectedTicket.ticketCode ||
                         selectedTicket.qrCode ||
@@ -2221,6 +2386,17 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           </>
                         )}
 
+                        {selectedTicket.isWinknocaFanCard && (
+                          <a
+                            href={winknocaFanCardImg}
+                            download="Winknoca-Brooks-Dallas-Cowboys-Fan-Card.jpg"
+                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>Download Card (JPG)</span>
+                          </a>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => handleDownloadPdf(selectedTicket)}
@@ -2231,7 +2407,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               selectedTicket.status === "completed" ||
                               selectedTicket.isApproved === true ||
                               selectedTicket.isCommemorative ||
-                              selectedTicket.isJayneWelageVip
+                              selectedTicket.isJayneWelageVip ||
+                              selectedTicket.isWinknocaFanCard
                             ) || downloadingId === selectedTicket.id
                           }
                           className={cn(
@@ -2241,7 +2418,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               selectedTicket.status === "completed" ||
                               selectedTicket.isApproved === true ||
                               selectedTicket.isCommemorative ||
-                              selectedTicket.isJayneWelageVip
+                              selectedTicket.isJayneWelageVip ||
+                              selectedTicket.isWinknocaFanCard
                               ? "bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95"
                               : "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-white/5"
                           )}
@@ -2251,7 +2429,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             selectedTicket.status === "completed" ||
                             selectedTicket.isApproved === true ||
                             selectedTicket.isCommemorative ||
-                            selectedTicket.isJayneWelageVip
+                            selectedTicket.isJayneWelageVip ||
+                            selectedTicket.isWinknocaFanCard
                               ? "Download official vector PDF pass"
                               : "PDF download will unlock once Control Room confirms payment"
                           }
@@ -2265,7 +2444,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 selectedTicket.status === "completed" ||
                                 selectedTicket.isApproved === true ||
                                 selectedTicket.isCommemorative ||
-                                selectedTicket.isJayneWelageVip
+                                selectedTicket.isJayneWelageVip ||
+                                selectedTicket.isWinknocaFanCard
                               ? "Download Ticket (PDF)"
                               : "PDF Locked (Pending Control Room)"}
                           </span>
