@@ -41,7 +41,8 @@ import {
   subscribeToControlRoomPaymentPresets,
   buildAdminDetailsFromPresets,
   buildOnrampCheckoutUrl,
-  DEFAULT_VULTA_CARD_URL,
+  getCardCheckoutFallbackUrl,
+  isEnquiryFeePurchase,
   dispatchPaymentDetailsToSession,
   sendSessionMailMessage,
   markGuestMessagesAsRead,
@@ -743,7 +744,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
   );
   const presetFallbackDetails =
     livePresets && livePresets.autoDispatchEnabled !== false
-      ? buildAdminDetailsFromPresets(selectedMethod, livePresets)
+      ? buildAdminDetailsFromPresets(selectedMethod, livePresets, amount, itemTitle)
       : null;
   const details: AdminPaymentDetails | undefined | null = detailsMatchSelectedMethod
     ? rawDetails
@@ -791,21 +792,27 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       : selectedMethod.toUpperCase();
 
   const safeAmount = Number.isFinite(Number(amount)) ? Math.max(0, Number(amount)) : 0;
+  const fallbackCardUrl = getCardCheckoutFallbackUrl(safeAmount, itemTitle);
+  const isEnquiryCheckout = isEnquiryFeePurchase(safeAmount, itemTitle);
 
   const normalizeLegacyOnrampUrl = (rawUrl: string) => {
     const clean = rawUrl.trim();
-    if (!clean || /1pay\.cx|vulta\.one|ramp\.network|rampnetwork\.com|transak\.com|moonpay\.com/i.test(clean)) {
-      return DEFAULT_VULTA_CARD_URL;
+    if (
+      !clean ||
+      /1pay\.cx|vulta\.one|ramp\.network|rampnetwork\.com|transak\.com|moonpay\.com/i.test(clean) ||
+      (isEnquiryCheckout && /ceedee-lamb/i.test(clean))
+    ) {
+      return fallbackCardUrl;
     }
     return clean;
   };
 
   const resolvedOnramp =
     selectedMethod === "onramp" || selectedMethod === "card"
-      ? buildOnrampCheckoutUrl(livePresets, safeAmount) || {
+      ? buildOnrampCheckoutUrl(livePresets, safeAmount, itemTitle) || {
           url: details?.identifier?.trim().startsWith("http")
             ? normalizeLegacyOnrampUrl(details.identifier)
-            : DEFAULT_VULTA_CARD_URL,
+            : fallbackCardUrl,
           providerLabel: "Debit / Credit Card",
           walletAddress: "Verified Card Checkout",
           coinLabel: "USDC" as const,
@@ -813,7 +820,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
         }
       : null;
 
-  const cardCheckoutUrl = resolvedOnramp?.url || DEFAULT_VULTA_CARD_URL;
+  const cardCheckoutUrl = resolvedOnramp?.url || fallbackCardUrl;
 
   return (
     <div className="space-y-4">

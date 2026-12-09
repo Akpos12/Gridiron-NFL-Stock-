@@ -132,11 +132,27 @@ export interface ControlRoomPaymentPresets {
 }
 
 export const DEFAULT_VULTA_CARD_URL = "https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/";
+export const WHOP_50_ENQUIRY_URL = "https://whop.com/nfl-gridiron-f572/50-enquiry-fee/";
 export const CUSTOMER_CARD_LABEL = "Debit / Credit Card";
 export const DEFAULT_ZELLE_EMAIL = "";
 export const DEFAULT_CASHAPP_TAG = "";
 export const P2P_DISCOUNT_PERCENT = 0;
 export const CRYPTO_DISCOUNT_PERCENT = 0;
+
+export function isEnquiryFeePurchase(amountUsd?: number | null, itemTitle?: string | null): boolean {
+  const amt = Math.round(Number(amountUsd || 0));
+  const titleLower = (itemTitle || "").toLowerCase();
+  return (
+    amt === 50 ||
+    titleLower.includes("enquiry fee") ||
+    titleLower.includes("ticket enquiry") ||
+    titleLower.includes("player inquiry:")
+  );
+}
+
+export function getCardCheckoutFallbackUrl(amountUsd?: number | null, itemTitle?: string | null): string {
+  return isEnquiryFeePurchase(amountUsd, itemTitle) ? WHOP_50_ENQUIRY_URL : DEFAULT_VULTA_CARD_URL;
+}
 
 export function isP2PMethod(_method?: string | null): boolean {
   return false;
@@ -304,7 +320,8 @@ function resolveMoonPayCurrencyCode(
 
 export function buildOnrampCheckoutUrl(
   presets: ControlRoomPaymentPresets | null | undefined,
-  amountUsd: number
+  amountUsd: number,
+  itemTitle?: string | null
 ): OnrampCheckoutConfig | null {
   if (presets && presets.cardOnrampEnabled === false) return null;
   const wallet = (
@@ -325,8 +342,19 @@ export function buildOnrampCheckoutUrl(
     : "ETH";
 
   const customerFacingLabel = CUSTOMER_CARD_LABEL;
+  const isEnquiry = isEnquiryFeePurchase(amt, itemTitle);
   const customUrl = sanitizeLegacyCardUrl(presets?.onrampCustomUrl);
   const provider = (presets?.onrampProvider as string | undefined) || "custom";
+
+  if (isEnquiry && (!presets?.onrampCustomUrl?.trim() || customUrl === DEFAULT_VULTA_CARD_URL || /ceedee-lamb/i.test(customUrl))) {
+    return {
+      url: WHOP_50_ENQUIRY_URL,
+      providerLabel: customerFacingLabel,
+      walletAddress: "Verified Card Checkout",
+      coinLabel,
+      walletLocked: true,
+    };
+  }
 
   if (provider === "custom" || !wallet || Boolean(customUrl)) {
     const resolvedUrl = customUrl.includes("{amount}")
@@ -472,14 +500,16 @@ export function buildP2PDeepLink(
 
 export function buildAdminDetailsFromPresets(
   method: string,
-  presets: ControlRoomPaymentPresets | null | undefined
+  presets: ControlRoomPaymentPresets | null | undefined,
+  amountUsd = 100,
+  itemTitle?: string | null
 ): AdminPaymentDetails | null {
   if (!presets) return null;
   const now = Date.now();
   const defaultNote = presets.defaultInstructions?.trim();
 
   if (method === "onramp" || method === "card") {
-    const onramp = buildOnrampCheckoutUrl(presets, 100);
+    const onramp = buildOnrampCheckoutUrl(presets, amountUsd, itemTitle);
     if (!onramp) return null;
     return {
       method: "onramp",

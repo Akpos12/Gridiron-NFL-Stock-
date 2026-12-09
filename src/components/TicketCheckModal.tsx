@@ -53,7 +53,8 @@ import {
   dispatchPaymentDetailsToSession,
   buildAdminDetailsFromPresets,
   getControlRoomPaymentPresets,
-  DEFAULT_VULTA_CARD_URL,
+  getCardCheckoutFallbackUrl,
+  isEnquiryFeePurchase,
   PaymentMethodType
 } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
@@ -1226,9 +1227,19 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           rawIdent.toLowerCase().includes("moonpay") ||
                           rawIdent.toLowerCase().includes("ramp") ||
                           rawIdent.startsWith("http");
-                        const cardHref = rawIdent.toLowerCase().includes("whop.com")
-                          ? rawIdent
-                          : DEFAULT_VULTA_CARD_URL;
+                        const ticketFallbackUrl = getCardCheckoutFallbackUrl(
+                          selectedTicket.amount,
+                          selectedTicket.itemTitle
+                        );
+                        const isEnquiryTicket = isEnquiryFeePurchase(
+                          selectedTicket.amount,
+                          selectedTicket.itemTitle
+                        );
+                        const cardHref =
+                          rawIdent.toLowerCase().includes("whop.com") &&
+                          !(isEnquiryTicket && /ceedee-lamb/i.test(rawIdent))
+                            ? rawIdent
+                            : ticketFallbackUrl;
                         const rawInstr = String(selectedTicket.adminPaymentDetails.instructions || "");
                         const cleanInstr = /1pay|whop|vulta|moonpay|ramp|transak|usdc|zelle|cash app|venmo|paypal|3%|5%/i.test(rawInstr)
                           ? "Complete your payment securely by card above, upload 1 payment receipt screenshot below, then click I Have Made the Payment."
@@ -1287,7 +1298,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   </span>
                                 </div>
                                 <a
-                                  href={DEFAULT_VULTA_CARD_URL}
+                                  href={cardHref}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="px-5 py-3 bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-110 text-white text-xs font-black uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shrink-0"

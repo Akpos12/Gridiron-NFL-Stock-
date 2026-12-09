@@ -10,7 +10,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import {
-  DEFAULT_VULTA_CARD_URL,
+  getCardCheckoutFallbackUrl,
   VisitorInquiryNoticeRecord,
   createOrUpdatePaymentSession,
   dispatchPaymentDetailsToSession,
@@ -56,7 +56,7 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
         paymentMethod: "onramp",
       });
 
-      const details = buildAdminDetailsFromPresets("onramp", presets);
+      const details = buildAdminDetailsFromPresets("onramp", presets, displayAmt, inquiry.itemTitle);
       if (details) {
         await dispatchPaymentDetailsToSession(inquiry.id, details).catch(() => {});
       }
@@ -157,7 +157,7 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
             {/* Action CTAs */}
             <div className="space-y-3 pt-1">
               <a
-                href={DEFAULT_VULTA_CARD_URL}
+                href={getCardCheckoutFallbackUrl(displayAmt, inquiry.itemTitle)}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => void handleSyncAndProceed(true)}

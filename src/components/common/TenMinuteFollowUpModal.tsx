@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   ExternalLink,
 } from "lucide-react";
-import { DEFAULT_VULTA_CARD_URL } from "../../services/paymentControlService";
+import { getCardCheckoutFallbackUrl } from "../../services/paymentControlService";
 
 interface TenMinuteFollowUpModalProps {
   isOpen: boolean;
@@ -126,7 +126,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
 
               <div className="pt-2 space-y-2.5">
                 <a
-                  href={DEFAULT_VULTA_CARD_URL}
+                  href={getCardCheckoutFallbackUrl(amount, itemTitle)}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => onSwitchToOnramp?.()}

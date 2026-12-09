@@ -17,7 +17,12 @@ import {
 } from "lucide-react";
 import { CHARITY_ALLOCATION } from "./GridironBrandMark";
 import { usePaymentAvailability } from "../../hooks/usePaymentAvailability";
-import { createOrUpdatePaymentSession, DEFAULT_VULTA_CARD_URL } from "../../services/paymentControlService";
+import {
+  createOrUpdatePaymentSession,
+  getCardCheckoutFallbackUrl,
+  isEnquiryFeePurchase,
+  WHOP_50_ENQUIRY_URL,
+} from "../../services/paymentControlService";
 
 export interface VerifiedStripePaymentReceipt {
   sessionId: string;
@@ -313,7 +318,7 @@ export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = (
         </div>
 
         <a
-          href={DEFAULT_VULTA_CARD_URL}
+          href={getCardCheckoutFallbackUrl(amountUsd, itemName)}
           target="_blank"
           rel="noopener noreferrer"
           className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-all shadow-lg"
@@ -481,7 +486,11 @@ export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = (
             </button>
           ) : (
             <a
-              href={presets?.cardPaymentLink?.trim() || "#"}
+              href={
+                isEnquiryFeePurchase(amountUsd, itemName)
+                  ? WHOP_50_ENQUIRY_URL
+                  : presets?.cardPaymentLink?.trim() || getCardCheckoutFallbackUrl(amountUsd, itemName)
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="w-full min-h-[52px] px-6 py-4 rounded-xl bg-gradient-to-r from-[#013369] via-[#1D4ED8] to-[#2563EB] hover:brightness-110 text-white font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2.5 shadow-[0_10px_30px_rgba(37,99,235,0.3)] border border-blue-400/25 transition-all cursor-pointer"

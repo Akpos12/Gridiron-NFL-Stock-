@@ -5,6 +5,9 @@ import { cn } from "../../lib/utils";
 export const CEEDEE_WHOP_CHECKOUT_URL =
   "https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/";
 
+export const ENQUIRY_WHOP_CHECKOUT_URL =
+  "https://whop.com/nfl-gridiron-f572/50-enquiry-fee/";
+
 interface WhopCheckoutButtonProps {
   className?: string;
   compact?: boolean;
