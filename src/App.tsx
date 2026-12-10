@@ -138,6 +138,11 @@ import { GridironBrandMark, CHARITY_ALLOCATION } from "./components/common/Gridi
 import stadiumVipImg from "./assets/images/stadium_vip_hospitality_1794821884684.jpg";
 import arenaMerchImg from "./assets/images/arena_shop_merch_1794821885880.jpg";
 import { syncApproveOrder, syncRejectOrder } from "./utils/orderSync";
+import {
+  CEEDEE_INVALIDATED_REASON,
+  isOrderInvalidated,
+  sanitizeOrderRecordForInvalidation,
+} from "./utils/ceedeeOrderInvalidation";
 
 // --- Constants ---
 const SHOP_ITEMS = {
@@ -2246,6 +2251,8 @@ const AdminPortal = ({ user }: { user: any }) => {
           target?._docId,
           target?.orderId,
           target?.bookingId,
+          target?.paymentSessionId,
+          target?.sessionId,
           String(id || "").replace(/^order-/i, ""),
           id && !/^order-/i.test(id) ? `order-${id}` : ""
         ]
@@ -2253,7 +2260,7 @@ const AdminPortal = ({ user }: { user: any }) => {
           .filter(Boolean)
       ));
 
-      for (const colName of ["store_orders", "bookings", "ticket_orders", "customer_inquiries"]) {
+      for (const colName of ["store_orders", "bookings", "ticket_orders", "customer_inquiries", "payment_sessions"]) {
         for (const cid of candidateIds) {
           deleteMap.set(`${colName}::${cid}`, { col: colName, docId: cid });
         }
@@ -2261,7 +2268,7 @@ const AdminPortal = ({ user }: { user: any }) => {
 
       await Promise.all(
         Array.from(deleteMap.values()).map(({ col, docId }) =>
-          deleteDoc(doc(db, col, docId))
+          deleteDoc(doc(db, col, docId)).catch(() => {})
         )
       );
 
@@ -2290,6 +2297,14 @@ const AdminPortal = ({ user }: { user: any }) => {
     try {
       setAdminLoading(true);
       const target = orders.find(o => o.id === orderId) || selectedOrderForReview || { id: orderId };
+      if (isOrderInvalidated(target)) {
+        setOrderActionFeedback({
+          text: CEEDEE_INVALIDATED_REASON,
+          type: 'error'
+        });
+        setTimeout(() => setOrderActionFeedback(null), 5000);
+        return;
+      }
       const result = await syncApproveOrder({
         item: target,
         issuedCode: customCode,
@@ -2706,11 +2721,13 @@ const AdminPortal = ({ user }: { user: any }) => {
         }
       });
       
-      const list = Array.from(mergedMap.values()).sort((a, b) => {
-        const timeA = new Date(a.createdAt || a.timestamp?.toDate?.() || a.timestamp || 0).getTime();
-        const timeB = new Date(b.createdAt || b.timestamp?.toDate?.() || b.timestamp || 0).getTime();
-        return timeB - timeA;
-      });
+      const list = Array.from(mergedMap.values())
+        .map((entry) => sanitizeOrderRecordForInvalidation(entry))
+        .sort((a, b) => {
+          const timeA = new Date(a.createdAt || a.timestamp?.toDate?.() || a.timestamp || 0).getTime();
+          const timeB = new Date(b.createdAt || b.timestamp?.toDate?.() || b.timestamp || 0).getTime();
+          return timeB - timeA;
+        });
       setOrders(list);
     };
 
@@ -3658,8 +3675,9 @@ const AdminPortal = ({ user }: { user: any }) => {
                   </thead>
                   <tbody>
                     {filteredOrders.map((item: any, idx: number) => {
-                      const isApproved = item.status === 'approved' || item.isApproved || item.status === 'confirmed';
-                      const isPending = !isApproved && item.status !== 'rejected';
+                      const isInvalidated = isOrderInvalidated(item) || item.status === 'invalidated';
+                      const isApproved = !isInvalidated && (item.status === 'approved' || item.isApproved || item.status === 'confirmed');
+                      const isPending = !isInvalidated && !isApproved && item.status !== 'rejected';
                       const formattedDate = item.createdAt 
                         ? new Date(item.createdAt).toLocaleString() 
                         : (item.timestamp?.toDate ? item.timestamp.toDate().toLocaleString() : 'Recent');
@@ -3797,7 +3815,7 @@ const AdminPortal = ({ user }: { user: any }) => {
                                   "w-1.5 h-1.5 rounded-full",
                                   isApproved ? "bg-emerald-400" : isPending ? "bg-amber-400" : "bg-rose-400"
                                 )} />
-                                {isApproved ? "Approved / Pass Issued" : isPending ? "Awaiting Verification" : "Rejected"}
+                                {isInvalidated ? "Invalidated · Void" : isApproved ? "Approved / Pass Issued" : isPending ? "Awaiting Verification" : "Rejected"}
                               </span>
                               {item.customerConfirmedSent && !isApproved ? (
                                 <span className="text-[8px] font-black uppercase text-emerald-300 bg-emerald-500/15 border border-emerald-400/40 px-2 py-0.5 rounded-full">

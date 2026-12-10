@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
 import { triggerBlobDownload } from "./jayneVipExport";
+import { CEEDEE_INVALIDATED_REASON, isOrderInvalidated } from "./ceedeeOrderInvalidation";
 import winknocaFanCardImg from "../assets/images/winknoca_brooks_fan_1796819591185.jpg";
 
 async function loadImageAsDataUrl(src: string): Promise<string | null> {
@@ -89,6 +90,9 @@ export interface GeneratedPdfResult {
 }
 
 export async function generateTicketPDF(ticket: TicketPassInfo): Promise<GeneratedPdfResult> {
+  if (isOrderInvalidated(ticket)) {
+    throw new Error(CEEDEE_INVALIDATED_REASON);
+  }
   // Create PDF document (Landscape standard ticket format 210mm x 100mm or Portrait 210mm x 297mm A4)
   // Let's create an elegant A4 Portrait official digital pass (210 x 297 mm)
   const doc = new jsPDF({

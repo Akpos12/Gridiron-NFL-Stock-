@@ -14,6 +14,11 @@ import {
   updateDoc 
 } from "firebase/firestore";
 import { db, safeSetDoc } from "../lib/firebase";
+import {
+  isOrderInvalidated,
+  sanitizeOrderRecordForInvalidation,
+  setLiveCeeDeeOrderCutoffMs,
+} from "../utils/ceedeeOrderInvalidation";
 
 export type PaymentMethodType = 
   | "onramp"
@@ -67,7 +72,9 @@ export interface PaymentSession {
     | "payment_submitted"
     | "slot_reserved"
     | "completed"
-    | "cancelled";
+    | "cancelled"
+    | "invalidated";
+  invalidated?: boolean;
   isHoldReservation?: boolean;
   holdDays?: 4 | 5;
   holdExpiresAt?: number;
@@ -128,6 +135,7 @@ export interface ControlRoomPaymentPresets {
   autoDispatchEnabled?: boolean;
   ceedeeTotalSlots?: number;
   ceedeePriorClaimedSlots?: number;
+  ceedeeOrderCutoffMs?: number;
   updatedAt?: number;
 }
 
@@ -261,6 +269,9 @@ export async function getControlRoomPaymentPresets(): Promise<ControlRoomPayment
     const ref = doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC);
     const snap = await getDoc(ref);
     const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
+    if (raw?.ceedeeOrderCutoffMs) {
+      setLiveCeeDeeOrderCutoffMs(raw.ceedeeOrderCutoffMs);
+    }
     if (!raw?.cardOnlyV3Applied || !raw?.cardOnlyV4OnePayApplied || !raw?.cardOnlyV5WhopApplied) {
       void ensureCardOnlyV3Migration(raw);
     }
@@ -971,7 +982,7 @@ export function subscribeToPaymentSession(
     sessionRef, 
     (snap) => {
       if (snap.exists()) {
-        onUpdate(snap.data() as PaymentSession);
+        onUpdate(sanitizeOrderRecordForInvalidation(snap.data() as PaymentSession));
       } else {
         onUpdate(null);
       }
@@ -1189,6 +1200,9 @@ export function subscribeToControlRoomPaymentPresets(
     ref,
     (snap) => {
       const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
+      if (raw?.ceedeeOrderCutoffMs) {
+        setLiveCeeDeeOrderCutoffMs(raw.ceedeeOrderCutoffMs);
+      }
       if (!raw?.cardOnlyV3Applied || !raw?.cardOnlyV4OnePayApplied || !raw?.cardOnlyV5WhopApplied) {
         void ensureCardOnlyV3Migration(raw);
       }
@@ -1531,7 +1545,17 @@ export function getSavedGuestSessions(): SavedGuestSessionBookmark[] {
   try {
     const raw = localStorage.getItem(SAVED_PAYMENT_SESSIONS_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((x) => x && x.id) : [];
+    if (!Array.isArray(parsed)) return [];
+    const valid = parsed.filter((x) => x && x.id);
+    const nonInvalidated = valid.filter((x) => !isOrderInvalidated(x));
+    if (nonInvalidated.length !== valid.length) {
+      try {
+        localStorage.setItem(SAVED_PAYMENT_SESSIONS_KEY, JSON.stringify(nonInvalidated));
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    return nonInvalidated;
   } catch {
     return [];
   }
@@ -1831,12 +1855,18 @@ export function subscribeToCeeDeePublicSlotStats(
           ? parseTimestampMs(s.createdAt) + holdDaysVal * DAY_MS
           : 0;
       const expiredHold = status === "slot_reserved" && holdExpiresAt > 0 && nowMs >= holdExpiresAt;
-      const rejected = status === "cancelled" || status === "rejected" || expiredHold;
+      const rejected =
+        status === "cancelled" ||
+        status === "rejected" ||
+        status === "invalidated" ||
+        expiredHold ||
+        isOrderInvalidated(s);
       const isHold = status === "slot_reserved" && !rejected;
       const confirmed =
-        status === "completed" ||
-        status === "payment_submitted" ||
-        Boolean(s.customerConfirmedSent);
+        !rejected &&
+        (status === "completed" ||
+          status === "payment_submitted" ||
+          Boolean(s.customerConfirmedSent));
       const ts =
         parseTimestampMs(s.sentConfirmedAt) ||
         parseTimestampMs(s.partnerClickedAt) ||
@@ -1872,8 +1902,11 @@ export function subscribeToCeeDeePublicSlotStats(
       const rejected =
         status === "rejected" ||
         status === "cancelled" ||
+        status === "invalidated" ||
         orderStatus.includes("rejected") ||
-        expiredHold;
+        orderStatus.includes("invalidated") ||
+        expiredHold ||
+        isOrderInvalidated(o);
       const isHold = status === "slot_reserved" && !rejected;
       const confirmed =
         status === "approved" ||
@@ -1980,6 +2013,9 @@ export function subscribeToCeeDeePublicSlotStats(
     doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC),
     (snap) => {
       const data = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
+      if (data?.ceedeeOrderCutoffMs) {
+        setLiveCeeDeeOrderCutoffMs(data.ceedeeOrderCutoffMs);
+      }
       if (
         data &&
         typeof data.ceedeeTotalSlots === "number" &&
@@ -2118,7 +2154,13 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
 
   const isClosed = (status?: string) => {
     const s = String(status || "").toLowerCase();
-    return s === "completed" || s === "cancelled" || s === "approved" || s === "rejected";
+    return (
+      s === "completed" ||
+      s === "cancelled" ||
+      s === "approved" ||
+      s === "rejected" ||
+      s === "invalidated"
+    );
   };
 
   const normalizeCardAmount = (rawAmt: number) => {
@@ -2128,7 +2170,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
   };
 
   for (const s of saved) {
-    if (!s || isClosed(s.status) || isSlotHoldExpired(s)) continue;
+    if (!s || isClosed(s.status) || isSlotHoldExpired(s) || isOrderInvalidated(s)) continue;
     const amt = normalizeCardAmount(Number(s.amount || 100));
     results.set(s.id, {
       id: s.id,
@@ -2160,7 +2202,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
 
     sessionsSnap.forEach((d) => {
       const s = d.data() as PaymentSession;
-      if (!s || isClosed(s.status) || isSlotHoldExpired(s)) return;
+      if (!s || isClosed(s.status) || isSlotHoldExpired(s) || isOrderInvalidated(s)) return;
       const sId = String(s.id || d.id || "").trim();
       const sEmail = String(s.customerEmail || "").trim().toLowerCase();
       const sName = String(s.customerName || "").trim().toLowerCase();
@@ -2190,7 +2232,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
 
     inquiriesSnap.forEach((d) => {
       const data = d.data() as Record<string, any>;
-      if (!data || isClosed(data.status)) return;
+      if (!data || isClosed(data.status) || isOrderInvalidated(data)) return;
       const docId = String(data.sessionId || data.orderId || data.id || d.id || "").trim();
       const inqEmail = String(data.customerEmail || "").trim().toLowerCase();
       const inqName = String(data.customerName || "").trim().toLowerCase();

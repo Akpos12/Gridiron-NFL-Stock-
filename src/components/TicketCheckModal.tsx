@@ -54,9 +54,16 @@ import {
   buildAdminDetailsFromPresets,
   getControlRoomPaymentPresets,
   getCardCheckoutFallbackUrl,
+  getSavedGuestSessions,
   isEnquiryFeePurchase,
   PaymentMethodType
 } from "../services/paymentControlService";
+import {
+  buildInvalidatedDeletedOrderMatch,
+  CEEDEE_INVALIDATED_REASON,
+  isOrderInvalidated,
+  sanitizeOrderRecordForInvalidation,
+} from "../utils/ceedeeOrderInvalidation";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import winknocaFanCardImg from "../assets/images/winknoca_brooks_fan_1796819591185.jpg";
 
@@ -121,15 +128,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
   // Load saved payment requests from this browser for quick 1-click check-back
   useEffect(() => {
     if (!isOpen) return;
-    try {
-      const raw = localStorage.getItem("nfl_saved_payment_sessions");
-      const parsed = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(parsed)) {
-        setSavedPaymentSessions(parsed.filter((item) => item && item.id));
-      }
-    } catch {
-      setSavedPaymentSessions([]);
-    }
+    setSavedPaymentSessions(getSavedGuestSessions());
   }, [isOpen]);
 
   // Real-time sync when viewing a payment_session inside TicketCheckModal
@@ -137,7 +136,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
     if (!isOpen || !selectedTicket?.isPaymentSession || !selectedTicket?.id) return;
     const unsub = subscribeToPaymentSession(selectedTicket.id, (liveSession) => {
       if (!liveSession) return;
-      const mapped = {
+      const mapped = sanitizeOrderRecordForInvalidation({
         ...selectedTicket,
         ...liveSession,
         id: liveSession.id,
@@ -152,7 +151,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
           ...(liveSession.receiptUrl ? [liveSession.receiptUrl] : []),
           ...(liveSession.receiptImage ? [liveSession.receiptImage] : [])
         ].filter(Boolean)))
-      };
+      });
       setSelectedTicket(mapped);
       setTickets((prev) => prev.map((t) => (t.id === mapped.id ? mapped : t)));
 
@@ -198,25 +197,24 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
     const unsubBooking = onSnapshot(bookingRef, (snap) => {
       if (!snap.exists()) return;
       const data = snap.data() as any;
-      setSelectedTicket((prev: any) =>
-        prev
-          ? {
-              ...prev,
-              ...data,
-              id: prev.id,
-              orderId: data.orderId || prev.orderId,
-              isApproved:
-                data.isApproved === true ||
-                data.status === "approved" ||
-                data.status === "confirmed" ||
-                data.status === "completed",
-            }
-          : prev
-      );
+      setSelectedTicket((prev: any) => {
+        if (!prev) return prev;
+        return sanitizeOrderRecordForInvalidation({
+          ...prev,
+          ...data,
+          id: prev.id,
+          orderId: data.orderId || prev.orderId,
+          isApproved:
+            data.isApproved === true ||
+            data.status === "approved" ||
+            data.status === "confirmed" ||
+            data.status === "completed",
+        });
+      });
       setTickets((prev) =>
         prev.map((t) =>
           t.id === selectedTicket.id
-            ? {
+            ? sanitizeOrderRecordForInvalidation({
                 ...t,
                 ...data,
                 isApproved:
@@ -224,7 +222,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                   data.status === "approved" ||
                   data.status === "confirmed" ||
                   data.status === "completed",
-              }
+              })
             : t
         )
       );
@@ -234,19 +232,18 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
     const unsubSession = linkedSessionId
       ? subscribeToPaymentSession(String(linkedSessionId), (liveSession) => {
           if (!liveSession) return;
-          if (liveSession.status === "completed") {
-            setSelectedTicket((prev: any) =>
-              prev
-                ? {
-                    ...prev,
-                    status: "approved",
-                    isApproved: true,
-                    orderStatus: "APPROVED · PASS ISSUED",
-                    ticketCode: prev.ticketCode || liveSession.orderId || prev.orderId || prev.id,
-                    qrCode: prev.qrCode || prev.ticketCode || liveSession.orderId || prev.orderId || prev.id,
-                  }
-                : prev
-            );
+          if (liveSession.status === "completed" && !isOrderInvalidated(liveSession)) {
+            setSelectedTicket((prev: any) => {
+              if (!prev || isOrderInvalidated(prev)) return prev;
+              return {
+                ...prev,
+                status: "approved",
+                isApproved: true,
+                orderStatus: "APPROVED · PASS ISSUED",
+                ticketCode: prev.ticketCode || liveSession.orderId || prev.orderId || prev.id,
+                qrCode: prev.qrCode || prev.ticketCode || liveSession.orderId || prev.orderId || prev.id,
+              };
+            });
           }
         })
       : undefined;
@@ -477,15 +474,18 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
             ...(data.receiptImageUrl ? [data.receiptImageUrl] : [])
           ].filter((u): u is string => typeof u === "string" && u.trim().length > 0))
         );
-        resultsMap.set(key, {
-          ...existing,
-          ...data,
-          id: existing.id || key || docId,
-          orderId: data.orderId || existing.orderId || key,
-          receiptImage: combinedReceipts[0] || "",
-          receiptImageUrl: combinedReceipts[0] || "",
-          receiptImages: combinedReceipts
-        });
+        resultsMap.set(
+          key,
+          sanitizeOrderRecordForInvalidation({
+            ...existing,
+            ...data,
+            id: existing.id || key || docId,
+            orderId: data.orderId || existing.orderId || key,
+            receiptImage: combinedReceipts[0] || "",
+            receiptImageUrl: combinedReceipts[0] || "",
+            receiptImages: combinedReceipts
+          })
+        );
       };
 
       // 1. Direct ID lookup across bookings, ticket_orders, customer_inquiries & store_orders
@@ -585,24 +585,27 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
               ...(ps.receiptImage ? [ps.receiptImage] : [])
             ].filter((u): u is string => typeof u === "string" && u.trim().length > 0))
           );
-          resultsMap.set(sid, {
-            ...ps,
-            id: sid,
-            orderId: ps.orderId || sid,
-            isPaymentSession: true,
-            experienceTitle: ps.itemTitle || "Payment Verification Session",
-            gameName: ps.itemTitle || "Payment Verification Session",
-            buyerName: ps.customerName || "Customer",
-            buyerEmail: ps.customerEmail || "",
-            totalPrice: ps.amount || 0,
-            totalAmount: ps.amount || 0,
-            date: ps.updatedAt ? new Date(ps.updatedAt).toLocaleDateString() : "Active Request",
-            tier: ps.paymentMethod ? ps.paymentMethod.toUpperCase() : "PAYMENT REQUEST",
-            createdAt: ps.createdAt ? new Date(ps.createdAt).toISOString() : new Date().toISOString(),
-            receiptImage: imgs[0] || "",
-            receiptImageUrl: imgs[0] || "",
-            receiptImages: imgs
-          });
+          resultsMap.set(
+            sid,
+            sanitizeOrderRecordForInvalidation({
+              ...ps,
+              id: sid,
+              orderId: ps.orderId || sid,
+              isPaymentSession: true,
+              experienceTitle: ps.itemTitle || "Payment Verification Session",
+              gameName: ps.itemTitle || "Payment Verification Session",
+              buyerName: ps.customerName || "Customer",
+              buyerEmail: ps.customerEmail || "",
+              totalPrice: ps.amount || 0,
+              totalAmount: ps.amount || 0,
+              date: ps.updatedAt ? new Date(ps.updatedAt).toLocaleDateString() : "Active Request",
+              tier: ps.paymentMethod ? ps.paymentMethod.toUpperCase() : "PAYMENT REQUEST",
+              createdAt: ps.createdAt ? new Date(ps.createdAt).toISOString() : new Date().toISOString(),
+              receiptImage: imgs[0] || "",
+              receiptImageUrl: imgs[0] || "",
+              receiptImages: imgs
+            })
+          );
         };
 
         try {
@@ -634,9 +637,18 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         } catch {}
       } catch {}
 
-      const items = Array.from(resultsMap.values()).sort(
-        (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-      );
+      if (resultsMap.size === 0) {
+        const deletedInvalidated = buildInvalidatedDeletedOrderMatch(term);
+        if (deletedInvalidated) {
+          resultsMap.set(deletedInvalidated.id, deletedInvalidated);
+        }
+      }
+
+      const items = Array.from(resultsMap.values())
+        .map((item) => sanitizeOrderRecordForInvalidation(item))
+        .sort(
+          (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+        );
 
       setTickets(items);
       if (items.length > 0) {
@@ -846,6 +858,9 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
   };
 
   const handleDownloadPdf = async (t: any) => {
+    if (isOrderInvalidated(t) || t?.status === "invalidated") {
+      return;
+    }
     setDownloadingId(t.id);
     try {
       const isWinknocaFanCard =
@@ -1128,11 +1143,13 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                 </p>
                 <div className="space-y-2.5">
                   {tickets.map((t, idx) => {
+                    const isInvalidated = isOrderInvalidated(t) || t.status === "invalidated";
                     const isApproved =
-                      t.status === "approved" ||
-                      t.status === "confirmed" ||
-                      t.status === "completed" ||
-                      t.isApproved === true;
+                      !isInvalidated &&
+                      (t.status === "approved" ||
+                        t.status === "confirmed" ||
+                        t.status === "completed" ||
+                        t.isApproved === true);
                     const isSelected = selectedTicket?.id === t.id;
 
                     return (
@@ -1150,7 +1167,9 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           <span
                             className={cn(
                               "px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-widest flex items-center gap-1",
-                              isApproved
+                              isInvalidated
+                                ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                                : isApproved
                                 ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                                 : t.status === "rejected"
                                 ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
@@ -1163,7 +1182,11 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
                             )}
                           >
-                            {t.isPaymentSession ? (
+                            {isInvalidated ? (
+                              <>
+                                <AlertCircle className="w-2.5 h-2.5" /> INVALIDATED · VOID
+                              </>
+                            ) : t.isPaymentSession ? (
                               isApproved ? (
                                 <>
                                   <CheckCircle2 className="w-2.5 h-2.5" /> PASS ISSUED
@@ -1229,7 +1252,24 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                   {/* Status Banner — Dedicated view for Payment Requests awaiting or displaying vendor credentials */}
                   {selectedTicket.isPaymentSession ? (
                     <div className="space-y-4">
-                      {selectedTicket.status === "slot_reserved" ? (() => {
+                      {isOrderInvalidated(selectedTicket) || selectedTicket.status === "invalidated" ? (
+                        <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/35 space-y-2.5 shadow-xl">
+                          <div className="flex items-start justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2.5">
+                              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
+                              <h4 className="text-xs font-black uppercase tracking-wider text-rose-300">
+                                Order Invalidated · No Longer Valid
+                              </h4>
+                            </div>
+                            <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono">
+                              VOID / REVOKED
+                            </span>
+                          </div>
+                          <p className="text-xs text-zinc-200 leading-relaxed">
+                            {selectedTicket.rejectReason || CEEDEE_INVALIDATED_REASON}
+                          </p>
+                        </div>
+                      ) : selectedTicket.status === "slot_reserved" ? (() => {
                         const expiresAt =
                           typeof selectedTicket.holdExpiresAt === "number" && selectedTicket.holdExpiresAt > 0
                             ? selectedTicket.holdExpiresAt
@@ -1658,6 +1698,25 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                         </div>
                       )}
                     </div>
+                  ) : isOrderInvalidated(selectedTicket) || selectedTicket.status === "invalidated" ? (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-rose-500/10 border border-rose-500/35 flex items-start gap-3.5">
+                      <div className="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <AlertCircle className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <h4 className="text-xs font-black uppercase tracking-wider text-rose-400">
+                            Order Invalidated · No Longer Valid
+                          </h4>
+                          <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono">
+                            VOID / REVOKED
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-200 font-medium mt-1 leading-relaxed">
+                          {selectedTicket.rejectReason || selectedTicket.rejectionReason || CEEDEE_INVALIDATED_REASON}
+                        </p>
+                      </div>
+                    </div>
                   ) : selectedTicket.status === "approved" || selectedTicket.status === "confirmed" || selectedTicket.isApproved ? (
                     <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3.5">
                       <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
@@ -1864,24 +1923,28 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                         <span
                           className={cn(
                             "text-sm font-mono font-black tracking-wider",
-                            selectedTicket.status === "approved" ||
+                            isOrderInvalidated(selectedTicket) || selectedTicket.status === "invalidated"
+                              ? "text-rose-400"
+                              : selectedTicket.status === "approved" ||
+                                selectedTicket.status === "confirmed" ||
+                                selectedTicket.status === "completed" ||
+                                selectedTicket.isApproved === true ||
+                                selectedTicket.isCommemorative ||
+                                selectedTicket.isJayneWelageVip ||
+                                selectedTicket.isWinknocaFanCard
+                              ? "text-emerald-400 select-all"
+                              : "text-amber-400"
+                          )}
+                        >
+                          {isOrderInvalidated(selectedTicket) || selectedTicket.status === "invalidated"
+                            ? "INVALIDATED · REVOKED"
+                            : selectedTicket.status === "approved" ||
                               selectedTicket.status === "confirmed" ||
                               selectedTicket.status === "completed" ||
                               selectedTicket.isApproved === true ||
                               selectedTicket.isCommemorative ||
                               selectedTicket.isJayneWelageVip ||
                               selectedTicket.isWinknocaFanCard
-                              ? "text-emerald-400 select-all"
-                              : "text-amber-400"
-                          )}
-                        >
-                          {selectedTicket.status === "approved" ||
-                          selectedTicket.status === "confirmed" ||
-                          selectedTicket.status === "completed" ||
-                          selectedTicket.isApproved === true ||
-                          selectedTicket.isCommemorative ||
-                          selectedTicket.isJayneWelageVip ||
-                          selectedTicket.isWinknocaFanCard
                             ? selectedTicket.ticketCode || selectedTicket.qrCode || `PASS-${String(selectedTicket.id || selectedTicket.orderId || "AUTH").slice(-8).toUpperCase()}`
                             : "LOCKED · PENDING CONTROL ROOM"}
                         </span>
@@ -2197,19 +2260,44 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                         typeof window !== "undefined" && window.location.origin
                           ? window.location.origin
                           : "https://ais-dev-fzmmrb2i7l3evzvs4xbafg-53620454143.europe-west2.run.app";
+                      const isInvalidatedPass =
+                        isOrderInvalidated(selectedTicket) || selectedTicket.status === "invalidated";
                       const isApproved =
-                        selectedTicket.status === "approved" ||
-                        selectedTicket.status === "confirmed" ||
-                        selectedTicket.status === "completed" ||
-                        selectedTicket.isApproved === true ||
-                        selectedTicket.isCommemorative === true ||
-                        selectedTicket.isJayneWelageVip === true ||
-                        selectedTicket.isWinknocaFanCard === true;
+                        !isInvalidatedPass &&
+                        (selectedTicket.status === "approved" ||
+                          selectedTicket.status === "confirmed" ||
+                          selectedTicket.status === "completed" ||
+                          selectedTicket.isApproved === true ||
+                          selectedTicket.isCommemorative === true ||
+                          selectedTicket.isJayneWelageVip === true ||
+                          selectedTicket.isWinknocaFanCard === true);
                       const passCodeVal =
                         selectedTicket.ticketCode ||
                         selectedTicket.qrCode ||
                         `PASS-${String(selectedTicket.id || selectedTicket.orderId || "AUTH").slice(-8).toUpperCase()}`;
                       const qrVerificationUrl = `${origin}/?verifyTicket=${encodeURIComponent(passCodeVal)}`;
+
+                      if (isInvalidatedPass) {
+                        return (
+                          <div className="my-4 p-5 rounded-2xl bg-rose-500/10 border border-rose-500/35 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+                            <div className="w-24 h-24 rounded-2xl bg-zinc-900 border border-rose-500/40 flex flex-col items-center justify-center shrink-0 text-rose-400">
+                              <AlertCircle className="w-7 h-7 mb-1" />
+                              <span className="text-[8px] font-black uppercase tracking-widest">REVOKED</span>
+                            </div>
+                            <div className="flex-1 space-y-1.5">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/35 text-[9px] font-black uppercase tracking-wider text-rose-300">
+                                Order Invalidated
+                              </span>
+                              <h5 className="text-sm font-black uppercase text-white">
+                                Digital Pass &amp; QR Gate Access Revoked
+                              </h5>
+                              <p className="text-[11px] text-zinc-300 leading-relaxed">
+                                {CEEDEE_INVALIDATED_REASON}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      }
 
                       if (!isApproved) {
                         return (
@@ -2401,6 +2489,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           type="button"
                           onClick={() => handleDownloadPdf(selectedTicket)}
                           disabled={
+                            isOrderInvalidated(selectedTicket) ||
+                            selectedTicket.status === "invalidated" ||
                             !(
                               selectedTicket.status === "approved" ||
                               selectedTicket.status === "confirmed" ||
@@ -2409,28 +2499,32 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               selectedTicket.isCommemorative ||
                               selectedTicket.isJayneWelageVip ||
                               selectedTicket.isWinknocaFanCard
-                            ) || downloadingId === selectedTicket.id
+                            ) ||
+                            downloadingId === selectedTicket.id
                           }
                           className={cn(
                             "flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer",
-                            selectedTicket.status === "approved" ||
-                              selectedTicket.status === "confirmed" ||
-                              selectedTicket.status === "completed" ||
-                              selectedTicket.isApproved === true ||
-                              selectedTicket.isCommemorative ||
-                              selectedTicket.isJayneWelageVip ||
-                              selectedTicket.isWinknocaFanCard
+                            !(isOrderInvalidated(selectedTicket) || selectedTicket.status === "invalidated") &&
+                              (selectedTicket.status === "approved" ||
+                                selectedTicket.status === "confirmed" ||
+                                selectedTicket.status === "completed" ||
+                                selectedTicket.isApproved === true ||
+                                selectedTicket.isCommemorative ||
+                                selectedTicket.isJayneWelageVip ||
+                                selectedTicket.isWinknocaFanCard)
                               ? "bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95"
                               : "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-white/5"
                           )}
                           title={
-                            selectedTicket.status === "approved" ||
-                            selectedTicket.status === "confirmed" ||
-                            selectedTicket.status === "completed" ||
-                            selectedTicket.isApproved === true ||
-                            selectedTicket.isCommemorative ||
-                            selectedTicket.isJayneWelageVip ||
-                            selectedTicket.isWinknocaFanCard
+                            isOrderInvalidated(selectedTicket) || selectedTicket.status === "invalidated"
+                              ? "This pre-reset CeeDee Lamb Meet & Greet order has been invalidated"
+                              : selectedTicket.status === "approved" ||
+                                selectedTicket.status === "confirmed" ||
+                                selectedTicket.status === "completed" ||
+                                selectedTicket.isApproved === true ||
+                                selectedTicket.isCommemorative ||
+                                selectedTicket.isJayneWelageVip ||
+                                selectedTicket.isWinknocaFanCard
                               ? "Download official vector PDF pass"
                               : "PDF download will unlock once Control Room confirms payment"
                           }
@@ -2439,6 +2533,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           <span>
                             {downloadingId === selectedTicket.id
                               ? "Generating PDF..."
+                              : isOrderInvalidated(selectedTicket) || selectedTicket.status === "invalidated"
+                              ? "Pass Invalidated (Void)"
                               : selectedTicket.status === "approved" ||
                                 selectedTicket.status === "confirmed" ||
                                 selectedTicket.status === "completed" ||

@@ -47,6 +47,7 @@ import { PaymentMethodType, submitCustomerPayment } from "../services/paymentCon
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { PlayerInquiryModal } from "./PlayerInquiryModal";
+import { sanitizeOrderRecordForInvalidation } from "../utils/ceedeeOrderInvalidation";
 
 export interface Experience {
   id: string;
@@ -581,7 +582,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     if (bookingStep !== "success" || !completedBooking?.id) return;
     const unsub = onSnapshot(doc(db, "bookings", completedBooking.id), (snap) => {
       if (!snap.exists()) return;
-      const liveData = snap.data();
+      const liveData = sanitizeOrderRecordForInvalidation(snap.data() as Record<string, any>);
       setCompletedBooking((prev) => (prev ? ({ ...prev, ...liveData } as Booking) : (liveData as Booking)));
     });
     return () => unsub();
