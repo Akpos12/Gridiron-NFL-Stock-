@@ -6723,6 +6723,31 @@ export default function App() {
                     <p className="text-xs text-[#94A3B8] font-medium">
                       Off-field appearance at club level. Game ticket not included.
                     </p>
+
+                    {/* Payment Trust Marks & Hosted Checkout Assurance */}
+                    <div className="space-y-1.5 pt-2">
+                      <div className="flex flex-wrap items-center gap-5" aria-label="Accepted payment methods">
+                        {[
+                          { name: "Visa", src: "/images/payments/visa.svg" },
+                          { name: "Mastercard", src: "/images/payments/mastercard.svg" },
+                          { name: "Apple Pay", src: "/images/payments/apple-pay.svg" },
+                          { name: "Google Pay", src: "/images/payments/google-pay.svg" },
+                        ].map((pm) => (
+                          <img
+                            key={pm.name}
+                            src={pm.src}
+                            alt={pm.name}
+                            className="h-[20px] w-auto grayscale opacity-85 object-contain"
+                          />
+                        ))}
+                      </div>
+                      <p className="text-xs text-[#CBD5E1] font-medium">
+                        Secure hosted checkout · card details never touch our server.
+                      </p>
+                      <p className="text-xs text-[#CBD5E1] font-medium">
+                        Paid securely via Whop.
+                      </p>
+                    </div>
                   </div>
                 </div>
 
