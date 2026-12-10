@@ -56,6 +56,27 @@
   @apply bg-[#080F22]/85 border border-white/[0.08] backdrop-blur-xl;
 }
 
+@keyframes stadiumGlowDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate3d(24px, -14px, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+.stadium-ambient-glow {
+  animation: stadiumGlowDrift 14s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stadium-ambient-glow {
+    animation: none;
+  }
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
   height: 6px;

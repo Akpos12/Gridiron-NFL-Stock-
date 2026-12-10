@@ -1,9 +1,17 @@
 import React, { useEffect, useState } from "react";
+import { motion } from "motion/react";
 import { AlertCircle, ArrowRight, CheckCircle2, Lock, Search } from "lucide-react";
 import { NFL_TEAMS, getLogoUrl } from "../constants";
 import { SupportTrustSection } from "./SupportTrustSection";
 import { CHARITY_ALLOCATION, GridironBrandMark } from "./common/GridironBrandMark";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
+import {
+  ConvergeItem,
+  EDITORIAL_EASE,
+  HeroPhotoStage,
+  KineticHeadline,
+  KineticSectionTitle,
+} from "./common/KineticMotion";
 import type { LegalTabId } from "./LegalPoliciesModal";
 import {
   findCustomerInquirySessions,
@@ -125,10 +133,10 @@ interface LandingShowcaseProps {
 }
 
 const PRIMARY_BTN_CLASS =
-  "min-h-[48px] w-full sm:w-auto px-6 py-3 rounded-[12px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[15px] leading-none transition-colors duration-150 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 focus-visible:ring-offset-[#040711]";
+  "group/btn relative overflow-hidden min-h-[48px] w-full sm:w-auto px-6 py-3 rounded-[12px] bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.98] text-white font-semibold text-[15px] leading-none transition-all duration-150 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 focus-visible:ring-offset-[#040711]";
 
 const TIER_BTN_CLASS =
-  "min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[15px] leading-none transition-colors duration-150 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080F22]";
+  "group/btn relative overflow-hidden min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.98] text-white font-semibold text-[15px] leading-none transition-all duration-150 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080F22]";
 
 export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   shopItems,
@@ -300,42 +308,61 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   const arenaShopStripItems = shopItems.slice(0, 3);
 
   return (
-    <div className="flex-1 bg-[#040711] text-white font-normal overflow-x-hidden">
-      <main className="max-w-[1120px] mx-auto px-6 py-14 md:py-24 space-y-14 md:space-y-24">
+    <div className="relative flex-1 bg-[#040711] text-white font-normal overflow-x-hidden">
+      {/* Subtle atmospheric stadium radial lighting (pure navy & cobalt depth) */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div className="stadium-ambient-glow absolute -top-40 right-[-10%] w-[640px] h-[640px] rounded-full bg-[radial-gradient(circle,rgba(37,99,235,0.12)_0%,transparent_65%)]" />
+        <div className="stadium-ambient-glow absolute top-[35%] -left-48 w-[520px] h-[520px] rounded-full bg-[radial-gradient(circle,rgba(30,64,175,0.08)_0%,transparent_68%)]" />
+      </div>
+
+      <main className="relative z-10 max-w-[1120px] mx-auto px-6 py-14 md:py-24 space-y-14 md:space-y-24">
         {/* 1. HERO */}
         <section id="ceedee-public-spotlight" className="space-y-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 space-y-8">
               <div className="space-y-4">
-                <p className="text-[15px] font-normal text-[#94A3B8]">
+                <motion.p
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.04, ease: EDITORIAL_EASE }}
+                  className="text-[15px] font-normal text-[#94A3B8]"
+                >
                   Saturday, December 26 · AT&amp;T Stadium
-                </p>
+                </motion.p>
 
-                <h1
+                <KineticHeadline
+                  text="CEEDÉE LAMB PUBLIC MEET & GREET"
                   className="font-display font-semibold uppercase tracking-tight leading-[0.98] text-white"
                   style={{ fontSize: "clamp(2.25rem, 4.5vw, 3.75rem)", textWrap: "balance" }}
-                >
-                  CEEDÉE LAMB PUBLIC MEET &amp; GREET
-                </h1>
+                  delay={0.08}
+                />
 
-                <p className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]">
+                <motion.p
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.65, delay: 0.42, ease: EDITORIAL_EASE }}
+                  className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]"
+                >
                   Get ready for an unforgettable fan experience on Saturday, December 26, 2026 from 11:00am–3:00pm at AT&amp;T Stadium, Club Level, Arlington, TX. Headlined by CeeDee Lamb with special guest Dallas Cowboys players and Dallas Cowboys Cheerleaders. Limited to 75 attendees.
-                </p>
+                </motion.p>
               </div>
 
-              <CeeDeeLiveAvailabilityBar variant="compact" />
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, delay: 0.54, ease: EDITORIAL_EASE }}
+              >
+                <CeeDeeLiveAvailabilityBar variant="compact" />
+              </motion.div>
             </div>
 
             <div className="lg:col-span-5">
-              <div className="relative aspect-video w-full overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#080F22]">
-                <img
-                  src="/assets/aistudio/IMG_1832_f33e4b9e.jpeg"
-                  alt="CeeDee Lamb Dallas Cowboys #88 December 26"
-                  className="w-full h-full object-cover object-[center_18%] saturate-[0.92]"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#040711] via-[#040711]/30 to-transparent" />
-              </div>
+              <HeroPhotoStage
+                primarySrc="/assets/aistudio/IMG_1832_f33e4b9e.jpeg"
+                primaryAlt="CeeDee Lamb Dallas Cowboys #88 December 26"
+                accentTopSrc="/postimages/1ef0abb32f5e7cb84b338bbb020c200cjetas.jpg"
+                accentBottomSrc="/postimages/f2318507a5fadb58268812cf8e9a3510.jpg"
+              />
             </div>
           </div>
         </section>
@@ -343,109 +370,127 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
         {/* 2. TIER CARDS */}
         <section aria-label="Admission tiers" className="space-y-8">
           <div className="space-y-4">
-            <p className="text-[14px] font-normal text-[#94A3B8] line-through">
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5, delay: 0.45 }}
+              className="text-[14px] font-normal text-[#94A3B8] line-through"
+            >
               First 25 early birds at $100 — sold out
-            </p>
+            </motion.p>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
               {/* Card 1: Held-back release — $100 (Accent border only, same size) */}
-              <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-[#2563EB] shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] flex flex-col justify-between space-y-6 transition-transform duration-150 hover:-translate-y-[2px]">
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="text-[20px] font-semibold text-white leading-snug">
-                        Held-back release — $100
-                      </h2>
-                      <span className="text-[13px] font-normal text-[#94A3B8] shrink-0 pt-1">
-                        5 only
-                      </span>
+              <ConvergeItem index={0} columns={3} immediate className="h-full">
+                <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-[#2563EB] shadow-[0_12px_32px_-12px_rgba(37,99,235,0.28)] flex flex-col justify-between space-y-6 transition-all duration-150 hover:-translate-y-[3px] hover:shadow-[0_18px_40px_-14px_rgba(37,99,235,0.42)]">
+                  <div className="space-y-4">
+                    <div className="space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <h2 className="text-[20px] font-semibold text-white leading-snug">
+                          Held-back release — $100
+                        </h2>
+                        <span className="text-[13px] font-normal text-[#94A3B8] shrink-0 pt-1">
+                          5 only
+                        </span>
+                      </div>
+                      {/* TODO: Manual stock counter — decrement HELD_BACK_RELEASE_LEFT by hand as tickets sell and keep in sync with Whop stock. */}
+                      <p className="text-[15px] font-semibold font-mono text-white tabular-nums">
+                        {HELD_BACK_RELEASE_LEFT} of 5 left
+                      </p>
                     </div>
-                    {/* TODO: Manual stock counter — decrement HELD_BACK_RELEASE_LEFT by hand as tickets sell and keep in sync with Whop stock. */}
-                    <p className="text-[15px] font-semibold font-mono text-white tabular-nums">
-                      {HELD_BACK_RELEASE_LEFT} of 5 left
-                    </p>
+
+                    <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
+                      <li>Group line format</li>
+                      <li>One photo with the player</li>
+                      <li>Signed 8x10 included</li>
+                    </ul>
                   </div>
 
-                  <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
-                    <li>Group line format</li>
-                    <li>One photo with the player</li>
-                    <li>Signed 8x10 included</li>
-                  </ul>
+                  <a
+                    href="https://whop.com/nfl-gridiron-f572/early-bird-ceedee-lamb-meet-greet-5-only/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={TIER_BTN_CLASS}
+                  >
+                    <span>Take a spot — $100</span>
+                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
+                  </a>
                 </div>
-
-                <a
-                  href="https://whop.com/nfl-gridiron-f572/early-bird-ceedee-lamb-meet-greet-5-only/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={TIER_BTN_CLASS}
-                >
-                  <span>Take a spot — $100</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </a>
-              </div>
+              </ConvergeItem>
 
               {/* Card 2: Public — $200 */}
-              <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-white/[0.08] shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] flex flex-col justify-between space-y-6 transition-transform duration-150 hover:-translate-y-[2px]">
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <h2 className="text-[20px] font-semibold text-white leading-snug">
-                      Public — $200
-                    </h2>
-                    <span className="text-[13px] font-normal text-[#94A3B8] shrink-0 pt-1">
-                      Most popular
-                    </span>
+              <ConvergeItem index={1} columns={3} immediate className="h-full">
+                <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-white/[0.08] hover:border-[#2563EB]/50 shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] flex flex-col justify-between space-y-6 transition-all duration-150 hover:-translate-y-[3px]">
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="text-[20px] font-semibold text-white leading-snug">
+                        Public — $200
+                      </h2>
+                      <span className="text-[13px] font-normal text-[#94A3B8] shrink-0 pt-1">
+                        Most popular
+                      </span>
+                    </div>
+
+                    <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
+                      <li>Group line format</li>
+                      <li>One photo with the player</li>
+                      <li>Signed 8x10 included</li>
+                    </ul>
                   </div>
 
-                  <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
-                    <li>Group line format</li>
-                    <li>One photo with the player</li>
-                    <li>Signed 8x10 included</li>
-                  </ul>
+                  <a
+                    href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={TIER_BTN_CLASS}
+                  >
+                    <span>Secure your slot — $200</span>
+                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
+                  </a>
                 </div>
-
-                <a
-                  href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={TIER_BTN_CLASS}
-                >
-                  <span>Secure your slot — $200</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </a>
-              </div>
+              </ConvergeItem>
 
               {/* Card 3: All-in — $450 */}
-              <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-white/[0.08] shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] flex flex-col justify-between space-y-6 transition-transform duration-150 hover:-translate-y-[2px]">
-                <div className="space-y-4">
-                  <h2 className="text-[20px] font-semibold text-white leading-snug">
-                    All-in — $450
-                  </h2>
+              <ConvergeItem index={2} columns={3} immediate className="h-full">
+                <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-white/[0.08] hover:border-[#2563EB]/50 shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] flex flex-col justify-between space-y-6 transition-all duration-150 hover:-translate-y-[3px]">
+                  <div className="space-y-4">
+                    <h2 className="text-[20px] font-semibold text-white leading-snug">
+                      All-in — $450
+                    </h2>
 
-                  <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
-                    <li>Group line format</li>
-                    <li>One photo with the player</li>
-                    <li>Signed 8x10 included</li>
-                    <li>Signed jersey included</li>
-                    <li>Pro photo emailed after</li>
-                  </ul>
+                    <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
+                      <li>Group line format</li>
+                      <li>One photo with the player</li>
+                      <li>Signed 8x10 included</li>
+                      <li>Signed jersey included</li>
+                      <li>Pro photo emailed after</li>
+                    </ul>
+                  </div>
+
+                  <a
+                    href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={TIER_BTN_CLASS}
+                  >
+                    <span>Secure your slot — $450</span>
+                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
+                  </a>
                 </div>
-
-                <a
-                  href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={TIER_BTN_CLASS}
-                >
-                  <span>Secure your slot — $450</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </a>
-              </div>
+              </ConvergeItem>
             </div>
           </div>
         </section>
 
         {/* 3. TRUST STRIP */}
-        <section aria-label="Checkout and event guarantees" className="space-y-8">
+        <motion.section
+          aria-label="Checkout and event guarantees"
+          className="space-y-8"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.4 }}
+          transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
+        >
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 border-y border-white/[0.08] text-[15px] leading-[1.6] font-normal text-[#94A3B8]">
             <div className="flex flex-wrap items-center gap-2.5" aria-label="Accepted payment methods">
               {[
@@ -453,36 +498,39 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 { name: "Mastercard", src: "/images/payments/mastercard.svg" },
                 { name: "Apple Pay", src: "/images/payments/apple-pay.svg" },
                 { name: "Google Pay", src: "/images/payments/google-pay.svg" },
-              ].map((pm) => (
-                <img
+              ].map((pm, idx) => (
+                <motion.img
                   key={pm.name}
                   src={pm.src}
                   alt={pm.name}
                   className="h-[24px] w-auto object-contain"
+                  initial={{ opacity: 0, y: 8 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.4, delay: idx * 0.06, ease: EDITORIAL_EASE }}
                 />
               ))}
             </div>
             <span>Off-field, club level. Game ticket not included.</span>
             <span>Full refund if the event does not happen.</span>
           </div>
-        </section>
+        </motion.section>
 
         {/* 4. $50 ENQUIRY (Preserved copy, order, and fields) */}
         <section id="custom-player-inquiry" className="space-y-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Copy & Instant Player Picker */}
-            <div className="lg:col-span-6 space-y-6">
+            <ConvergeItem index={0} columns={2} className="lg:col-span-6 space-y-6">
               <div className="space-y-3">
                 <p className="text-[14px] font-normal text-[#94A3B8]">
                   NFL Gridiron Experience · VIP Hospitality Concierge
                 </p>
 
-                <h2
+                <KineticSectionTitle
+                  text="Submit an enquiry for your favorite player's meet & greet for $50"
                   className="text-[26px] sm:text-[32px] font-semibold tracking-tight leading-[1.15] text-white"
                   style={{ textWrap: "balance" }}
-                >
-                  Submit an enquiry for your favorite player&apos;s meet &amp; greet for $50
-                </h2>
+                />
 
                 <p className="text-[17px] leading-[1.6] font-semibold text-white max-w-[65ch]">
                   The $50 covers the enquiry only. Ticket price is separate.
@@ -569,10 +617,10 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   })}
                 </div>
               </div>
-            </div>
+            </ConvergeItem>
 
             {/* Right Interactive Meet & Greet Enquiry Request Card */}
-            <div className="lg:col-span-6">
+            <ConvergeItem index={1} columns={2} className="lg:col-span-6">
               <div className="bg-[#080F22] border border-white/[0.08] rounded-[12px] p-6 shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] space-y-5">
                 {/* Form Header */}
                 <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
@@ -998,12 +1046,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </form>
                 )}
               </div>
-            </div>
+            </ConvergeItem>
           </div>
         </section>
 
         {/* 5. CHARITY STRIP (Three clean lines linking to /charity) */}
-        <section id="charitable-initiative" className="space-y-8">
+        <motion.section
+          id="charitable-initiative"
+          className="space-y-8"
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.4 }}
+          transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
+        >
           <div className="py-6 border-y border-white/[0.08] space-y-2">
             <p className="text-[17px] leading-[1.6] font-semibold text-white max-w-[65ch]">
               $25 of every $50 enquiry goes to Boys &amp; Girls Clubs of America.
@@ -1020,40 +1075,46 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     onNavigateToCharity();
                   }
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[44px] text-[15px] font-semibold text-white hover:text-[#94A3B8] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-[12px]"
+                className="group/link inline-flex items-center gap-1.5 min-h-[44px] text-[15px] font-semibold text-white hover:text-[#94A3B8] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-[12px]"
               >
-                <span>Read the full policy →</span>
+                <span>Read the full policy</span>
+                <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover/link:translate-x-1">→</span>
               </a>
             </div>
           </div>
-        </section>
+        </motion.section>
 
-        {/* 6. OTHER PLAYERS (Demoted strip: 6 cards, no prices, no per-card buttons, no chrome) */}
+        {/* 6. OTHER PLAYERS (Demoted strip: 6 cards, photos converge cleanly together, no prices/chrome) */}
         <section id="featured-experiences" className="space-y-8">
           <div className="space-y-3">
-            <h2
+            <KineticSectionTitle
+              text="Other players, by availability"
               className="text-[26px] sm:text-[32px] font-semibold tracking-tight text-white leading-[1.2]"
               style={{ textWrap: "balance" }}
-            >
-              Other players, by availability
-            </h2>
+            />
             <p className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]">
               Priced by player. Enquire and we&apos;ll quote.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {OTHER_PLAYERS_ROSTER.map((player) => (
-              <div
+            {OTHER_PLAYERS_ROSTER.map((player, idx) => (
+              <ConvergeItem
                 key={player.id}
-                className="space-y-3 transition-transform duration-150 hover:-translate-y-[2px]"
+                index={idx}
+                columns={3}
+                className="group space-y-3 transition-transform duration-150 hover:-translate-y-[2px]"
               >
-                <div className="aspect-video w-full overflow-hidden rounded-[12px] bg-[#080F22]">
+                <div className="relative aspect-video w-full overflow-hidden rounded-[12px] bg-[#080F22]">
                   <img
                     src={player.imageUrl}
                     alt={`${player.name} — ${player.teamName}`}
-                    className="w-full h-full object-cover object-top saturate-[0.92]"
+                    className="w-full h-full object-cover object-top saturate-[0.92] transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                     referrerPolicy="no-referrer"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.12] to-transparent -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out"
                   />
                 </div>
 
@@ -1075,13 +1136,14 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     {player.description}
                   </p>
                 </div>
-              </div>
+              </ConvergeItem>
             ))}
           </div>
 
           <div>
             <a href="#custom-player-inquiry" className={PRIMARY_BTN_CLASS}>
-              <span>Request an experience →</span>
+              <span>Request an experience</span>
+              <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover/btn:translate-x-0.5">→</span>
             </a>
           </div>
         </section>
@@ -1089,29 +1151,34 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
         {/* 7. ARENA SHOP (Compact demoted strip after roster, before support+FAQ) */}
         <section id="arena-shop" className="space-y-8">
           <div className="space-y-3">
-            <h2
+            <KineticSectionTitle
+              text="Arena Shop"
               className="text-[26px] sm:text-[32px] font-semibold tracking-tight text-white leading-[1.2]"
               style={{ textWrap: "balance" }}
-            >
-              Arena Shop
-            </h2>
+            />
             <p className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]">
               Separate from the December 26 event.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {arenaShopStripItems.map((item) => (
-              <div
+            {arenaShopStripItems.map((item, idx) => (
+              <ConvergeItem
                 key={item.id}
-                className="space-y-3 transition-transform duration-150 hover:-translate-y-[2px]"
+                index={idx}
+                columns={3}
+                className="group space-y-3 transition-transform duration-150 hover:-translate-y-[2px]"
               >
-                <div className="aspect-video w-full overflow-hidden rounded-[12px] bg-[#080F22]">
+                <div className="relative aspect-video w-full overflow-hidden rounded-[12px] bg-[#080F22]">
                   <img
                     src={item.image}
                     alt={item.name}
-                    className="w-full h-full object-cover saturate-[0.92]"
+                    className="w-full h-full object-cover saturate-[0.92] transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                     referrerPolicy="no-referrer"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.12] to-transparent -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out"
                   />
                 </div>
                 <div className="space-y-1">
@@ -1122,7 +1189,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     ${Number(item.price).toLocaleString()}
                   </p>
                 </div>
-              </div>
+              </ConvergeItem>
             ))}
           </div>
 
@@ -1135,13 +1202,21 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               }}
               className={PRIMARY_BTN_CLASS}
             >
-              <span>Browse the shop →</span>
+              <span>Browse the shop</span>
+              <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover/btn:translate-x-0.5">→</span>
             </a>
           </div>
         </section>
 
         {/* 8. SUPPORT + FAQ */}
-        <section id="support-faq" className="space-y-8">
+        <motion.section
+          id="support-faq"
+          className="space-y-8"
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.12 }}
+          transition={{ duration: 0.6, ease: EDITORIAL_EASE }}
+        >
           <SupportTrustSection
             compact
             onOpenCustomerCare={onOpenCustomerCare}
@@ -1149,7 +1224,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             onOpenTicketCheck={onOpenTicketCheck}
             onOpenLegalModal={onOpenLegalModal}
           />
-        </section>
+        </motion.section>
       </main>
 
       {/* 9. FOOTER (Three verification bullets folded in + required operating name line) */}

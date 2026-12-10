@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
+import { motion } from "motion/react";
 import { ArrowLeft, FileText, HeartHandshake } from "lucide-react";
 import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import charityYouthImg from "../assets/images/charity_youth_mentorship_1794821885584.jpg";
 import { CHARITY_ALLOCATION } from "./common/GridironBrandMark";
+import { ConvergeItem, EDITORIAL_EASE } from "./common/KineticMotion";
 
 export interface CharityRecordEntry {
   id: string;
@@ -70,24 +72,32 @@ export const CharityPage: React.FC<CharityPageProps> = ({
             <p className="text-[14px] font-normal text-[#94A3B8]">
               Community &amp; youth development initiative
             </p>
-            <h1
+            <motion.h1
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
               className="font-semibold tracking-tight text-white leading-[1.15]"
               style={{ fontSize: "clamp(1.75rem, 3vw, 2.25rem)", textWrap: "balance" }}
             >
               Charitable initiative &amp; fee policy
-            </h1>
-            <p className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]">
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.1, ease: EDITORIAL_EASE }}
+              className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]"
+            >
               $25 of every $50 enquiry goes to {CHARITY_ALLOCATION.beneficiary}. Contributions are pooled and transferred monthly through consolidated organizational disbursements supporting education, mentorship, and community programs.
-            </p>
+            </motion.p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-5 space-y-4">
-              <div className="aspect-video w-full overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#080F22]">
+            <ConvergeItem index={0} columns={2} immediate className="lg:col-span-5 space-y-4">
+              <div className="group aspect-video w-full overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#080F22]">
                 <img
                   src={charityYouthImg}
                   alt="Youth mentorship and community education workshop"
-                  className="w-full h-full object-cover saturate-[0.92]"
+                  className="w-full h-full object-cover saturate-[0.92] transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                 />
               </div>
               <div className="space-y-1">
@@ -98,9 +108,9 @@ export const CharityPage: React.FC<CharityPageProps> = ({
                   Supports young people nationwide through education, mentorship, leadership development, and safe community programs.
                 </p>
               </div>
-            </div>
+            </ConvergeItem>
 
-            <div className="lg:col-span-7 space-y-8">
+            <ConvergeItem index={1} columns={2} immediate className="lg:col-span-7 space-y-8">
               {/* Fee Breakdown Table */}
               <div className="rounded-[12px] bg-[#080F22] border border-white/[0.08] overflow-hidden">
                 <div className="px-6 py-4 border-b border-white/[0.08]">
@@ -172,7 +182,7 @@ export const CharityPage: React.FC<CharityPageProps> = ({
                   </p>
                 </div>
               </div>
-            </div>
+            </ConvergeItem>
           </div>
         </section>
 

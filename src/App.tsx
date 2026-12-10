@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, MotionConfig } from "motion/react";
 import { 
   TrendingUp, 
   TrendingDown, 
@@ -134,6 +134,7 @@ import { LandingShowcase } from "./components/LandingShowcase";
 import { SupportTrustSection } from "./components/SupportTrustSection";
 import { LegalPoliciesModal, LegalTabId } from "./components/LegalPoliciesModal";
 import { GridironBrandMark, CHARITY_ALLOCATION } from "./components/common/GridironBrandMark";
+import { ScrollProgressHairline } from "./components/common/KineticMotion";
 import stadiumVipImg from "./assets/images/stadium_vip_hospitality_1794821884684.jpg";
 import arenaMerchImg from "./assets/images/arena_shop_merch_1794821885880.jpg";
 import shopVaporJerseyImg from "./assets/images/shop_vapor_jersey_studio_1796887416101.jpg";
@@ -5184,6 +5185,7 @@ export default function App() {
   if (loading) return <div className="min-h-screen bg-[#040711]" />;
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen flex flex-col text-zinc-100 selection:bg-blue-600/30">
       <BackgroundRotator isLanding={!user} />
       <WalletModal 
@@ -5197,6 +5199,7 @@ export default function App() {
 
       {/* Nav (56px slim sticky bar) */}
       <nav className="sticky top-0 h-[56px] bg-[#040711]/95 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-6 px-4 md:px-6 z-50">
+        <ScrollProgressHairline />
         <div
           className="flex items-center gap-3 cursor-pointer group shrink-0 min-h-[44px]"
           onClick={() => {
@@ -7383,5 +7386,6 @@ export default function App() {
         }}
       />
     </div>
+    </MotionConfig>
   );
 }
