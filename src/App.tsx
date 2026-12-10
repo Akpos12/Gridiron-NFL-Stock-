@@ -137,6 +137,9 @@ import { LegalPoliciesModal, LegalTabId } from "./components/LegalPoliciesModal"
 import { GridironBrandMark, CHARITY_ALLOCATION } from "./components/common/GridironBrandMark";
 import stadiumVipImg from "./assets/images/stadium_vip_hospitality_1794821884684.jpg";
 import arenaMerchImg from "./assets/images/arena_shop_merch_1794821885880.jpg";
+import shopVaporJerseyImg from "./assets/images/shop_vapor_jersey_studio_1796887416101.jpg";
+import ticketsPrimetimeStadiumImg from "./assets/images/tickets_primetime_stadium_1796887418089.jpg";
+import { buildUpcomingTicketsFromSchedule, getCuratedShopCatalog } from "./data/nflCatalog";
 import { syncApproveOrder, syncRejectOrder } from "./utils/orderSync";
 import {
   CEEDEE_INVALIDATED_REASON,
@@ -147,9 +150,9 @@ import {
 // --- Constants ---
 const SHOP_ITEMS = {
   tickets: [
-    { id: 't1', name: 'Executive Suite - Season Access', price: 25000, seatDetail: 'Exact seats confirmed at transfer', description: 'Private climate-controlled suite, 12 guests, all-inclusive catering', image: stadiumVipImg },
-    { id: 't2', name: 'Lower Level Sideline', price: 850, seatDetail: 'Lower Level Sideline · Row 1–10 · Exact seats confirmed at transfer', description: 'Row 1-10 sideline seating with VIP lounge entrance', image: '/postimages/IMG-0463.jpg' },
-    { id: 't3', name: 'Club Level Endzone', price: 425, seatDetail: 'Exact seats confirmed at transfer', description: 'Elevated endzone views with exclusive hospitality access', image: stadiumVipImg }
+    { id: 't1', name: 'Week 14 TNF · Vikings at Patriots', price: 177, seatDetail: 'Gillette Stadium · Mobile QR Transfer', description: 'Lower Bowl, Club Level & Field VIP seating for Thursday Night Football', image: ticketsPrimetimeStadiumImg },
+    { id: 't2', name: 'Christmas Day Tripleheader · Netflix', price: 184, seatDetail: 'Soldier Field / Mile High / Lumen Field', description: 'Confirmed Dec 25 holiday showcase seats with instant QR transfer', image: '/postimages/IMG-0463.jpg' },
+    { id: 't3', name: 'Club Level Hospitality Pass', price: 425, seatDetail: 'Exact seats confirmed at transfer', description: 'Elevated club views with all-inclusive gameday lounge access', image: stadiumVipImg }
   ],
   seasonPasses: [
     { id: 'sp1', name: 'Franchise All-Access Season Pass', price: 1850, description: 'Guaranteed lower bowl seats for all home games + 15% merch discount + pre-season access', image: stadiumVipImg },
@@ -157,8 +160,8 @@ const SHOP_ITEMS = {
     { id: 'sp3', name: 'Club Level Executive Season Pass', price: 2950, description: 'Mid-field elevated seating with complimentary gourmet food & beverage and playoff ticket reservation', image: stadiumVipImg }
   ],
   jerseys: [
-    { id: 'j1', name: 'Vapor Elite Custom Jersey', price: 349, description: 'On-field authentic specification with stitched name and numbers', image: '/postimages/339feabb3b77fc4fd27637e3e0791cc9jersey.jpg' },
-    { id: 'j2', name: 'Nike Limited Vapor Jersey', price: 174, description: 'Premium performance fabric with sublimated team graphics', image: arenaMerchImg }
+    { id: 'j1', name: 'Josh Allen #17 Vapor F.U.S.E. Jersey', price: 174.99, description: 'Nike Official stitched tackle-twill limited jersey — Top Fanatics & Amazon Seller', image: shopVaporJerseyImg },
+    { id: 'j2', name: 'Saquon Barkley #26 Midnight Green Jersey', price: 129.99, description: 'Nike Official Game Jersey with breathable mesh side panels', image: arenaMerchImg }
   ],
   fanCards: [
     { id: 'fc1', name: 'Franchise Governance Gold', price: 2500, description: 'Voting rights on minor team decisions + lifetime training access', image: stadiumVipImg },
@@ -647,7 +650,7 @@ const WalletModal = ({
 };
 
 // --- Arena Shop View ---
-const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCardForm, setShowInquiryStatus, activeTicket }: any) => {
+const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCardForm, setShowInquiryStatus, activeTicket, user, balance }: any) => {
   const [shopView, setShopView] = useState<"merchandise" | "jerseys" | "passes" | "tickets" | "cards">(() => {
     const saved = localStorage.getItem("shop_view");
     if (saved && ["merchandise", "jerseys", "passes", "tickets", "cards"].includes(saved)) {
@@ -664,8 +667,11 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
 
   // Merchandise Shop Filter States
   const [selectedShopTeam, setSelectedShopTeam] = useState<string>(selectedTeam?.id || "MIN");
+  const [gearTeamFilter, setGearTeamFilter] = useState<string>("ALL");
   const [merchSearch, setMerchSearch] = useState<string>("");
   const [merchCategory, setMerchCategory] = useState<string>("all");
+  const [merchSort, setMerchSort] = useState<"trending" | "rating" | "price_asc" | "price_desc">("trending");
+  const [selectedProductSize, setSelectedProductSize] = useState<string>("L");
   const [products, setProducts] = useState<any[]>([]);
   const [merchLoading, setMerchLoading] = useState<boolean>(true);
   const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
@@ -678,15 +684,16 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
     }
   }, [selectedTeam?.id]);
 
-  // Live Ticketmaster Ticket States
+  // Live Box Office Ticket States
   const [ticketTeam, setTicketTeam] = useState<string>("");
   const [ticketStadium, setTicketStadium] = useState<string>("");
+  const [ticketWeekFilter, setTicketWeekFilter] = useState<"all" | "this_week" | "primetime" | "holiday">("all");
   const [ticketMinPrice, setTicketMinPrice] = useState<number>(0);
   const [ticketMaxPrice, setTicketMaxPrice] = useState<number>(1500);
   const [tickets, setTickets] = useState<any[]>([]);
   const [ticketsLoading, setTicketsLoading] = useState<boolean>(true);
   const [ticketSort, setTicketSort] = useState<"cheapest" | "date">("date");
-  const [ticketError, setTicketError] = useState<string | null>(null);
+  const [ticketFeedSource, setTicketFeedSource] = useState<string>("live-espn-schedule");
   const [selectedTicketGame, setSelectedTicketGame] = useState<GameTicket | null>(null);
   const [ticketInitialTier, setTicketInitialTier] = useState<"general" | "lower_bowl" | "club" | "vip" | "season_pass" | "sideline_pass">("general");
   const [ticketPassName, setTicketPassName] = useState<string | undefined>(undefined);
@@ -723,14 +730,28 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
     setTicketPassName(undefined);
   };
 
-  // Fetch Merchandise products dynamically from backend
+  // Fetch Merchandise products dynamically from backend (with Fanatics/Amazon curated catalog fallback)
   useEffect(() => {
     let active = true;
+    const applyMerchSort = (list: any[]) => {
+      const sorted = [...list];
+      if (merchSort === "price_asc") {
+        sorted.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+      } else if (merchSort === "price_desc") {
+        sorted.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+      } else if (merchSort === "rating") {
+        sorted.sort((a, b) => Number(b.reviewsCount || 0) - Number(a.reviewsCount || 0));
+      } else {
+        sorted.sort((a, b) => Number(Boolean(b.trending)) - Number(Boolean(a.trending)) || Number(b.reviewsCount || 0) - Number(a.reviewsCount || 0));
+      }
+      return sorted;
+    };
+
     const fetchMerch = async () => {
       setMerchLoading(true);
       try {
         const query = new URLSearchParams({
-          team: selectedShopTeam,
+          team: gearTeamFilter,
           search: merchSearch,
           category: merchCategory
         });
@@ -739,264 +760,19 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
         if (!res.ok) throw new Error("Could not retrieve market merchandise stats");
         const data = await res.json();
         if (active) {
-          setProducts(data.products || []);
+          const items = Array.isArray(data.products) && data.products.length > 0
+            ? data.products
+            : getCuratedShopCatalog({ teamId: gearTeamFilter, category: merchCategory, search: merchSearch });
+          setProducts(applyMerchSort(items));
         }
-      } catch (err) {
-        console.log("Merchandise request fallback activated:", err);
+      } catch {
         if (active) {
-          // Absolute fallback logic in case of connection limits - includes all categories
-          const team = NFL_TEAMS.find((t: Team) => t.id === selectedShopTeam) || { id: "MIN", name: "Vikings", city: "Minnesota" };
-          const clientFallback = [
-            {
-              id: `m-${team.id}-jersey`,
-              name: team.id === "SEA"
-                ? `Seattle Seahawks DK Metcalf Action Green Jersey`
-                : `${team.city} ${team.name} Elite Game Jersey`,
-              description: team.id === "SEA"
-                ? `Authentic Nike Vapor Elite jersey featuring premium stitched graphics for franchise star DK Metcalf (#14). On-field specifications.`
-                : `Authentic Nike Vapor Elite jersey featuring premium stitched graphics. On-field specifications.`,
-              price: 157.50,
-              originalPrice: 175.00,
-              category: "jerseys",
-              rating: 4.9,
-              reviewsCount: 142,
-              inStock: true,
-              trending: true,
-              image: team.id === "SEA"
-                ? "/postimages/Seattle-Seahawks-Dk-Metcalf-14-Nfl-Jersey-Grosse-L-Neu-Mit-Etikett.jpg"
-                : "/postimages/339feabb3b77fc4fd27637e3e0791cc9jersey.jpg",
-              purchaseUrl: `https://www.nflshop.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' jerseys')}`
-            },
-            {
-              id: `m-${team.id}-hoodie`,
-              name: `${team.city} ${team.name} Tech Fleece Sideline Hoodie`,
-              description: `Sideline technical performance wear. Engineered with Therma-FIT double-brushed premium comfort fabric.`,
-              price: 72.25,
-              originalPrice: 85.00,
-              category: "hoodies",
-              rating: 4.7,
-              reviewsCount: 88,
-              inStock: true,
-              trending: false,
-              image: team.id === "SEA"
-                ? "/postimages/Seattle-Seahawks-Initial-Home-Sideline-Men-s-Nike-Dri-FIT-NFL-Pullover-Hoodie.jpg"
-                : "/postimages/5252ceda2d79871dfbdb18431d89a468hoodie.jpg",
-              purchaseUrl: `https://www.nflshop.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' hoodies')}`
-            },
-            {
-              id: `m-${team.id}-helmet`,
-              name: `${team.city} ${team.name} Authentic Riddell Speed Replica Helmet`,
-              description: `Full-size Riddell replica helmet. Detailed internal padding, 4-point chinstrap, authentic team shell paint and decals. Great for office display.`,
-              price: 350.00,
-              originalPrice: 350.00,
-              category: "helmets",
-              rating: 4.8,
-              reviewsCount: 31,
-              inStock: true,
-              trending: false,
-              image: team.id === "SEA"
-                ? "/postimages/(Autographed)-Seahawks-Steve-Largent-HOF-1995-Signed-Lunar-Speed-Mini-Helmet-BAS-Witnessed.jpg"
-                : "/postimages/535f637d8a827845da41c33e6f994795helmet.jpg",
-              purchaseUrl: `https://www.nflshop.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' helmets')}`
-            },
-            {
-              id: `m-${team.id}-helmet-mini`,
-              name: team.id === "SEA"
-                ? `Seahawks Steve Largent HOF Signed Lunar Speed Mini Helmet (BAS Witnessed)`
-                : `${team.city} ${team.name} On-Field Speed Mini Helmet Collector Edition`,
-              description: team.id === "SEA"
-                ? `Certified authentic autographed Seattle Seahawks Lunar Eclipse Speed mini helmet signed by Pro Football Hall of Famer Steve Largent (HOF 1995). BAS Witnessed with certificate.`
-                : `Official 1/2 scale replica mini helmet featuring high-gloss team shell and face mask.`,
-              price: team.id === "SEA" ? 175.75 : 39.90,
-              originalPrice: team.id === "SEA" ? 185.00 : 42.00,
-              category: "helmets",
-              rating: 4.9,
-              reviewsCount: 64,
-              inStock: true,
-              trending: false,
-              image: team.id === "SEA"
-                ? "/postimages/(Autographed)-Seahawks-Steve-Largent-HOF-1995-Signed-Lunar-Speed-Mini-Helmet-BAS-Witnessed.jpg"
-                : "/postimages/535f637d8a827845da41c33e6f994795helmet.jpg",
-              purchaseUrl: `https://www.nflshop.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' mini helmets')}`
-            },
-            {
-              id: `m-${team.id}-hat`,
-              name: team.id === "SEA"
-                ? `Seattle Seahawks NFL Essentials 39THIRTY Stretch Fit Cap`
-                : `${team.city} ${team.name} Nike Sideline Club Adjustable Cap`,
-              description: team.id === "SEA"
-                ? `Official New Era Seattle Seahawks 39THIRTY stretch fit cap in dark navy with raised embroidered team logo and structured contoured crown.`
-                : `Relaxed fit adjustable hat with premium raised embroidery of the official ${team.name} logo. High breathability mesh cells.`,
-              price: 33.25,
-              originalPrice: 35.00,
-              category: "hats",
-              rating: 4.8,
-              reviewsCount: 215,
-              inStock: true,
-              trending: true,
-              image: team.id === "SEA"
-                ? "/postimages/Seattle-Seahawks-NFL-Essentials-39THIRTY-Stretch-Fit-ML.jpg"
-                : "/postimages/1528e7dd107557d7b35d48f4a8564c99cap.jpg",
-              purchaseUrl: `https://www.nflshop.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' hats')}`
-            },
-            {
-              id: `m-${team.id}-beanie`,
-              name: `${team.city} ${team.name} Official Sideline Cold Weather Knit Beanie`,
-              description: `Official Sideline fleece-lined knit cap with pom and embroidered team logo for maximum winter comfort.`,
-              price: 32.00,
-              originalPrice: 32.00,
-              category: "hats",
-              rating: 4.8,
-              reviewsCount: 94,
-              inStock: true,
-              trending: false,
-              image: team.id === "SEA"
-                ? "/postimages/Seattle-Seahawks-NFL-Essentials-39THIRTY-Stretch-Fit-ML.jpg"
-                : "/postimages/1528e7dd107557d7b35d48f4a8564c99cap.jpg",
-              purchaseUrl: `https://www.nflshop.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' beanies')}`
-            },
-            {
-              id: team.id === "NE" ? `m-NE-signed-merchandise` : `m-${team.id}-memorabilia`,
-              name: team.id === "SEA"
-                ? `DK Metcalf Autographed Seahawks Official Football`
-                : team.id === "NE"
-                ? `New England Patriots Signed Authentic Merchandise Collection`
-                : `${team.name} Autographed Duke Wilson Leather Football`,
-              description: team.id === "SEA"
-                ? `Certified authentic autographed leather football signed personally by star athlete DK Metcalf. Includes tamper-evident hologram.`
-                : team.id === "NE"
-                ? `Authentic New England Patriots team signed merchandise collection with tamper-proof certificates of authenticity and holograms.`
-                : `Certified authentic autographed leather Wilson football signed personally by athlete. Includes certificate.`,
-              price: team.id === "NE" ? 3500.00 : 599.00,
-              originalPrice: team.id === "NE" ? 3500.00 : 599.00,
-              category: "memorabilia",
-              rating: 5.0,
-              reviewsCount: team.id === "NE" ? 48 : 12,
-              inStock: true,
-              trending: true,
-              image: team.id === "SEA"
-                ? "/images/seahawks-autograph-gear.jpg"
-                : team.id === "NE"
-                ? "/images/patriots-signed-merch-1.jpg"
-                : arenaMerchImg,
-              images: team.id === "NE" ? PATRIOTS_SIGNED_MERCH_IMAGES : undefined,
-              isPatriotsSignedMerch: team.id === "NE",
-              purchaseUrl: `https://www.nflshop.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' memorabilia')}`
-            },
-            {
-              id: `m-${team.id}-signed-photo`,
-              name: team.id === "SEA"
-                ? `DK Metcalf Signed Seahawks Framed 16x20 Stretched Canvas (Beckett W/Holo)`
-                : `${team.name} Framed 16x20 Autographed Photo & Coin Collection`,
-              description: team.id === "SEA"
-                ? `Custom framed 16x20 stretched canvas signed personally by DK Metcalf with Beckett Witnessed Authentication and serialized holographic verification.`
-                : `Custom framed 16x20 photo signed personally by team star, with dual minted 39mm silver-plated team coins and COA.`,
-              price: 252.00,
-              originalPrice: 280.00,
-              category: "memorabilia",
-              rating: 4.9,
-              reviewsCount: 28,
-              inStock: true,
-              trending: false,
-              image: team.id === "SEA"
-                ? "/postimages/DK-Metcalf-Signed-Seattle-Seahawks-Framed-16x20-Stretched-Canvas-Beckett-W-Holo.jpg"
-                : "/postimages/d970707799e1f952db7ea1ea6ddf218bmemo.jpg",
-              purchaseUrl: `https://www.nflshop.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' autographed photo')}`
-            },
-            {
-              id: `m-${team.id}-limited`,
-              name: team.id === "SEA"
-                ? `Pro Standard Seahawks Old English Rib Wool Varsity Jacket`
-                : `${team.city} ${team.name} Varsity Wool & Leather Heritage Jacket`,
-              description: team.id === "SEA"
-                ? `Official Pro Standard NFL varsity jacket in Midnight Navy & White. Premium rib wool body, genuine leather sleeves, custom Old English chenille chest patch.`
-                : `Extremely limited historical release. Full grain premium leather sleeves, heavy melton wool, direct satin stitching design.`,
-              price: 360.00,
-              originalPrice: 450.00,
-              category: "limited",
-              rating: 4.9,
-              reviewsCount: 19,
-              inStock: true,
-              trending: false,
-              image: team.id === "SEA"
-                ? "/postimages/Pro-Standard-NFL-SEATTLE-SEAHAWKS-OLD-ENGLISH-MEN-S-RIB-WOOL-VARSITY-JACKET-(MIDNIGHT-NAVY-WHITE)-M.jpg"
-                : "/postimages/4bbf77eabd2406831269772d206b3186.jpg",
-              purchaseUrl: `https://www.nflshop.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' jackets')}`
-            },
-            {
-              id: `m-${team.id}-pass-regular`,
-              name: `${team.city} ${team.name} Full Season Pass (Lower Bowl Reserved)`,
-              description: `Guaranteed lower bowl seat allocation for all home games + pre-season access + 15% in-stadium merchandise discount.`,
-              price: 1665.00,
-              originalPrice: 1850.00,
-              category: "season_pass",
-              rating: 5.0,
-              reviewsCount: 56,
-              inStock: true,
-              trending: true,
-              image: team.id === "SEA" 
-                ? "/postimages/1417fbb0e328f1a5932e49913ac23af2sea.jpg" 
-                : stadiumVipImg,
-              purchaseUrl: `https://www.ticketmaster.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' season tickets')}`
-            },
-            {
-              id: `m-${team.id}-pass-vip`,
-              name: `${team.city} ${team.name} VIP Sideline & Tunnel Season Pass`,
-              description: `All-access VIP pass: Sideline pre-game access, VIP parking, tunnel walk, complimentary dining in the Owners' Lounge for all home games.`,
-              price: 4560.00,
-              originalPrice: 4800.00,
-              category: "season_pass",
-              rating: 5.0,
-              reviewsCount: 32,
-              inStock: true,
-              trending: true,
-              image: team.id === "SEA" 
-                ? "/postimages/146bf6266e6b98ad33cc56df4d0abeb3ssss.jpg" 
-                : stadiumVipImg,
-              purchaseUrl: `https://www.ticketmaster.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' vip season tickets')}`
-            },
-            {
-              id: `m-${team.id}-pass-club`,
-              name: `${team.city} ${team.name} Club Level Pass (Executive Hospitality)`,
-              description: `Climate-controlled Club Level access with leather recliners, gourmet buffet, craft beverages & autographed keepsake.`,
-              price: 2655.00,
-              originalPrice: 2950.00,
-              category: "season_pass",
-              rating: 4.9,
-              reviewsCount: 24,
-              inStock: true,
-              trending: true,
-              image: team.id === "SEA" 
-                ? "/postimages/c94bbc7aac5de3ed9a567156e4dbffd8seahawks.jpg" 
-                : "/postimages/IMG-0463.jpg",
-              purchaseUrl: `https://www.ticketmaster.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' club season tickets')}`
-            },
-            {
-              id: `m-${team.id}-pass-allaccess`,
-              name: `${team.city} ${team.name} All-Franchise Passport`,
-              description: `All Home Games + 5 Away Game Lower Bowl Tickets, Dedicated Concierge travel & hotel booking support, Private Suite Access.`,
-              price: 8500.00,
-              originalPrice: 8500.00,
-              category: "season_pass",
-              rating: 5.0,
-              reviewsCount: 18,
-              inStock: true,
-              trending: true,
-              image: team.id === "SEA" 
-                ? "https://res.cloudinary.com/dxq7dktn4/image/upload/v1784922234/videoframe_000_ylyaeo.png" 
-                : stadiumVipImg,
-              purchaseUrl: `https://www.ticketmaster.com/?query=${encodeURIComponent(team.city + ' ' + team.name + ' all franchise passport')}`
-            }
-          ];
-          let filtered = clientFallback;
-          if (merchCategory && merchCategory !== "all") {
-            filtered = filtered.filter(p => p.category.toLowerCase() === merchCategory.toLowerCase());
-          }
-          if (merchSearch) {
-            const q = merchSearch.toLowerCase();
-            filtered = filtered.filter(p => p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q));
-          }
-          setProducts(filtered);
+          const curated = getCuratedShopCatalog({
+            teamId: gearTeamFilter,
+            category: merchCategory,
+            search: merchSearch,
+          });
+          setProducts(applyMerchSort(curated));
         }
       } finally {
         if (active) setMerchLoading(false);
@@ -1005,10 +781,14 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
 
     fetchMerch();
     return () => { active = false; };
-  }, [selectedShopTeam, merchSearch, merchCategory]);
+  }, [gearTeamFilter, merchSearch, merchCategory, merchSort]);
 
   // Helper to check if a game has already been played / passed
-  const isGamePlayed = (dateStr?: string, timeStr?: string): boolean => {
+  const isGamePlayed = (dateStr?: string, timeStr?: string, kickoffIso?: string): boolean => {
+    if (kickoffIso) {
+      const ms = new Date(kickoffIso).getTime();
+      if (Number.isFinite(ms)) return ms < Date.now() - 3 * 3600 * 1000;
+    }
     if (!dateStr || dateStr === "TBA" || dateStr.toLowerCase().includes("season")) return false;
     try {
       const now = new Date();
@@ -1041,21 +821,70 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
         }
 
         const gameDateTime = new Date(year, month, day, hours, minutes, 0);
-        return gameDateTime.getTime() <= now.getTime();
+        return gameDateTime.getTime() < now.getTime() - 3 * 3600 * 1000;
       }
       const d = new Date(dateStr);
-      return !isNaN(d.getTime()) && d.getTime() <= now.getTime();
-    } catch (e) {
+      return !isNaN(d.getTime()) && d.getTime() < now.getTime() - 3 * 3600 * 1000;
+    } catch {
       return false;
     }
   };
 
-  // Fetch tickets dynamic listings from Ticketmaster API
+  // Fetch upcoming NFL schedule & ticket inventory dynamically (ESPN live + verified 2026 schedule fallback)
   useEffect(() => {
     let active = true;
+    const applyTicketFilters = (rawList: any[]) => {
+      let filtered = rawList.filter((g: any) => !isGamePlayed(g.date, g.time, g.kickoffIso));
+
+      if (ticketTeam.trim()) {
+        const q = ticketTeam.trim().toLowerCase();
+        filtered = filtered.filter((g: any) =>
+          (g.name || "").toLowerCase().includes(q) ||
+          (g.homeTeam || "").toLowerCase().includes(q) ||
+          (g.awayTeam || "").toLowerCase().includes(q) ||
+          (g.homeAbbr || "").toLowerCase().includes(q) ||
+          (g.awayAbbr || "").toLowerCase().includes(q) ||
+          (g.homeFull || "").toLowerCase().includes(q) ||
+          (g.awayFull || "").toLowerCase().includes(q)
+        );
+      }
+
+      if (ticketStadium.trim()) {
+        const sq = ticketStadium.trim().toLowerCase();
+        filtered = filtered.filter((g: any) =>
+          (g.stadium || "").toLowerCase().includes(sq) ||
+          (g.city || "").toLowerCase().includes(sq)
+        );
+      }
+
+      filtered = filtered.filter((g: any) => g.cheapestPrice >= ticketMinPrice && g.cheapestPrice <= ticketMaxPrice);
+
+      if (ticketWeekFilter === "this_week") {
+        const horizon = Date.now() + 7 * 24 * 3600 * 1000;
+        filtered = filtered.filter((g: any) => {
+          const ts = new Date(g.kickoffIso || g.date).getTime();
+          return Number.isFinite(ts) && ts <= horizon;
+        });
+      } else if (ticketWeekFilter === "primetime") {
+        filtered = filtered.filter((g: any) => Boolean(g.isPrimetime));
+      } else if (ticketWeekFilter === "holiday") {
+        filtered = filtered.filter((g: any) => Boolean(g.isHoliday));
+      }
+
+      if (ticketSort === "cheapest") {
+        filtered = [...filtered].sort((a, b) => a.cheapestPrice - b.cheapestPrice);
+      } else {
+        filtered = [...filtered].sort(
+          (a, b) =>
+            new Date(a.kickoffIso || a.date).getTime() - new Date(b.kickoffIso || b.date).getTime()
+        );
+      }
+
+      return filtered;
+    };
+
     const fetchTickets = async () => {
       setTicketsLoading(true);
-      setTicketError(null);
       try {
         const query = new URLSearchParams({
           team: ticketTeam,
@@ -1068,242 +897,15 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
         if (!res.ok) throw new Error("API request error");
         const data = await res.json();
         if (active) {
-          let sorted = (data.events || []).filter((g: any) => !isGamePlayed(g.date, g.time));
-          if (ticketSort === "cheapest") {
-            sorted = [...sorted].sort((a, b) => a.cheapestPrice - b.cheapestPrice);
-          } else {
-            sorted = [...sorted].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-          }
-          setTickets(sorted);
-          if (data.source === "live-fallback" || data.source === "error-fallback") {
-            setTicketError("Live connection offline — High-Fidelity Gameday Backup Running");
-          }
+          const serverEvents = Array.isArray(data.events) ? data.events : [];
+          const sourceList = serverEvents.length > 0 ? serverEvents : buildUpcomingTicketsFromSchedule();
+          setTicketFeedSource(data.source || "verified-2026-schedule");
+          setTickets(applyTicketFilters(sourceList));
         }
-      } catch (err: any) {
-        console.log("Live tickets fetch fallback activated:", err);
+      } catch {
         if (active) {
-          const clientFallback = [
-            {
-              id: "tm-sea-lac-oct4",
-              name: "Seattle Seahawks vs Los Angeles Chargers",
-              homeTeam: "Seahawks",
-              awayTeam: "Chargers",
-              stadium: "Lumen Field",
-              city: "Seattle, WA",
-              date: "2026-10-04",
-              time: "1:25 PM PDT (4:25 PM ET)",
-              competition: "NFL Regular Season · Week 4",
-              status: "Today · Sun, Oct 4 · 1:25 PM PDT (4:25 PM ET)",
-              location: "Lumen Field, Seattle, WA",
-              winProbability: {
-                home: "56.8%",
-                away: "43.2%",
-                homeTeam: "Seahawks",
-                awayTeam: "Chargers"
-              },
-              cheapestPrice: 300,
-              vipPrice: 850,
-              seasonPassPrice: 4500,
-              url: "https://www.ticketmaster.com/seattle-seahawks-tickets/artist/806020",
-              image: stadiumVipImg,
-              isResale: false
-            },
-            {
-              id: "tm-sea-training-session",
-              name: "Seattle Seahawks Training Session Access",
-              homeTeam: "Seahawks",
-              awayTeam: "Training Camp",
-              stadium: "Virginia Mason Athletic Center (VMAC)",
-              city: "Renton, WA",
-              date: "2026-08-02",
-              time: "9:30 AM",
-              competition: "Training Camp & Practice Access",
-              status: "Open Access · 9:30 AM",
-              location: "Virginia Mason Athletic Center (VMAC), Renton, WA",
-              winProbability: {
-                home: "100%",
-                away: "0%",
-                homeTeam: "Seahawks",
-                awayTeam: "Scrimmage"
-              },
-              cheapestPrice: 250,
-              vipPrice: 450,
-              seasonPassPrice: 750,
-              url: "https://www.seahawks.com/tickets/",
-              image: "/postimages/341007003061882166.jpg",
-              isResale: false
-            },
-            {
-              id: "tm-sea-lv-pre",
-              name: "Seattle Seahawks vs Las Vegas Raiders",
-              homeTeam: "Seahawks",
-              awayTeam: "Raiders",
-              stadium: "Lumen Field",
-              city: "Seattle, WA",
-              date: "2026-08-22",
-              time: "5:00 PM",
-              competition: "Pre Season Week 3 · NFL",
-              status: "Upcoming · Sat 5:00 PM",
-              location: "Lumen Field, Seattle",
-              winProbability: {
-                home: "58.2%",
-                away: "41.8%",
-                homeTeam: "Seahawks",
-                awayTeam: "Raiders"
-              },
-              cheapestPrice: 1200,
-              vipPrice: 5000,
-              seasonPassPrice: 8000,
-              url: "https://www.ticketmaster.com/seattle-seahawks-tickets/artist/806020",
-              image: stadiumVipImg,
-              isResale: false
-            },
-            {
-              id: "tm-sea-ne-sep10",
-              name: "Seattle Seahawks vs New England Patriots",
-              homeTeam: "Seahawks",
-              awayTeam: "Patriots",
-              stadium: "Lumen Field",
-              city: "Seattle, WA",
-              date: "2026-09-09",
-              time: "8:20 PM ET / 5:20 PM PT",
-              competition: "NFL Regular Season · Primetime",
-              status: "Wed, Sept 9 · 8:20 PM ET (5:20 PM PT)",
-              location: "Lumen Field, Seattle",
-              venue: "Lumen Field, Seattle",
-              timezone: "8:20 PM Eastern Time (ET) · 5:20 PM Pacific Time (PT)",
-              winProbability: {
-                home: "58.0%",
-                away: "42.0%",
-                homeTeam: "Seahawks",
-                awayTeam: "Patriots"
-              },
-              cheapestPrice: 1000,
-              vipPrice: 2500,
-              sidelinePassPrice: 1200,
-              seasonPassPrice: 8000,
-              url: "https://www.ticketmaster.com/seattle-seahawks-tickets/artist/806020",
-              image: "/images/seahawks-patriots-pass.jpg",
-              venueMapImage: "/images/stadium-seating-minimap.jpg",
-              seatDetails: "Sec 333SR–100 · Row SR–A · Seat assigned at selection",
-              isResale: true
-            },
-            {
-              id: "tm-sea-sf-wk1",
-              name: "Seattle Seahawks vs San Francisco 49ers",
-              homeTeam: "Seahawks",
-              awayTeam: "49ers",
-              stadium: "Lumen Field",
-              city: "Seattle, WA",
-              date: "2026-09-13",
-              time: "1:05 PM",
-              competition: "NFL Week 1 · Regular Season Opener",
-              status: "Season Opener · 1:05 PM",
-              location: "Lumen Field, Seattle",
-              winProbability: {
-                home: "52.0%",
-                away: "48.0%",
-                homeTeam: "Seahawks",
-                awayTeam: "49ers"
-              },
-              cheapestPrice: 1200,
-              vipPrice: 5000,
-              seasonPassPrice: 8000,
-              url: "https://www.ticketmaster.com/seattle-seahawks-tickets/artist/806020",
-              image: "/postimages/IMG-0463.jpg",
-              isResale: false
-            },
-            {
-              id: "tm-sea-lar-wk2",
-              name: "Seattle Seahawks vs Los Angeles Rams",
-              homeTeam: "Seahawks",
-              awayTeam: "Rams",
-              stadium: "Lumen Field",
-              city: "Seattle, WA",
-              date: "2026-09-20",
-              time: "1:25 PM",
-              competition: "NFL Week 2 · NFC West Showdown",
-              status: "Upcoming · 1:25 PM",
-              location: "Lumen Field, Seattle",
-              winProbability: {
-                home: "55.4%",
-                away: "44.6%",
-                homeTeam: "Seahawks",
-                awayTeam: "Rams"
-              },
-              cheapestPrice: 1200,
-              vipPrice: 5000,
-              seasonPassPrice: 8000,
-              url: "https://www.ticketmaster.com/seattle-seahawks-tickets/artist/806020",
-              image: stadiumVipImg,
-              isResale: false
-            },
-            {
-              id: "tm-7",
-              name: "Minnesota Vikings vs Green Bay Packers",
-              homeTeam: "Vikings",
-              awayTeam: "Packers",
-              stadium: "U.S. Bank Stadium",
-              city: "Minneapolis, MN",
-              date: "2026-10-04",
-              time: "13:00",
-              competition: "NFL Week 4 · NFC North",
-              status: "Upcoming · 1:00 PM",
-              cheapestPrice: 115,
-              vipPrice: 800,
-              url: "https://www.ticketmaster.com/minnesota-vikings-tickets/artist/805967",
-              image: stadiumVipImg,
-              isResale: false
-            },
-            {
-              id: "tm-1",
-              name: "Dallas Cowboys vs Philadelphia Eagles",
-              homeTeam: "Cowboys",
-              awayTeam: "Eagles",
-              stadium: "AT&T Stadium",
-              city: "Arlington, TX",
-              date: "2026-09-13",
-              time: "16:25",
-              competition: "NFL Week 1 · NFC East",
-              status: "Upcoming · 4:25 PM",
-              cheapestPrice: 125,
-              vipPrice: 850,
-              url: "https://www.ticketmaster.com/dallas-cowboys-tickets/artist/805934",
-              image: "/postimages/IMG-0463.jpg",
-              isResale: false
-            },
-            {
-              id: "tm-2",
-              name: "Kansas City Chiefs vs Baltimore Ravens",
-              homeTeam: "Chiefs",
-              awayTeam: "Ravens",
-              stadium: "GEHA Field at Arrowhead Stadium",
-              city: "Kansas City, MO",
-              date: "2026-09-10",
-              time: "20:20",
-              competition: "NFL Kickoff Game",
-              status: "Upcoming · 8:20 PM",
-              cheapestPrice: 165,
-              vipPrice: 1200,
-              url: "https://www.ticketmaster.com/kansas-city-chiefs-tickets/artist/805961",
-              image: stadiumVipImg,
-              isResale: true
-            }
-          ];
-          let filtered = clientFallback.filter(g => !isGamePlayed(g.date, g.time));
-          if (ticketTeam) {
-            filtered = filtered.filter(g => 
-              g.name.toLowerCase().includes(ticketTeam.toLowerCase()) || 
-              g.homeTeam.toLowerCase().includes(ticketTeam.toLowerCase()) ||
-              g.awayTeam.toLowerCase().includes(ticketTeam.toLowerCase())
-            );
-          }
-          if (ticketStadium) {
-            filtered = filtered.filter(g => g.stadium.toLowerCase().includes(ticketStadium.toLowerCase()));
-          }
-          filtered = filtered.filter(g => g.cheapestPrice >= ticketMinPrice && g.cheapestPrice <= ticketMaxPrice);
-          setTickets(filtered);
-          setTicketError("Live connection offline — High-Fidelity Gameday Backup Running");
+          setTicketFeedSource("verified-2026-schedule");
+          setTickets(applyTicketFilters(buildUpcomingTicketsFromSchedule()));
         }
       } finally {
         if (active) setTicketsLoading(false);
@@ -1312,17 +914,18 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
 
     fetchTickets();
     return () => { active = false; };
-  }, [ticketTeam, ticketStadium, ticketMinPrice, ticketMaxPrice, ticketSort]);
+  }, [ticketTeam, ticketStadium, ticketMinPrice, ticketMaxPrice, ticketSort, ticketWeekFilter]);
 
   const merchCategories = [
-    { id: "all", label: "All Gear & Passes" },
-    { id: "season_pass", label: "Season Passes" },
-    { id: "jerseys", label: "Jerseys" },
-    { id: "hoodies", label: "Hoodies" },
-    { id: "helmets", label: "Helmets" },
-    { id: "hats", label: "Caps & Hats" },
+    { id: "all", label: "All Best Sellers" },
+    { id: "jerseys", label: "Nike Jerseys" },
+    { id: "hoodies", label: "Hoodies & Sideline" },
+    { id: "cards", label: "Trading Cards" },
+    { id: "collectibles", label: "FOCO Bobbleheads" },
+    { id: "helmets", label: "Riddell Helmets" },
+    { id: "hats", label: "New Era Caps" },
     { id: "memorabilia", label: "Signed Memorabilia" },
-    { id: "limited", label: "Heritage Collection" }
+    { id: "limited", label: "Heritage Jackets" }
   ];
 
   return (
@@ -1406,34 +1009,53 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
         />
       )}
 
-      {/* 1. ELITE NFL MERCHANDISE SECTION */}
+      {/* 1. FANATICS & AMAZON STYLE OFFICIAL NFL GEAR STORE */}
       {shopView === "jerseys" && (
-        <section className="space-y-12">
+        <section className="space-y-10">
           {/* Header & Filter Controls bar */}
-          <div className="border-b border-white/5 pb-8 space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="border-b border-white/10 pb-8 space-y-6">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
               <div>
-                <h3 className="text-2xl md:text-3xl font-black italic uppercase tracking-tighter text-white">Elite NFL Gear Store</h3>
-                <p className="text-xs text-zinc-500 uppercase tracking-widest mt-1 font-bold">Fanatics Live Merchandise Data Connection</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-400">
+                  Official Licensed Retail · Fanatics &amp; Amazon Top Sellers
+                </p>
+                <h3 className="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white mt-1">
+                  NFL Gear, Cards &amp; Collectibles
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Verified 2026 Nike Vapor jerseys, Salute to Service fleece, Panini Prizm trading card boxes &amp; FOCO collectibles.
+                </p>
               </div>
-              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full md:w-auto">
-                {/* Team selection dropdown */}
-                <select 
-                  value={selectedShopTeam}
-                  onChange={(e) => setSelectedShopTeam(e.target.value)}
-                  className="bg-[#080d22] border border-indigo-500/25 rounded-xl px-4 py-2.5 min-h-[44px] text-xs text-white font-black uppercase tracking-widest focus:outline-none focus:border-blue-500"
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full lg:w-auto">
+                <select
+                  value={gearTeamFilter}
+                  onChange={(e) => setGearTeamFilter(e.target.value)}
+                  className="bg-[#080d22] border border-white/10 rounded-xl px-4 py-2.5 min-h-[44px] text-xs text-white font-bold uppercase tracking-wider focus:outline-none focus:border-blue-500"
                 >
+                  <option value="ALL" className="bg-[#080d22]">All 32 Teams · League Best Sellers</option>
                   {NFL_TEAMS.map((t: Team) => (
                     <option key={t.id} value={t.id} className="bg-[#080d22]">{t.city} {t.name}</option>
                   ))}
                 </select>
+
+                <select
+                  value={merchSort}
+                  onChange={(e: any) => setMerchSort(e.target.value)}
+                  className="bg-[#080d22] border border-white/10 rounded-xl px-4 py-2.5 min-h-[44px] text-xs text-white font-bold uppercase tracking-wider focus:outline-none focus:border-blue-500"
+                >
+                  <option value="trending" className="bg-[#080d22]">Sort: Best Sellers</option>
+                  <option value="rating" className="bg-[#080d22]">Sort: Most Reviewed</option>
+                  <option value="price_asc" className="bg-[#080d22]">Sort: Price Low to High</option>
+                  <option value="price_desc" className="bg-[#080d22]">Sort: Price High to Low</option>
+                </select>
+
                 <div className="relative flex-1 sm:flex-initial">
-                  <input 
-                    type="text" 
-                    placeholder="Search apparel..." 
+                  <input
+                    type="text"
+                    placeholder="Search player, Panini, Nike..."
                     value={merchSearch}
                     onChange={(e) => setMerchSearch(e.target.value)}
-                    className="bg-[#080d22] border border-indigo-500/25 rounded-xl pl-9 pr-4 py-2.5 min-h-[44px] text-xs text-white placeholder-zinc-400 font-bold focus:outline-none focus:border-blue-500 w-full sm:w-48 sm:focus:w-56 transition-all"
+                    className="bg-[#080d22] border border-white/10 rounded-xl pl-9 pr-4 py-2.5 min-h-[44px] text-xs text-white placeholder-zinc-400 font-semibold focus:outline-none focus:border-blue-500 w-full sm:w-56 transition-all"
                   />
                   <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-3.5" />
                 </div>
@@ -1441,13 +1063,13 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
             </div>
 
             {/* Category selection rail */}
-            <div className="flex flex-wrap gap-2 pt-2 pb-1">
+            <div className="flex flex-wrap gap-2 pt-1">
               {merchCategories.map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => setMerchCategory(cat.id)}
                   className={cn(
-                    "px-4 py-2 min-h-[40px] rounded-xl text-[10px] font-bold uppercase tracking-wider border transition-all shrink-0 cursor-pointer",
+                    "px-4 py-2 min-h-[40px] rounded-xl text-[11px] font-bold uppercase tracking-wider border transition-all shrink-0 cursor-pointer",
                     merchCategory === cat.id
                       ? "bg-[#2563EB] border-blue-400/50 text-white shadow-lg shadow-blue-600/20"
                       : "bg-[#080F22]/85 text-zinc-300 border-white/[0.08] hover:border-blue-400/40 hover:text-white select-none"
@@ -1459,132 +1081,114 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
             </div>
           </div>
 
-          {/* Trending & Best Sellers Showcase */}
-          {products.filter(p => p.trending).length > 0 && (
-            <div className="space-y-6">
-              <div className="flex items-center gap-2">
-                <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-                <h4 className="text-sm font-black uppercase tracking-widest text-white">Trending on Exchange This Week</h4>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-                {products.filter(p => p.trending).map((p) => {
-                  const saveAmt = Number((p.originalPrice - p.price).toFixed(2));
-                  return (
-                    <div 
-                      key={`trend-${p.id}`} 
-                      className="bg-[#080F22] p-5 rounded-2xl border border-white/[0.08] hover:border-blue-400/45 hover:-translate-y-0.5 transition-all group flex flex-col justify-between shadow-xl"
-                    >
-                      <div>
-                        <div className="aspect-[4/3] rounded-xl overflow-hidden bg-zinc-950 border border-white/5 mb-4 relative">
-                          <NFLImage item={p} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95" />
-                          <div className="absolute top-2.5 right-2.5 bg-[#2563EB] text-white text-[9px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-md flex items-center gap-1 shadow">
-                            <Star className="w-2.5 h-2.5 fill-white" /> BEST SELLER
-                          </div>
-                        </div>
-                        <h5 className="text-sm font-bold text-white line-clamp-1 group-hover:text-sky-300 transition-colors uppercase">{p.name}</h5>
-                        <p className="text-xs text-zinc-400 line-clamp-2 mt-1.5 leading-relaxed">{p.description}</p>
-                      </div>
-                      <div className="mt-5 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-mono font-black text-white text-base">${p.price}</p>
-                            {p.discount > 0 && (
-                              <p className="text-[10px] font-bold text-rose-400 uppercase tracking-wider bg-rose-500/10 px-1.5 py-0.5 rounded">-{p.discount}%</p>
-                            )}
-                          </div>
-                          {p.discount > 0 && (
-                            <p className="text-[10px] text-zinc-400 font-semibold mt-0.5">Save ${saveAmt}</p>
-                          )}
-                        </div>
-                        <button 
-                          onClick={() => {
-                            const isPatriotsSigned = p.isPatriotsSignedMerch || p.id === "m-NE-signed-merchandise" || p.id === "m-NE-memorabilia" || (p.teamId === "NE" && p.category === "memorabilia") || (p.name && p.name.toLowerCase().includes("patriots") && p.name.toLowerCase().includes("signed"));
-                            if (isPatriotsSigned) {
-                              setSelectedPatriotsMerch(p);
-                            } else {
-                              setSelectedProduct(p);
-                            }
-                          }}
-                          className="px-4 py-2.5 min-h-[40px] bg-[#2563EB] hover:bg-blue-500 text-white font-bold text-[11px] rounded-xl tracking-wider uppercase transition-all cursor-pointer shrink-0"
-                        >
-                          View Gear
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {/* Core Products Grid list */}
           {merchLoading ? (
             <div className="py-24 text-center">
               <RefreshCw className="w-10 h-10 text-blue-500 animate-spin mx-auto mb-4" />
-              <p className="text-[10px] font-black uppercase text-zinc-500 tracking-widest">Accessing live NFL Gear inventory database...</p>
+              <p className="text-xs font-bold uppercase text-zinc-400 tracking-widest">Loading official 2026 catalog...</p>
             </div>
           ) : products.length === 0 ? (
-            <div className="py-24 text-center border border-dashed border-white/5 rounded-3xl bg-zinc-900/10">
-              <AlertCircle className="w-10 h-10 text-zinc-600 mx-auto mb-4" />
-              <p className="text-xs font-black uppercase text-white tracking-widest">No products matching the selected query</p>
-              <button 
-                onClick={() => { setMerchSearch(""); setMerchCategory("all"); }}
-                className="mt-4 px-6 py-2 border border-white/10 rounded-xl text-[9px] font-black uppercase text-blue-500 tracking-widest hover:bg-white/5 transition-colors"
+            <div className="py-20 text-center border border-dashed border-white/10 rounded-3xl bg-zinc-900/10 space-y-3">
+              <AlertCircle className="w-10 h-10 text-zinc-500 mx-auto" />
+              <p className="text-sm font-bold uppercase text-white tracking-wider">No gear matching your filter</p>
+              <button
+                onClick={() => { setMerchSearch(""); setMerchCategory("all"); setGearTeamFilter("ALL"); }}
+                className="px-5 py-2.5 border border-white/15 rounded-xl text-xs font-bold uppercase text-sky-400 tracking-wider hover:bg-white/5 transition-colors cursor-pointer"
               >
-                Clear Filters
+                Show All Best Sellers
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
               {products.map((item: any) => {
-                const saveAmt = Number((item.originalPrice - item.price).toFixed(2));
+                const hasDiscount = item.discount > 0 && item.originalPrice > item.price;
                 return (
-                  <div key={item.id} className="bg-[#080c1c] border border-indigo-500/15 hover:border-indigo-400/45 hover:-translate-y-0.5 rounded-3xl p-5 flex flex-col justify-between group transition-all relative shadow-xl">
-                    {item.discount > 0 && (
-                      <div className="absolute top-4 left-4 z-10 bg-rose-500 text-black text-[9px] font-black tracking-widest uppercase px-2.5 py-1 rounded-full shadow-lg font-mono">
-                        -{item.discount}% SALE
-                      </div>
-                    )}
+                  <div
+                    key={item.id}
+                    className="bg-[#080F22] border border-white/[0.08] hover:border-blue-400/45 hover:-translate-y-0.5 rounded-2xl p-5 flex flex-col justify-between group transition-all shadow-xl"
+                  >
                     <div>
-                      <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 mb-5 relative">
+                      <div className="aspect-[4/3] rounded-xl overflow-hidden bg-[#11131A] border border-white/[0.06] mb-4 relative">
                         <NFLImage item={item} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                        {item.tag && (
+                          <span className="absolute top-3 left-3 bg-[#040711]/85 backdrop-blur-md text-sky-300 border border-white/10 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md">
+                            {item.tag}
+                          </span>
+                        )}
                       </div>
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-bold uppercase text-sky-400 tracking-wider bg-blue-500/15 border border-blue-400/20 px-2.5 py-0.5 rounded-md">{item.category}</span>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 rounded-md">IN STOCK</span>
+
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                          {item.brand || "NFL Official"} · {item.teamLabel || item.category}
+                        </p>
+                        <h4
+                          onClick={() => {
+                            setSelectedProductSize(item.sizes?.[2] || item.sizes?.[0] || "L");
+                            setSelectedProduct(item);
+                          }}
+                          className="text-base font-bold leading-snug line-clamp-2 text-white group-hover:text-sky-300 transition-colors cursor-pointer"
+                        >
+                          {item.name}
+                        </h4>
+
+                        <div className="flex items-center gap-2 text-xs text-zinc-300 pt-0.5 tabular-nums">
+                          <span className="text-amber-400 font-bold flex items-center gap-1">
+                            ★ {Number(item.rating || 4.9).toFixed(1)}
+                          </span>
+                          <span className="text-zinc-400">({Number(item.reviewsCount || 120).toLocaleString()})</span>
+                          {item.recentOrdersLabel && (
+                            <span className="text-zinc-500 truncate">· {item.recentOrdersLabel}</span>
+                          )}
                         </div>
-                        <h4 className="text-base font-black italic uppercase leading-tight line-clamp-1 text-white group-hover:text-sky-300 transition-colors">{item.name}</h4>
-                        <p className="text-zinc-400 text-xs leading-relaxed line-clamp-2">{item.description}</p>
+
+                        <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2 pt-1">
+                          {item.description}
+                        </p>
                       </div>
                     </div>
 
-                    <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between gap-2">
-                      <div>
-                        {item.discount > 0 ? (
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="font-mono font-black text-rose-400 text-lg leading-none">${item.price}</span>
-                            <span className="font-mono font-medium text-xs text-zinc-500 line-through">${item.originalPrice}</span>
-                          </div>
-                        ) : (
-                          <span className="font-mono font-black text-white text-lg leading-none">${item.price}</span>
-                        )}
-                        <p className="text-[10px] font-semibold text-zinc-400 mt-1.5 flex items-center gap-1">★ {item.rating} ({item.reviewsCount} reviews)</p>
+                    <div className="mt-5 pt-4 border-t border-white/[0.08] space-y-3">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="flex items-baseline gap-2 tabular-nums">
+                          <span className="font-mono font-bold text-white text-xl">
+                            ${Number(item.price).toFixed(2)}
+                          </span>
+                          {hasDiscount && (
+                            <>
+                              <span className="font-mono text-xs text-zinc-500 line-through">
+                                ${Number(item.originalPrice).toFixed(2)}
+                              </span>
+                              <span className="text-xs font-bold text-rose-400">
+                                -{item.discount}%
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-semibold text-emerald-400">In Stock</span>
                       </div>
 
-                      <button 
-                        onClick={() => {
-                          const isPatriotsSigned = item.isPatriotsSignedMerch || item.id === "m-NE-signed-merchandise" || item.id === "m-NE-memorabilia" || (item.teamId === "NE" && item.category === "memorabilia") || (item.name && item.name.toLowerCase().includes("patriots") && item.name.toLowerCase().includes("signed"));
-                          if (isPatriotsSigned) {
-                            setSelectedPatriotsMerch(item);
-                          } else {
-                            setSelectedProduct(item);
-                          }
-                        }}
-                        className="px-5 py-3 min-h-[44px] bg-[#2563EB] hover:bg-blue-500 rounded-xl text-[11px] text-white font-bold uppercase tracking-wider transition-all shadow-lg shadow-blue-600/20 cursor-pointer shrink-0"
-                      >
-                        Acquire Options
-                      </button>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[11px] text-zinc-400 truncate">
+                          {item.fulfillmentNote || "Ships within 24 hrs"}
+                        </span>
+                        <button
+                          onClick={() => {
+                            const isPatriotsSigned =
+                              item.isPatriotsSignedMerch ||
+                              item.id === "m-NE-signed-merchandise" ||
+                              item.id === "m-NE-memorabilia";
+                            if (isPatriotsSigned) {
+                              setSelectedPatriotsMerch(item);
+                            } else {
+                              setSelectedProductSize(item.sizes?.[2] || item.sizes?.[0] || "L");
+                              setSelectedProduct(item);
+                            }
+                          }}
+                          className="px-4 py-2.5 min-h-[42px] bg-[#2563EB] hover:bg-blue-500 rounded-xl text-xs text-white font-bold uppercase tracking-wider transition-all shadow-lg shadow-blue-600/20 cursor-pointer shrink-0"
+                        >
+                          {item.sizes ? "Select Size" : "Buy Now"}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -1759,58 +1363,88 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
         </section>
       )}
 
-      {/* 2. MATCH TICKETS SECTION (LIVETICKETMASTER INTEGRATION) */}
+      {/* 2. MATCH TICKETS SECTION (AUTO-SYNCED UPCOMING NFL BOX OFFICE) */}
       {shopView === "tickets" && (
-        <section className="space-y-12">
+        <section className="space-y-10">
           {/* Header & Filter Controls Bar */}
-          <div className="border-b border-white/5 pb-8 space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="border-b border-white/10 pb-8 space-y-6">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div>
-                <h3 className="text-2xl md:text-3xl font-black italic uppercase tracking-tighter text-white">Live Official Box Office</h3>
-                <p className="text-xs text-zinc-500 uppercase tracking-widest mt-1 font-bold">Authenticated Ticketmaster API Gameday Exchange Connection</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-400">
+                  {ticketFeedSource === "live-espn-schedule" ? "Live NFL Schedule · Auto-Synced" : "Official 2026 NFL Box Office Schedule"} · Mobile QR Transfer
+                </p>
+                <h3 className="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white mt-1">
+                  Upcoming Game Tickets
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Every upcoming NFL matchup automatically populates by kickoff date and drops off once completed.
+                </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full md:w-auto">
-                <select 
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full lg:w-auto">
+                <select
                   value={ticketSort}
                   onChange={(e: any) => setTicketSort(e.target.value)}
-                  className="bg-[#080d22] border border-indigo-500/25 rounded-xl px-4 py-2.5 min-h-[44px] text-xs text-white font-bold uppercase tracking-wider focus:outline-none focus:border-blue-500"
+                  className="bg-[#080d22] border border-white/10 rounded-xl px-4 py-2.5 min-h-[44px] text-xs text-white font-bold uppercase tracking-wider focus:outline-none focus:border-blue-500"
                 >
-                  <option value="date">Sort By: Gameday Date</option>
-                  <option value="cheapest">Sort By: Cheapest Seats First</option>
+                  <option value="date">Sort: Upcoming Kickoff</option>
+                  <option value="cheapest">Sort: Lowest Get-In Price</option>
                 </select>
 
                 <div className="relative flex-1 sm:flex-initial">
-                  <input 
-                    type="text" 
-                    placeholder="Filter by Team name..." 
+                  <input
+                    type="text"
+                    placeholder="Filter team (e.g. Cowboys, Bills)..."
                     value={ticketTeam}
                     onChange={(e) => setTicketTeam(e.target.value)}
-                    className="bg-[#080d22] border border-indigo-500/25 rounded-xl pl-9 pr-4 py-2.5 min-h-[44px] text-xs text-white placeholder-zinc-400 font-bold focus:outline-none focus:border-blue-500 w-full sm:w-48"
+                    className="bg-[#080d22] border border-white/10 rounded-xl pl-9 pr-4 py-2.5 min-h-[44px] text-xs text-white placeholder-zinc-400 font-semibold focus:outline-none focus:border-blue-500 w-full sm:w-56"
                   />
                   <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-3.5" />
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-4 items-center justify-between bg-zinc-900/15 p-4 rounded-2xl border border-white/5">
+            {/* Week & Showcase Filter Strip */}
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: "all", label: "All Upcoming Games" },
+                { id: "this_week", label: "Next 7 Days" },
+                { id: "primetime", label: "Primetime Night Games" },
+                { id: "holiday", label: "Christmas & NYE Games" }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setTicketWeekFilter(tab.id as any)}
+                  className={cn(
+                    "px-4 py-2 min-h-[40px] rounded-xl text-[11px] font-bold uppercase tracking-wider border transition-all cursor-pointer",
+                    ticketWeekFilter === tab.id
+                      ? "bg-[#2563EB] border-blue-400/50 text-white shadow-lg shadow-blue-600/20"
+                      : "bg-[#080F22]/85 text-zinc-300 border-white/[0.08] hover:border-blue-400/40 hover:text-white"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-4 items-center justify-between bg-zinc-900/20 p-4 rounded-2xl border border-white/[0.06]">
               <div className="flex flex-col sm:flex-row gap-4 items-center flex-1">
                 <div className="w-full sm:w-1/3">
-                  <label className="block text-[8px] font-black uppercase tracking-widest text-zinc-500 mb-1.5">Stadium Search</label>
-                  <input 
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Stadium or City</label>
+                  <input
                     type="text"
-                    placeholder="E.g. AT&T Stadium"
+                    placeholder="E.g. Gillette Stadium, Chicago..."
                     value={ticketStadium}
                     onChange={(e) => setTicketStadium(e.target.value)}
-                    className="w-full bg-zinc-950 border border-white/5 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-600 font-bold focus:outline-none focus:border-blue-500/80"
+                    className="w-full bg-zinc-950 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 font-semibold focus:outline-none focus:border-blue-500/80"
                   />
                 </div>
                 <div className="w-full sm:w-2/3">
                   <div className="flex justify-between items-center mb-1.5">
-                    <label className="text-[8px] font-black uppercase tracking-widest text-zinc-500">Maximum Price Target</label>
-                    <span className="font-mono text-xs font-black text-white">${ticketMaxPrice}</span>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Max Get-In Ticket Price</label>
+                    <span className="font-mono text-xs font-bold text-white tabular-nums">${ticketMaxPrice}</span>
                   </div>
-                  <input 
+                  <input
                     type="range"
                     min="50"
                     max="2000"
@@ -1822,8 +1456,8 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
                 </div>
               </div>
               <button
-                onClick={() => { setTicketTeam(""); setTicketStadium(""); setTicketMaxPrice(1500); }}
-                className="text-[9px] font-black uppercase tracking-widest text-zinc-500 hover:text-white bg-zinc-950 px-4 py-2.5 rounded-xl border border-white/5"
+                onClick={() => { setTicketTeam(""); setTicketStadium(""); setTicketWeekFilter("all"); setTicketMaxPrice(1500); }}
+                className="text-[11px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-950 px-4 py-2.5 rounded-xl border border-white/10 cursor-pointer"
               >
                 Reset Filters
               </button>
@@ -1834,162 +1468,163 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
           {ticketsLoading ? (
             <div className="py-24 text-center">
               <RefreshCw className="w-10 h-10 text-blue-500 animate-spin mx-auto mb-4" />
-              <p className="text-[10px] font-black uppercase text-zinc-500 tracking-widest">Querying Ticketmaster API database servers...</p>
+              <p className="text-xs font-bold uppercase text-zinc-400 tracking-widest">Syncing upcoming NFL matchups &amp; seating inventory...</p>
+            </div>
+          ) : tickets.length === 0 ? (
+            <div className="py-20 text-center border border-dashed border-white/10 rounded-3xl bg-zinc-900/10 space-y-3">
+              <AlertCircle className="w-10 h-10 text-zinc-500 mx-auto" />
+              <p className="text-sm font-bold uppercase text-white tracking-wider">No upcoming games match those filters</p>
+              <button
+                onClick={() => { setTicketTeam(""); setTicketStadium(""); setTicketWeekFilter("all"); setTicketMaxPrice(1500); }}
+                className="px-5 py-2.5 border border-white/15 rounded-xl text-xs font-bold uppercase text-sky-400 tracking-wider hover:bg-white/5 cursor-pointer"
+              >
+                Show All Upcoming Games
+              </button>
             </div>
           ) : (
-            <div className="space-y-8">
-              {ticketError && (
-                <div className="p-4 rounded-2xl bg-zinc-950/60 border border-blue-500/10 flex items-center gap-3 max-w-4xl mx-auto shadow-md animate-fade-in">
-                  <AlertCircle className="w-5 h-5 text-blue-400 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <h4 className="text-[10px] font-black uppercase tracking-widest text-blue-400">Box Office Backup Active</h4>
-                    <p className="text-[9px] text-zinc-400 font-bold uppercase tracking-wider mt-0.5 leading-normal">
-                      Live Feed Offline ({ticketError}) — High-Fidelity local Ticket Exchange backup active.
-                    </p>
-                  </div>
-                  <button 
-                    onClick={() => { setTicketTeam(""); setTicketStadium(""); }} 
-                    className="px-3.5 py-1.5 bg-zinc-900 hover:bg-zinc-850 border border-white/10 rounded-lg text-[8px] font-black uppercase text-white tracking-widest transition-colors shrink-0"
-                  >
-                    Reset Search
-                  </button>
-                </div>
-              )}
-
-              {tickets.length === 0 ? (
-                <div className="py-24 text-center border border-dashed border-white/5 rounded-3xl bg-zinc-900/10">
-                  <AlertCircle className="w-10 h-10 text-zinc-600 mx-auto mb-4" />
-                  <p className="text-xs font-black uppercase text-white tracking-widest">No match tickets matching your criteria are listed</p>
-                  <p className="text-[9px] text-zinc-500 font-bold uppercase mt-1">Try resetting price limits or searching for simpler terms</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
               {tickets.map((game: any) => {
-                const formattedDate = new Date(game.date).toLocaleDateString("en-US", {
+                const kickoffSource = game.kickoffIso || `${game.date}T13:00:00-05:00`;
+                const formattedDate = new Date(kickoffSource).toLocaleDateString("en-US", {
                   weekday: "short",
                   month: "short",
                   day: "numeric",
-                  year: "numeric"
+                  year: "numeric",
+                  timeZone: "America/New_York",
                 });
+                const awayLogoSrc = game.awayLogo || (game.awayAbbr ? getLogoUrl(game.awayAbbr) : undefined);
+                const homeLogoSrc = game.homeLogo || (game.homeAbbr ? getLogoUrl(game.homeAbbr) : undefined);
 
                 return (
-                  <div key={game.id} className="bg-[#080c1c] border border-indigo-500/20 hover:border-indigo-400/50 hover:-translate-y-0.5 rounded-3xl overflow-hidden group transition-all flex flex-col justify-between shadow-xl">
+                  <div
+                    key={game.id}
+                    className="bg-[#080F22] border border-white/[0.08] hover:border-blue-400/50 hover:-translate-y-0.5 rounded-2xl overflow-hidden group transition-all flex flex-col justify-between shadow-xl"
+                  >
                     <div>
-                      <div className="aspect-[4/3] overflow-hidden relative border-b border-white/5">
-                        <NFLImage item={game} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95" />
-                        
-                        <div className="absolute top-4 left-4 bg-zinc-950/90 backdrop-blur-md border border-white/10 px-3.5 py-1.5 rounded-xl flex items-center gap-1.5">
-                          <Ticket className="w-3.5 h-3.5 text-blue-500" />
-                          <span className="text-[8px] font-black uppercase tracking-widest text-white leading-none">
-                            {game.competition || "BOX OFFICE OPEN"}
+                      {/* Authentic Stadium + Team Matchup Crest Header */}
+                      <div className="aspect-[16/10] overflow-hidden relative border-b border-white/[0.08] bg-[#11131A]">
+                        <NFLImage item={game} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-55" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#080F22] via-[#080F22]/55 to-black/60" />
+
+                        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300 bg-black/75 backdrop-blur-md border border-white/10 px-2.5 py-1 rounded-md truncate">
+                            {game.competition || "NFL Regular Season"}
+                          </span>
+                          <span
+                            className={cn(
+                              "text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md shrink-0",
+                              game.isLive
+                                ? "bg-rose-600 text-white"
+                                : game.isHoliday
+                                ? "bg-amber-500/90 text-black"
+                                : "bg-emerald-600/90 text-white"
+                            )}
+                          >
+                            {game.isLive ? "LIVE" : game.isHoliday ? "Holiday Game" : "Tickets Available"}
                           </span>
                         </div>
 
-                        {game.status && (
-                          <div className="absolute top-4 right-4 bg-emerald-600/90 backdrop-blur-md px-3 py-1 rounded-xl">
-                            <span className="text-[8px] font-black uppercase tracking-widest text-white">{game.status}</span>
-                          </div>
-                        )}
+                        {/* Team Matchup Logos Centerpiece */}
+                        {awayLogoSrc && homeLogoSrc && (
+                          <div className="absolute inset-x-4 bottom-4 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <img
+                                src={awayLogoSrc}
+                                alt={game.awayTeam}
+                                referrerPolicy="no-referrer"
+                                className="w-10 h-10 object-contain drop-shadow-lg shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <p className="text-xs font-extrabold uppercase text-white truncate">{game.awayAbbr || game.awayTeam}</p>
+                                {game.awayRecord && <p className="text-[10px] font-mono text-zinc-300 tabular-nums">{game.awayRecord}</p>}
+                              </div>
+                            </div>
 
-                        {game.isResale && !game.status && (
-                          <div className="absolute top-4 right-4 bg-amber-600/90 backdrop-blur-md px-3 py-1 rounded-xl">
-                            <span className="text-[8px] font-black uppercase tracking-widest text-white">RESALE TICKETS</span>
+                            <span className="text-[11px] font-black uppercase tracking-widest text-zinc-400 shrink-0">@</span>
+
+                            <div className="flex items-center gap-2.5 min-w-0 justify-end text-right">
+                              <div className="min-w-0">
+                                <p className="text-xs font-extrabold uppercase text-white truncate">{game.homeAbbr || game.homeTeam}</p>
+                                {game.homeRecord && <p className="text-[10px] font-mono text-zinc-300 tabular-nums">{game.homeRecord}</p>}
+                              </div>
+                              <img
+                                src={homeLogoSrc}
+                                alt={game.homeTeam}
+                                referrerPolicy="no-referrer"
+                                className="w-10 h-10 object-contain drop-shadow-lg shrink-0"
+                              />
+                            </div>
                           </div>
                         )}
                       </div>
 
-                      <div className="p-6 space-y-4">
+                      <div className="p-5 space-y-4">
                         <div>
-                          <div className="text-[9px] font-black text-blue-500 uppercase tracking-widest mb-1.5 font-mono flex items-center gap-1.5">
-                            <Calendar className="w-3 h-3 text-blue-400" />
-                            {formattedDate} @ {game.time}
-                          </div>
-                          <h4 className="text-lg font-black uppercase leading-tight italic line-clamp-1 text-white">{game.name}</h4>
+                          <p className="text-xs font-bold text-sky-400 uppercase tracking-wider font-mono flex items-center gap-1.5 tabular-nums">
+                            <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                            <span>{formattedDate} · {game.time}</span>
+                          </p>
+                          <h4 className="text-base font-extrabold uppercase tracking-tight leading-snug text-white mt-1.5 line-clamp-2">
+                            {game.name}
+                          </h4>
+                          <p className="text-xs text-zinc-400 mt-1 flex items-center gap-1.5 truncate">
+                            <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                            <span className="truncate">{game.stadium} · {game.city}</span>
+                          </p>
                         </div>
 
-                        {/* Win Probability Bar if available */}
                         {game.winProbability && (
-                          <div className="bg-zinc-950/70 p-3.5 rounded-2xl border border-white/5 space-y-2">
-                            <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-wider">
-                              <span className="text-zinc-400">{game.winProbability.awayTeam || "Away"}: <span className="text-white">{game.winProbability.away}</span></span>
-                              <span className="text-[8px] text-zinc-500 font-bold">WIN PROBABILITY</span>
-                              <span className="text-blue-400">{game.winProbability.homeTeam || "Home"}: <span className="text-white">{game.winProbability.home}</span></span>
+                          <div className="bg-zinc-950/75 p-3 rounded-xl border border-white/[0.06] space-y-1.5">
+                            <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider tabular-nums">
+                              <span className="text-zinc-300">{game.winProbability.awayTeam}: {game.winProbability.away}</span>
+                              <span className="text-zinc-500">Matchup Odds</span>
+                              <span className="text-sky-400">{game.winProbability.homeTeam}: {game.winProbability.home}</span>
                             </div>
-                            <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden flex">
-                              <div 
-                                style={{ width: game.winProbability.away }} 
-                                className="h-full bg-zinc-400"
-                                title={`Away: ${game.winProbability.away}`}
-                              />
-                              <div 
-                                style={{ width: game.winProbability.home }} 
-                                className="h-full bg-blue-500"
-                                title={`Home: ${game.winProbability.home}`}
-                              />
+                            <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden flex">
+                              <div style={{ width: game.winProbability.away }} className="h-full bg-zinc-400" />
+                              <div style={{ width: game.winProbability.home }} className="h-full bg-blue-500" />
                             </div>
                           </div>
                         )}
-                        
-                        <div className="space-y-2 text-[10px] bg-zinc-950/40 p-4 rounded-2xl border border-white/5">
-                          <div className="flex justify-between items-center">
-                            <span className="text-zinc-500 font-bold uppercase tracking-wider">Stadium</span>
-                            <span className="text-zinc-300 font-black uppercase tracking-wide truncate max-w-[150px]">{game.stadium}</span>
+
+                        <div className="grid grid-cols-3 gap-2 text-center bg-zinc-950/50 p-2.5 rounded-xl border border-white/[0.05] tabular-nums">
+                          <div>
+                            <span className="text-[10px] text-zinc-400 block">Upper / Get-In</span>
+                            <span className="font-mono text-xs font-bold text-white">${Number(game.cheapestPrice).toLocaleString()}</span>
                           </div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-zinc-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-red-400" /> Location
-                            </span>
-                            <span className="text-zinc-300 font-black uppercase tracking-wide">{game.location || `${game.stadium}, ${game.city}`}</span>
+                          <div className="border-x border-white/[0.06]">
+                            <span className="text-[10px] text-zinc-400 block">Lower Bowl</span>
+                            <span className="font-mono text-xs font-bold text-white">${Number(game.lowerBowlPrice || Math.round(game.cheapestPrice * 1.9)).toLocaleString()}</span>
                           </div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-zinc-500 font-bold uppercase tracking-wider">Payment Method</span>
-                            <span className="text-sky-400 font-black uppercase tracking-wider text-[9px] bg-sky-500/10 px-2 py-0.5 rounded">
-                              Debit / Credit Card Only
-                            </span>
+                          <div>
+                            <span className="text-[10px] text-zinc-400 block">VIP Field</span>
+                            <span className="font-mono text-xs font-bold text-sky-400">${Number(game.vipPrice).toLocaleString()}</span>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-6 pt-0 border-t border-white/5 mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="pt-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[8px] text-zinc-500 font-bold uppercase tracking-widest block">Available Rates</span>
-                          {game.seasonPassPrice && (
-                            <span className="text-[8px] font-black uppercase tracking-wider bg-amber-500/10 border border-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded">
-                              Season Pass: ${Number(game.seasonPassPrice).toLocaleString()}
-                            </span>
-                          )}
-                          {game.sidelinePassPrice && (
-                            <span className="text-[8px] font-black uppercase tracking-wider bg-blue-500/10 border border-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded">
-                              Sideline Pass: ${Number(game.sidelinePassPrice).toLocaleString()}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-baseline gap-1 mt-0.5">
-                          <span className="font-mono text-white text-lg font-black">${Number(game.cheapestPrice).toLocaleString()}</span>
-                          <span className="text-[9px] text-zinc-500 font-semibold lowercase">to</span>
-                          <span className="font-mono text-zinc-400 text-xs font-bold">${Number(game.vipPrice).toLocaleString()} (VIP)</span>
-                        </div>
-                        <p className="text-[10px] font-semibold text-zinc-400 mt-1">
-                          {game.seatDetails || "Exact seats confirmed at transfer"}
+                    <div className="px-5 py-4 border-t border-white/[0.08] bg-zinc-950/40 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
+                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">Mobile QR Transfer</span>
+                        </p>
+                        <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5 truncate">
+                          {game.availableListings ? `${game.availableListings} verified blocks left` : "Instant pass issuance"}
                         </p>
                       </div>
 
-                      <div className="pt-2 flex items-center gap-2">
-                        <button 
-                          onClick={() => handleOpenGameTicketCheckout(game)}
-                          className="flex-1 sm:flex-none px-5 py-3.5 min-h-[44px] bg-[#2563EB] hover:bg-blue-500 text-white font-bold text-xs rounded-xl tracking-wider uppercase flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-blue-600/20 cursor-pointer"
-                        >
-                          <Ticket className="w-4 h-4" /> Buy Ticket
-                        </button>
-                      </div>
+                      <button
+                        onClick={() => handleOpenGameTicketCheckout(game)}
+                        className="px-4 py-2.5 min-h-[42px] bg-[#2563EB] hover:bg-blue-500 text-white font-bold text-xs rounded-xl tracking-wider uppercase flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-blue-600/20 cursor-pointer shrink-0"
+                      >
+                        <Ticket className="w-3.5 h-3.5" /> Select Seats
+                      </button>
                     </div>
                   </div>
                 );
               })}
-                </div>
-              )}
             </div>
           )}
         </section>
@@ -2035,107 +1670,111 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
         </section>
       )}
 
-      {/* MODAL: LIVE NFL MERCHANDISE ACQUISITION OPTIONS */}
+      {/* MODAL: OFFICIAL MERCHANDISE QUICK-VIEW & DIRECT CHECKOUT */}
       {selectedProduct && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setSelectedProduct(null)} />
-          <div className="relative bg-zinc-950 border border-white/10 rounded-[2.5rem] max-w-md w-full overflow-hidden shadow-2xl p-6 sm:p-8 flex flex-col justify-between z-10 space-y-6">
-            <button 
+          <div className="relative bg-zinc-950 border border-white/10 rounded-[2rem] max-w-lg w-full overflow-hidden shadow-2xl p-6 sm:p-7 flex flex-col justify-between z-10 space-y-5 max-h-[90vh] overflow-y-auto">
+            <button
               onClick={() => setSelectedProduct(null)}
-              className="absolute top-6 right-6 w-8 h-8 rounded-full bg-zinc-900 border border-white/5 flex items-center justify-center hover:bg-white hover:text-black transition-colors"
+              className="absolute top-5 right-5 w-9 h-9 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-300 hover:bg-white hover:text-black transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
 
             <div>
-              <div className="w-full aspect-video rounded-2xl overflow-hidden bg-zinc-900 border border-white/5 mb-4 relative">
+              <div className="w-full aspect-[4/3] rounded-2xl overflow-hidden bg-[#11131A] border border-white/10 mb-4 relative">
                 <NFLImage item={selectedProduct} className="w-full h-full object-cover" />
-                {selectedProduct.discount > 0 && (
-                  <div className="absolute bottom-3 left-3 bg-rose-500 text-black text-[8px] font-black tracking-widest uppercase px-2 py-0.5 rounded-md">
-                    -{selectedProduct.discount}% PROMO
-                  </div>
-                )}
               </div>
-              
+
               <div className="space-y-2">
-                <div className="flex gap-2">
-                  <span className="text-[8px] font-black tracking-widest uppercase bg-blue-500/10 text-blue-500 px-2.5 py-1 rounded">CATEGORIES: {selectedProduct.category}</span>
-                  <span className="text-[8px] font-black tracking-widest uppercase bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded">AUTHENTIC LICENSED</span>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-sky-400">
+                  {selectedProduct.brand || "Official Licensed"} · {selectedProduct.teamLabel || selectedProduct.category}
+                </p>
+                <h4 className="text-xl font-extrabold leading-tight text-white">{selectedProduct.name}</h4>
+                <div className="flex items-center gap-2 text-xs text-zinc-300 tabular-nums">
+                  <span className="text-amber-400 font-bold">★ {Number(selectedProduct.rating || 4.9).toFixed(1)}</span>
+                  <span className="text-zinc-400">({Number(selectedProduct.reviewsCount || 120).toLocaleString()} verified reviews)</span>
                 </div>
-                <h4 className="text-xl font-black italic uppercase leading-tight text-white pt-1">{selectedProduct.name}</h4>
-                <p className="text-xs text-zinc-500 font-semibold leading-relaxed tracking-wide">{selectedProduct.description}</p>
+                <p className="text-xs text-zinc-400 leading-relaxed pt-1">{selectedProduct.description}</p>
               </div>
             </div>
 
-            <div className="space-y-4 pt-4 border-t border-white/5">
-              <div className="flex justify-between items-baseline">
-                <span className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Live Gameday Rate</span>
+            {Array.isArray(selectedProduct.sizes) && selectedProduct.sizes.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">
+                  Select Size: <strong className="text-white">{selectedProductSize}</strong>
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {selectedProduct.sizes.map((sz: string) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setSelectedProductSize(sz)}
+                      className={cn(
+                        "px-3.5 py-2 min-w-[44px] rounded-xl text-xs font-bold uppercase border transition-all cursor-pointer",
+                        selectedProductSize === sz
+                          ? "bg-[#2563EB] text-white border-blue-400 shadow"
+                          : "bg-zinc-900 text-zinc-300 border-white/10 hover:border-white/30"
+                      )}
+                    >
+                      {sz}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-4 pt-4 border-t border-white/10">
+              <div className="flex justify-between items-baseline tabular-nums">
+                <span className="text-xs font-bold uppercase text-zinc-400 tracking-wider">Retail Price</span>
                 <div className="flex gap-2 items-baseline">
-                  {selectedProduct.discount > 0 && (
-                    <span className="font-mono text-zinc-500 line-through text-stone-500 text-xs">${selectedProduct.originalPrice}</span>
+                  {selectedProduct.discount > 0 && selectedProduct.originalPrice > selectedProduct.price && (
+                    <span className="font-mono text-zinc-500 line-through text-xs">${Number(selectedProduct.originalPrice).toFixed(2)}</span>
                   )}
-                  <span className="font-mono font-black text-rose-400 text-2xl">${selectedProduct.price}</span>
+                  <span className="font-mono font-extrabold text-white text-2xl">${Number(selectedProduct.price).toFixed(2)}</span>
                 </div>
               </div>
 
-              <div className="bg-zinc-900/40 border border-white/5 rounded-2xl p-4 text-[10px] font-bold text-zinc-500 space-y-1.5 uppercase tracking-wide">
+              <div className="bg-zinc-900/50 border border-white/[0.06] rounded-xl p-3.5 text-xs text-zinc-400 space-y-1.5">
                 <div className="flex justify-between">
-                  <span>Shipping Lead</span>
-                  <span className="text-white font-black font-mono">2-3 Gamedays Express</span>
+                  <span>Fulfillment</span>
+                  <span className="text-white font-semibold">{selectedProduct.fulfillmentNote || "Insured 2-Day Express"}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Merchant Location</span>
-                  <span className="text-white font-black font-mono">Gridiron Arena Depot</span>
+                  <span>Authenticity</span>
+                  <span className="text-emerald-400 font-semibold">Official NFL Licensed Product</span>
                 </div>
               </div>
 
-              {/* Direct VIP Team Vendor Checkout for Patriots Signed Merch */}
-              {Boolean(
-                selectedProduct.isPatriotsSignedMerch || 
-                selectedProduct.id === "m-NE-signed-merchandise" ||
-                selectedProduct.id === "m-NE-memorabilia" ||
-                (selectedProduct.teamId === "NE" && selectedProduct.category === "memorabilia") ||
-                (selectedProduct.name && selectedProduct.name.toLowerCase().includes("patriots") && selectedProduct.name.toLowerCase().includes("signed"))
-              ) && (
-                <div className="pt-2">
-                  <button 
-                    onClick={() => {
-                      setSelectedPatriotsMerch(selectedProduct);
-                      setSelectedProduct(null);
-                    }}
-                    className="w-full py-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 transition-all text-white font-black text-[10px] uppercase tracking-widest rounded-2xl shadow-xl shadow-blue-600/30 flex items-center justify-center gap-2 border border-blue-400/30"
-                  >
-                    <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
-                    DIRECT TEAM VENDOR ACQUISITION (DEBIT / CREDIT CARD)
-                  </button>
-                  <p className="text-[9px] text-center text-sky-400 font-bold uppercase tracking-wider mt-1.5">
-                    Authorized Team Vendor • Instant Debit / Credit Card Checkout
-                  </p>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const chosen = {
+                    ...selectedProduct,
+                    selectedSize: selectedProduct.sizes ? selectedProductSize : undefined,
+                  };
+                  setSelectedPatriotsMerch(chosen);
+                  setSelectedProduct(null);
+                }}
+                className="w-full py-3.5 min-h-[46px] bg-[#2563EB] hover:bg-blue-500 transition-all text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-xl shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                Checkout Now — ${Number(selectedProduct.price).toFixed(2)}
+              </button>
 
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                {/* 1. External Store Redirect */}
-                <a 
-                  href={selectedProduct.purchaseUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full py-4 bg-white text-black hover:bg-zinc-200 transition-colors font-black text-[9px] uppercase tracking-widest rounded-2xl flex items-center justify-center gap-1.5"
-                >
-                  NFL SHOP <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-
-                {/* 2. Web App Local Simulated Portfolio Balance Checkout */}
-                <button 
+              {user && (
+                <button
+                  type="button"
                   onClick={() => {
                     handleStorePurchase(selectedProduct, selectedProduct.category);
                     setSelectedProduct(null);
                   }}
-                  className="w-full py-4 bg-blue-600 hover:bg-blue-500 transition-colors text-white font-black text-[9px] uppercase tracking-widest rounded-2xl shadow-xl shadow-blue-600/10"
+                  className="w-full py-3 bg-zinc-900 hover:bg-zinc-800 border border-white/10 transition-colors text-zinc-200 font-bold text-[11px] uppercase tracking-wider rounded-xl cursor-pointer"
                 >
-                  USE BALANCES ($)
+                  Pay With Exchange Balance (${Number(balance || 0).toFixed(2)})
                 </button>
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -6601,6 +6240,8 @@ export default function App() {
                 setShowFanCardForm={setShowFanCardForm} 
                 activeTicket={activeTicket}
                 setShowInquiryStatus={setShowInquiryStatus}
+                user={user}
+                balance={balance}
               />
             )}
 

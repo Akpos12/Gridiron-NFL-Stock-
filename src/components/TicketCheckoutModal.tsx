@@ -210,8 +210,8 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  // Base tier pricing determination
-  const isSeahawksGame = game.id.includes("sea") || game.homeTeam?.toLowerCase().includes("seahawk") || game.name?.toLowerCase().includes("seahawk");
+  // Base tier pricing determination (restrict special fixed-rate override to legacy tm-sea- or pass-SEA)
+  const isSeahawksGame = game.id.startsWith("tm-sea-") || game.id.startsWith("pass-SEA");
   
   // For Seahawks vs Patriots: all tickets seats prices start from $1000
   const basePrice = isPatriotsGame 

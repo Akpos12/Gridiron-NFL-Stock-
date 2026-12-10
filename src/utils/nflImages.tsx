@@ -1,20 +1,26 @@
 import React, { useState, useEffect } from "react";
 import stadiumVipImg from "../assets/images/stadium_vip_hospitality_1794821884684.jpg";
 import arenaMerchImg from "../assets/images/arena_shop_merch_1794821885880.jpg";
+import shopVaporJerseyImg from "../assets/images/shop_vapor_jersey_studio_1796887416101.jpg";
+import shopSaluteHoodieImg from "../assets/images/shop_salute_hoodie_studio_1796887416137.jpg";
+import shopPaniniCardsImg from "../assets/images/shop_panini_cards_box_1796887417900.jpg";
+import shopFocoBobbleheadImg from "../assets/images/shop_foco_bobblehead_1796887417393.jpg";
+import shopRiddellHelmetImg from "../assets/images/shop_riddell_helmet_case_1796887416760.jpg";
+import ticketsPrimetimeStadiumImg from "../assets/images/tickets_primetime_stadium_1796887418089.jpg";
 
 /**
  * Gridiron VIP Asset Mapping Utility
- * Resolves curated local assets and team photography cleanly without broken third-party URLs or unauthorized league shields.
+ * Resolves curated local studio assets and team photography cleanly without broken third-party URLs.
  */
 export const NFL_IMAGES = {
   stadiums: {
-    DAL: stadiumVipImg,
+    DAL: ticketsPrimetimeStadiumImg,
     MIN: stadiumVipImg,
-    KC: stadiumVipImg,
+    KC: ticketsPrimetimeStadiumImg,
     PHI: stadiumVipImg,
-    GB: stadiumVipImg,
+    GB: ticketsPrimetimeStadiumImg,
     SF: stadiumVipImg,
-    GENERIC: stadiumVipImg,
+    GENERIC: ticketsPrimetimeStadiumImg,
   },
 
   meetAndGreet: {
@@ -24,16 +30,20 @@ export const NFL_IMAGES = {
   },
 
   merchandise: {
+    jerseyStudio: shopVaporJerseyImg,
     jerseyGreen: "/postimages/339feabb3b77fc4fd27637e3e0791cc9jersey.jpg",
     apparelFlatlay: arenaMerchImg,
-    hoodie: "/postimages/5252ceda2d79871dfbdb18431d89a468hoodie.jpg",
-    helmet: "/postimages/535f637d8a827845da41c33e6f994795helmet.jpg",
+    hoodie: shopSaluteHoodieImg,
+    sidelineHoodie: "/postimages/5252ceda2d79871dfbdb18431d89a468hoodie.jpg",
+    helmet: shopRiddellHelmetImg,
+    cards: shopPaniniCardsImg,
+    bobblehead: shopFocoBobbleheadImg,
     football: arenaMerchImg,
     jacket: arenaMerchImg,
   },
 
   matchDay: {
-    crowd: "/postimages/IMG-0463.jpg",
+    crowd: ticketsPrimetimeStadiumImg,
     action: stadiumVipImg,
   },
 
@@ -43,6 +53,16 @@ export const NFL_IMAGES = {
   },
 };
 
+const IMAGE_KEY_MAP: Record<string, string> = {
+  jersey_studio: shopVaporJerseyImg,
+  salute_hoodie: shopSaluteHoodieImg,
+  panini_cards: shopPaniniCardsImg,
+  foco_bobblehead: shopFocoBobbleheadImg,
+  riddell_helmet: shopRiddellHelmetImg,
+  primetime_stadium: ticketsPrimetimeStadiumImg,
+  stadium_vip: stadiumVipImg,
+  arena_merch: arenaMerchImg,
+};
 
 /**
  * Normalizes input identifiers to resolve the perfect NFL-themed sports visual
@@ -58,12 +78,17 @@ export function getNFLImage(item: {
   type?: string;
   player?: string;
   teamId?: string;
+  imageKey?: string;
   imageUrl?: string;
   image?: string;
   v?: number;
   updatedAt?: any;
 }): string {
-  if (!item) return stadiumVipImg;
+  if (!item) return ticketsPrimetimeStadiumImg;
+
+  if (item.imageKey && IMAGE_KEY_MAP[item.imageKey]) {
+    return IMAGE_KEY_MAP[item.imageKey];
+  }
 
   const normId = (item.id || "").toUpperCase();
   const normTitle = (item.title || item.name || item.experienceTitle || "").toLowerCase();
@@ -72,7 +97,7 @@ export function getNFLImage(item: {
   const normPlayer = (item.player || "").toLowerCase();
   const normDesc = (item.description || "").toLowerCase();
 
-  // 1. ABSOLUTE TOP PRIORITY: SPECIFIC STAR PLAYER ASSETS (Guarantees Brock Purdy always gets his exact verified image)
+  // 1. ABSOLUTE TOP PRIORITY: SPECIFIC STAR PLAYER ASSETS
   if (normId.includes("BROCK-PURDY") || normTitle.includes("brock purdy") || normTitle.includes("purdy") || normPlayer.includes("purdy") || normDesc.includes("brock purdy")) {
     return "https://i.postimg.cc/CM24tWsF/download-(4).jpg";
   }
@@ -95,25 +120,26 @@ export function getNFLImage(item: {
 
   let baseSrc = "";
 
-  // PRIORITIZE THE EXPLICIT IMAGE FIELD FROM DATABASE OR ADMIN SEEDS (Remove any hardcoding inside components)
-  if (item.imageUrl && typeof item.imageUrl === "string" && item.imageUrl.trim() !== "") {
-    baseSrc = item.imageUrl.trim();
-  } else if (item.image && typeof item.image === "string" && item.image.trim() !== "") {
-    baseSrc = item.image.trim();
+  // PRIORITIZE EXPLICIT NON-BROKEN IMAGE
+  const candidateSrc =
+    (item.imageUrl && typeof item.imageUrl === "string" && item.imageUrl.trim()) ||
+    (item.image && typeof item.image === "string" && item.image.trim()) ||
+    "";
+
+  if (candidateSrc) {
+    if (IMAGE_KEY_MAP[candidateSrc]) {
+      return IMAGE_KEY_MAP[candidateSrc];
+    }
+    baseSrc = candidateSrc;
   }
 
-  // SANITIZE ANY DEPRECATED/BROKEN UNSPLASH IDS (Trigger fallback resolution)
-  const BROKEN_UNSPLASH_PATTERNS = [
-    "photo-1519766304817",
-    "photo-1508098682722",
-    "photo-1522158673370",
-    "photo-1595180017120",
-    "photo-1431324155629",
-    "photo-1566577739023",
-    "photo-1570458436416"
+  // SANITIZE ANY DEPRECATED/BROKEN UNSPLASH IDS
+  const BROKEN_PATTERNS = [
+    "unsplash.com",
+    "picsum.photos",
   ];
   if (baseSrc) {
-    for (const pat of BROKEN_UNSPLASH_PATTERNS) {
+    for (const pat of BROKEN_PATTERNS) {
       if (baseSrc.includes(pat)) {
         baseSrc = "";
         break;
@@ -121,22 +147,19 @@ export function getNFLImage(item: {
     }
   }
 
-  // IF NO EXPLICIT URL, MAP TO THE PREMIUM DYNAMIC ASSETS ACCORDING TO METADATA
   if (!baseSrc) {
-    
-    // 1. EXTRACT TEAM
     let teamId = (item.teamId || "").toUpperCase();
     if (!teamId) {
-      const fullText = `${normId} ${normTitle} ${normCategory} ${normType} ${(item.description || "").toLowerCase()}`.toUpperCase();
+      const fullText = `${normId} ${normTitle} ${normCategory} ${normType} ${normDesc}`.toUpperCase();
       if (fullText.includes("DAL") || fullText.includes("COWBOYS") || fullText.includes("DALLAS") || fullText.includes("ARLINGTON")) {
         teamId = "DAL";
-      } else if (fullText.includes("MIN") || fullText.includes("VIKINGS") || fullText.includes("MINNESOTA") || fullText.includes("MINNEAPOLIS")) {
+      } else if (fullText.includes("MIN") || fullText.includes("VIKINGS") || fullText.includes("MINNESOTA")) {
         teamId = "MIN";
       } else if (fullText.includes("KC") || fullText.includes("CHIEFS") || fullText.includes("KANSAS")) {
         teamId = "KC";
       } else if (fullText.includes("PHI") || fullText.includes("EAGLES") || fullText.includes("PHILADELPHIA")) {
         teamId = "PHI";
-      } else if (fullText.includes("GB") || fullText.includes("PACKERS") || fullText.includes("GREEN BAY") || fullText.includes("LAMBEAU")) {
+      } else if (fullText.includes("GB") || fullText.includes("PACKERS") || fullText.includes("GREEN BAY")) {
         teamId = "GB";
       } else if (fullText.includes("SF") || fullText.includes("49ERS") || fullText.includes("SAN FRANCISCO")) {
         teamId = "SF";
@@ -145,40 +168,46 @@ export function getNFLImage(item: {
       }
     }
 
-    // 2. DETECT THE EXACT CATEGORY
+    const isCards = normCategory === "cards" || normTitle.includes("panini") || normTitle.includes("prizm") || normTitle.includes("optic") || normTitle.includes("hobby box") || normTitle.includes("blaster");
+    const isBobblehead = normCategory === "collectibles" || normTitle.includes("foco") || normTitle.includes("bobblehead") || normTitle.includes("figurine");
     const isJersey = normCategory.includes("jersey") || normTitle.includes("jersey") || normId.includes("jersey") || normId.startsWith("J");
-    const isHoodieOrJacket = normCategory.includes("hoodie") || normTitle.includes("hoodie") || normTitle.includes("jacket") || normCategory.includes("limited") || normId.includes("hoodie") || normId.includes("limited") || normTitle.includes("fleece");
+    const isHoodieOrJacket = normCategory.includes("hoodie") || normTitle.includes("hoodie") || normTitle.includes("jacket") || normCategory.includes("limited") || normId.includes("hoodie") || normId.includes("limited") || normTitle.includes("fleece") || normTitle.includes("salute");
     const isHelmet = normCategory.includes("helmet") || normTitle.includes("helmet") || normId.includes("helmet");
-    const isCap = normCategory.includes("hat") || normCategory.includes("cap") || normTitle.includes("hat") || normTitle.includes("cap") || normId.includes("hat") || normTitle.includes("39thirty");
+    const isCap = normCategory.includes("hat") || normCategory.includes("cap") || normTitle.includes("hat") || normTitle.includes("cap") || normId.includes("hat") || normTitle.includes("39thirty") || normTitle.includes("9forty") || normTitle.includes("beanie");
     const isMemorabilia = normCategory.includes("memorabilia") || normTitle.includes("autograph") || normTitle.includes("signed") || normTitle.includes("ball") || normTitle.includes("football") || normId.includes("memorabilia") || normTitle.includes("canvas");
-    
+
     const isStadiumTour = normType === "stadium_tour" || normType === "private_tour" || normCategory.includes("tour") || normCategory.includes("facility") || normTitle.includes("stadium tour") || normTitle.includes("facility tour") || normTitle.includes("access tour");
     const isMeetGreet = normType === "meet_greet" || normCategory.includes("meet") || normTitle.includes("meet & greet") || normTitle.includes("session") || normTitle.includes("masterclass") || normCategory.includes("greet");
-    const isTicket = normCategory.includes("ticket") || normCategory.includes("match") || normId.startsWith("T") || normTitle.includes("suite") || normTitle.includes("sideline") || normTitle.includes("endzone") || normCategory.includes("pass") || normTitle.includes("vs");
+    const isTicket = normCategory.includes("ticket") || normCategory.includes("match") || normId.startsWith("T") || normId.startsWith("ESPN-") || normId.startsWith("NFL-2026") || normTitle.includes("suite") || normTitle.includes("sideline") || normTitle.includes("endzone") || normCategory.includes("pass") || normTitle.includes(" vs ") || normTitle.includes(" @ ");
     const isFanCard = normTitle.includes("governance") || normTitle.includes("pass") || normTitle.includes("card") || normId.startsWith("FC") || normCategory.includes("fancard");
 
-    // 3. MAP TEAM-SPECIFIC HIGH VALUE TARGETS
-    if (isJersey) {
-      if (teamId === "SEA") {
+    if (isCards) {
+      baseSrc = shopPaniniCardsImg;
+    } else if (isBobblehead) {
+      baseSrc = shopFocoBobbleheadImg;
+    } else if (isJersey) {
+      if (teamId === "SEA" && normTitle.includes("metcalf")) {
         baseSrc = "/postimages/Seattle-Seahawks-Dk-Metcalf-14-Nfl-Jersey-Grosse-L-Neu-Mit-Etikett.jpg";
       } else {
-        baseSrc = "/postimages/339feabb3b77fc4fd27637e3e0791cc9jersey.jpg";
+        baseSrc = shopVaporJerseyImg;
       }
     } else if (isHoodieOrJacket) {
       if (teamId === "SEA" && (normCategory.includes("limited") || normId.includes("limited") || normTitle.includes("jacket") || normTitle.includes("varsity"))) {
         baseSrc = "/postimages/Pro-Standard-NFL-SEATTLE-SEAHAWKS-OLD-ENGLISH-MEN-S-RIB-WOOL-VARSITY-JACKET-(MIDNIGHT-NAVY-WHITE)-M.jpg";
+      } else if (normTitle.includes("salute") || normTitle.includes("therma")) {
+        baseSrc = shopSaluteHoodieImg;
       } else if (teamId === "SEA") {
         baseSrc = "/postimages/Seattle-Seahawks-Initial-Home-Sideline-Men-s-Nike-Dri-FIT-NFL-Pullover-Hoodie.jpg";
       } else if (normCategory.includes("limited") || normId.includes("limited") || normTitle.includes("heritage") || normTitle.includes("jacket") || normTitle.includes("varsity")) {
         baseSrc = "/postimages/4bbf77eabd2406831269772d206b3186.jpg";
       } else {
-        baseSrc = "/postimages/5252ceda2d79871dfbdb18431d89a468hoodie.jpg";
+        baseSrc = shopSaluteHoodieImg;
       }
     } else if (isHelmet) {
-      if (teamId === "SEA") {
+      if (teamId === "SEA" && normTitle.includes("mini")) {
         baseSrc = "/postimages/(Autographed)-Seahawks-Steve-Largent-HOF-1995-Signed-Lunar-Speed-Mini-Helmet-BAS-Witnessed.jpg";
       } else {
-        baseSrc = "/postimages/535f637d8a827845da41c33e6f994795helmet.jpg";
+        baseSrc = shopRiddellHelmetImg;
       }
     } else if (isCap) {
       if (teamId === "SEA") {
@@ -196,35 +225,22 @@ export function getNFLImage(item: {
       }
     } else if (isStadiumTour || normCategory.includes("training") || normTitle.includes("training")) {
       if (teamId === "SEA" || normTitle.includes("seahawks")) baseSrc = "/postimages/341007003061882166.jpg";
-      else if (teamId === "DAL") baseSrc = NFL_IMAGES.stadiums.DAL;
-      else if (teamId === "MIN") baseSrc = NFL_IMAGES.stadiums.MIN;
-      else if (teamId === "KC") baseSrc = NFL_IMAGES.stadiums.KC;
-      else if (teamId === "GB") baseSrc = NFL_IMAGES.stadiums.GB;
-      else if (teamId === "SF") baseSrc = NFL_IMAGES.stadiums.SF;
-      else baseSrc = NFL_IMAGES.stadiums.GENERIC;
+      else baseSrc = stadiumVipImg;
     } else if (isMeetGreet) {
       baseSrc = NFL_IMAGES.meetAndGreet.backstage;
     } else if (isTicket) {
-      if (normTitle.includes("suite") || normTitle.includes("season access")) {
-        baseSrc = NFL_IMAGES.experiences.vipLounge;
+      if (normTitle.includes("suite") || normTitle.includes("season")) {
+        baseSrc = stadiumVipImg;
       } else {
-        if (teamId === "DAL") baseSrc = NFL_IMAGES.stadiums.DAL;
-        else if (teamId === "KC" || teamId === "SF") baseSrc = NFL_IMAGES.stadiums.KC;
-        else if (teamId === "MIN") baseSrc = NFL_IMAGES.stadiums.MIN;
-        else baseSrc = NFL_IMAGES.matchDay.crowd;
+        baseSrc = ticketsPrimetimeStadiumImg;
       }
     } else if (isFanCard) {
-      if (normTitle.includes("gold")) {
-        baseSrc = NFL_IMAGES.meetAndGreet.playerTrophy;
-      } else {
-        baseSrc = NFL_IMAGES.stadiums.GENERIC;
-      }
-    } else {
       baseSrc = stadiumVipImg;
+    } else {
+      baseSrc = ticketsPrimetimeStadiumImg;
     }
   }
 
-  // 4. TRANSFORM EXPIRED / BLOCKED HOSTS TO LOCAL VERIFIED ASSETS
   let finalUrl = baseSrc;
 
   if (finalUrl) {
@@ -236,7 +252,6 @@ export function getNFLImage(item: {
       }
     }
 
-    // Only apply cache buster when explicit version or updatedAt exists (prevent breaking CDN query caches)
     if ((item.v || item.updatedAt) && !finalUrl.startsWith("data:") && !finalUrl.startsWith("/")) {
       const separator = finalUrl.includes("?") ? "&" : "?";
       finalUrl = `${finalUrl}${separator}cb=${item.v || item.updatedAt}`;
@@ -258,6 +273,7 @@ interface NFLImageProps {
     type?: string;
     player?: string;
     teamId?: string;
+    imageKey?: string;
     imageUrl?: string;
     image?: string;
     v?: number;
@@ -268,29 +284,25 @@ interface NFLImageProps {
   alt?: string;
 }
 
-/**
- * Premium NFL Image Component with dynamic loading state, smooth Framer Motion fade-ins,
- * optimized referrer control, lazy-loading, and instant smart fallback capability if failures occur.
- */
 export const NFLImage: React.FC<NFLImageProps> = ({ item, className, style, alt }) => {
   const [currentSrc, setCurrentSrc] = useState<string>("");
   const [loaded, setLoaded] = useState<boolean>(false);
   const [attemptCount, setAttemptCount] = useState<number>(0);
 
-  // Sync state if item changes
   useEffect(() => {
     const updatedSrc = getNFLImage(item);
     setCurrentSrc(updatedSrc);
     setLoaded(false);
     setAttemptCount(0);
   }, [
-    item?.id, 
-    item?.imageUrl, 
-    item?.image, 
-    item?.v, 
-    item?.updatedAt, 
-    item?.title, 
-    item?.name, 
+    item?.id,
+    item?.imageKey,
+    item?.imageUrl,
+    item?.image,
+    item?.v,
+    item?.updatedAt,
+    item?.title,
+    item?.name,
     item?.experienceTitle,
     item?.teamId,
     item?.player
@@ -299,30 +311,23 @@ export const NFLImage: React.FC<NFLImageProps> = ({ item, className, style, alt 
   const handleError = () => {
     if (attemptCount === 0) {
       setAttemptCount(1);
-      // Local mirror fallback for Brock Purdy asset
       if (currentSrc && (currentSrc.includes("download-(4)") || currentSrc.includes("CM24tWsF") || currentSrc.includes("purdy") || currentSrc.includes("brock")) && !currentSrc.startsWith("/postimages/")) {
         setCurrentSrc("/postimages/download-(4).jpg");
         return;
       }
-      // Local mirror fallback for Houston-Texans / Jalen Pitre asset
       if (currentSrc && (currentSrc.includes("Houston-Texans") || currentSrc.includes("jalen_pitre") || currentSrc.includes("IMG-0781") || currentSrc.includes("tank-dell.jpg")) && !currentSrc.startsWith("/postimages/")) {
         setCurrentSrc("/postimages/IMG-0781.webp");
         return;
       }
-      // Local mirror fallback for Bo Nix asset
       if (currentSrc && currentSrc.includes("IMG-0622") && !currentSrc.startsWith("/postimages/")) {
         setCurrentSrc("/postimages/IMG-0622.jpg");
         return;
       }
-      // Attempt 1: If it was a raw URL, try weserv.nl proxy
       if (currentSrc && !currentSrc.includes("weserv.nl") && currentSrc.startsWith("http")) {
         setCurrentSrc(`https://images.weserv.nl/?url=${encodeURIComponent(currentSrc)}`);
         return;
       }
-      const teamId = (item?.teamId || "").toUpperCase();
-      const fallbackUrl = (teamId && NFL_IMAGES.stadiums[teamId as keyof typeof NFL_IMAGES.stadiums]) 
-        || stadiumVipImg;
-      setCurrentSrc(fallbackUrl);
+      setCurrentSrc(ticketsPrimetimeStadiumImg);
     } else if (attemptCount === 1) {
       setAttemptCount(2);
       setCurrentSrc(stadiumVipImg);
@@ -330,12 +335,11 @@ export const NFLImage: React.FC<NFLImageProps> = ({ item, className, style, alt 
   };
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-zinc-950/60 flex items-center justify-center">
-      {/* Loading Shimmer */}
+    <div className="relative w-full h-full overflow-hidden bg-[#11131A] flex items-center justify-center">
       {!loaded && (
-        <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900" />
+        <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-[#11131A] via-zinc-800/40 to-[#11131A]" />
       )}
-      
+
       {currentSrc && (
         <img
           src={currentSrc}

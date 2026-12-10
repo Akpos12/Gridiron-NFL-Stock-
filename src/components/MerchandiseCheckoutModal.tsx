@@ -26,6 +26,7 @@ import { PaymentMethodType, submitCustomerPayment } from "../services/paymentCon
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import { safeSetDoc, db, auth } from "../lib/firebase";
 import { doc, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { getNFLImage } from "../utils/nflImages";
 
 export const PATRIOTS_SIGNED_MERCH_IMAGES = [
   "/postimages/460844974351086634.jpg",
@@ -134,9 +135,12 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
   if (!isOpen || !product) return null;
 
   // Image gallery
-  const productImages = isPatriotsSigned 
-    ? PATRIOTS_SIGNED_MERCH_IMAGES 
-    : (Array.isArray(product.images) && product.images.length > 0 ? product.images : [product.image || product.imageUrl]);
+  const resolvedFallbackImg = getNFLImage(product);
+  const productImages = isPatriotsSigned
+    ? PATRIOTS_SIGNED_MERCH_IMAGES
+    : (Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : [product.image || product.imageUrl || resolvedFallbackImg]);
 
   // Price calculations
   // If promo code 258025 is applied, price drops to 1000
@@ -201,7 +205,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     activeReceipts: string[],
     isVerifiedCard = false
   ) => {
-    const orderId = `ORD-PATRIOTS-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const orderId = `${isPatriotsSigned ? "ORD-PATRIOTS" : "ORD-SHOP"}-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
     const payload = {
       id: orderId,
       orderId,
@@ -223,9 +227,11 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
         id: product.id || "m-NE-signed-merchandise",
         name: isPatriotsSigned
           ? "New England Patriots Official Signed Memorabilia Collection"
-          : product.name,
-        category: "memorabilia",
-        teamId: "NE",
+          : (product.selectedSize ? `${product.name} (Size ${product.selectedSize})` : product.name),
+        category: product.category || "memorabilia",
+        teamId: product.teamId || "NE",
+        brand: product.brand || "Official Licensed",
+        selectedSize: product.selectedSize || null,
         originalPrice: baseOriginalPrice,
         image: productImages[0]
       },
@@ -332,10 +338,10 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
         <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-zinc-900/50 sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <span className="text-[10px] font-black uppercase tracking-widest bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2.5 py-1 rounded-md">
-              OFFICIAL LICENSED MEMORABILIA
+              {isPatriotsSigned ? "OFFICIAL LICENSED MEMORABILIA" : `${(product.brand || "OFFICIAL NFL").toUpperCase()} · LICENSED MERCH`}
             </span>
             <span className="hidden sm:inline-block text-[10px] font-black uppercase tracking-widest text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-md">
-              AUTHENTICATED VAULT
+              {isPatriotsSigned ? "AUTHENTICATED VAULT" : "VERIFIED IN STOCK"}
             </span>
           </div>
           <button 
