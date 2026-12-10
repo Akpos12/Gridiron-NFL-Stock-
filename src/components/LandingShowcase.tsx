@@ -84,6 +84,10 @@ const CUSTOM_INQUIRY_QUICK_STARS: Array<{ name: string; teamId: string }> = [
   { name: "Ja'Marr Chase", teamId: "CIN" },
 ];
 
+// TODO: Manual stock counter — decrement HELD_BACK_RELEASE_LEFT by hand as tickets sell;
+// keep this value in sync with Whop stock for early-bird-ceedee-lamb-meet-greet-5-only.
+const HELD_BACK_RELEASE_LEFT = 5;
+
 const CUSTOM_INQUIRY_OBJECTIVES = [
   "Public Meet & Greet — December 26th ($200)",
   "1-on-1 Private Encounter & Photo Op",
@@ -525,9 +529,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
             className="rounded-3xl border border-[#B0B7BC]/25 bg-[#040B1A]/90 backdrop-blur-xl overflow-hidden shadow-[0_28px_70px_-15px_rgba(0,53,148,0.45)]"
           >
-            <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+            <div className="grid grid-cols-1 xl:grid-cols-12 items-stretch">
               {/* Left Copy & Slot Reservation */}
-              <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between space-y-6">
+              <div className="xl:col-span-8 p-6 sm:p-8 lg:p-10 flex flex-col justify-between space-y-6">
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold uppercase tracking-[0.2em] text-[#93C5FD]">
                     <span className="inline-block w-2 h-2 rounded-full bg-[#38BDF8]" />
@@ -587,13 +591,13 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
                     <div className="p-3.5 rounded-2xl bg-[#030712]/85 border border-[#60A5FA]/35">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD] block">
-                        2 Ticket Options
+                        Admission Tiers
                       </span>
                       <span className="font-mono text-lg font-black text-white mt-0.5 block">
-                        $200 · $450
+                        $100 · $200 · $450
                       </span>
                       <span className="text-xs font-semibold text-[#CBD5E1] mt-0.5 block">
-                        General Admission or All-In w/ Signed Jersey. Game ticket not included.
+                        Held-back $100 (5 only), Public $200, or All-In $450.
                       </span>
                     </div>
                   </div>
@@ -601,70 +605,108 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   {/* Live Firestore Slot Availability & Countdown */}
                   <CeeDeeLiveAvailabilityBar variant="compact" />
 
-                  {/* Early-Bird Sold-Out Notice Above 2 Ticket Cards */}
-                  <div className="space-y-2">
-                    <p className="text-xs font-bold text-[#E2E8F0] line-through decoration-rose-400/90">
-                      Early bird — $100 · 25 tickets · SOLD OUT
+                  {/* Step 1: Small Grey Struck-Through Sold-Out Line Directly Above Tier Cards */}
+                  <div className="space-y-2.5">
+                    <p className="text-xs font-medium text-[#94A3B8] line-through">
+                      First 25 early birds at $100 — SOLD OUT
                     </p>
 
-                    {/* Two-Column General Admission ($200) vs All-In / Combined ($450) Tier Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
-                      {/* Card A: GENERAL ADMISSION — $200 */}
+                    {/* Three-Column Tier Cards (Equal Height, Stacking at 768px) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
+                      {/* Card 1: HELD-BACK RELEASE — $100 (Visually Dominant) */}
+                      <div className="h-full p-4 rounded-2xl bg-gradient-to-br from-[#0A2259] via-[#061539] to-[#030917] border-2 border-[#7DD3FC] ring-1 ring-[#38BDF8]/40 shadow-[0_18px_44px_-10px_rgba(56,189,248,0.5)] flex flex-col justify-between space-y-4">
+                        <div className="space-y-2.5">
+                          <div className="space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="text-sm font-black uppercase tracking-tight text-white leading-snug">
+                                HELD-BACK RELEASE — $100
+                              </h3>
+                              <span className="px-2 py-0.5 rounded bg-[#38BDF8]/20 border border-[#7DD3FC]/60 text-[10px] font-black uppercase tracking-wider text-[#BAE6FD] shrink-0">
+                                5 ONLY
+                              </span>
+                            </div>
+                            {/* TODO: Manual stock counter — decrement HELD_BACK_RELEASE_LEFT by hand as tickets sell and keep in sync with Whop stock. */}
+                            <p className="text-xs font-extrabold font-mono text-[#7DD3FC]">
+                              {HELD_BACK_RELEASE_LEFT} of 5 left
+                            </p>
+                          </div>
+                          <ul className="space-y-1.5 text-xs text-[#E2E8F0] list-disc list-inside">
+                            <li>Group line format</li>
+                            <li>One photo with the player</li>
+                            <li>Signed 8x10 included</li>
+                          </ul>
+                        </div>
+                        <a
+                          href="https://whop.com/nfl-gridiron-f572/early-bird-ceedee-lamb-meet-greet-5-only/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full min-h-[48px] px-3.5 py-3 rounded-xl bg-gradient-to-r from-[#38BDF8] via-[#60A5FA] to-[#3B82F6] hover:brightness-110 text-[#030712] border border-white/40 font-black text-xs uppercase tracking-wider shadow-[0_14px_32px_-6px_rgba(56,189,248,0.65)] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-1.5 text-center"
+                        >
+                          <span>TAKE A SPOT — $100</span>
+                          <ArrowRight className="w-4 h-4 shrink-0" />
+                        </a>
+                      </div>
+
+                      {/* Card 2: PUBLIC — $200 */}
                       <div className="h-full p-4 rounded-2xl bg-[#030712]/85 border border-white/15 flex flex-col justify-between space-y-4">
                         <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
-                              GENERAL ADMISSION — $200
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-sm font-extrabold uppercase tracking-tight text-white leading-snug">
+                              PUBLIC — $200
                             </h3>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD] shrink-0">
                               Most Popular
                             </span>
                           </div>
                           <ul className="space-y-1.5 text-xs text-[#CBD5E1] list-disc list-inside">
-                            <li>CeeDee Lamb + guest Cowboys players &amp; Cheerleaders</li>
-                            <li>One photo op included (group line format)</li>
+                            <li>Group line format</li>
+                            <li>One photo with the player</li>
                             <li>Signed 8x10 included</li>
-                            <li>Admission only — game ticket not included</li>
                           </ul>
                         </div>
                         <a
                           href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#08122B] hover:bg-[#10204A] text-white border border-[#60A5FA]/40 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                          className="w-full min-h-[48px] px-3.5 py-3 rounded-xl bg-[#08122B] hover:bg-[#10204A] text-white border border-[#60A5FA]/40 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-1.5 text-center"
                         >
                           <span>SECURE YOUR SLOT — $200</span>
                           <ArrowRight className="w-4 h-4 shrink-0" />
                         </a>
                       </div>
 
-                      {/* Card B: ALL-IN / COMBINED — $450 (Visually Stronger Top Tier) */}
-                      <div className="h-full p-4 rounded-2xl bg-gradient-to-br from-[#071638]/95 via-[#041029]/95 to-[#030712]/95 border border-[#60A5FA]/65 shadow-[0_14px_34px_-12px_rgba(37,99,235,0.45)] flex flex-col justify-between space-y-4">
+                      {/* Card 3: ALL-IN — $450 */}
+                      <div className="h-full p-4 rounded-2xl bg-[#040E24]/90 border border-[#60A5FA]/35 flex flex-col justify-between space-y-4">
                         <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-extrabold uppercase tracking-tight text-white">
-                              ALL-IN / COMBINED — $450
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-sm font-extrabold uppercase tracking-tight text-white leading-snug">
+                              ALL-IN — $450
                             </h3>
                           </div>
                           <ul className="space-y-1.5 text-xs text-[#E2E8F0] list-disc list-inside">
-                            <li>CeeDee Lamb + guest Cowboys players &amp; Cheerleaders</li>
-                            <li>One photo op &amp; signed 8x10 included</li>
-                            <li>CeeDee Lamb signed jersey included</li>
+                            <li>Group line format</li>
+                            <li>One photo with the player</li>
+                            <li>Signed 8x10 included</li>
+                            <li>Signed jersey included</li>
                             <li>Pro photo emailed after</li>
-                            <li>Admission only — game ticket not included</li>
                           </ul>
                         </div>
                         <a
                           href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/40 font-extrabold text-xs uppercase tracking-wider shadow-[0_14px_34px_-8px_rgba(29,78,216,0.6)] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                          className="w-full min-h-[48px] px-3.5 py-3 rounded-xl bg-[#0B1C42] hover:bg-[#13295C] text-white border border-[#60A5FA]/45 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center justify-center gap-1.5 text-center"
                         >
                           <span>SECURE YOUR SLOT — $450</span>
                           <ArrowRight className="w-4 h-4 shrink-0" />
                         </a>
                       </div>
                     </div>
+
+                    {/* Step 3: Small Text Directly Under the Three Buttons */}
+                    <p className="text-xs text-[#94A3B8] font-medium">
+                      Off-field appearance at club level. Game ticket not included.
+                    </p>
                   </div>
                 </div>
 
@@ -705,13 +747,13 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </div>
 
                   <p className="text-xs text-[#B0B7BC] font-medium leading-relaxed">
-                    Limited to 75 attendees ($100 early bird sold out — 50 slots remaining). Non-ticketed family may watch and take pictures from the viewing area, but a valid ticket is required to interact with players or cheerleaders. Admission only — game ticket not included.
+                    Limited to 75 attendees. Non-ticketed family may watch and take pictures from the viewing area, but a valid ticket is required to interact with players or cheerleaders.
                   </p>
                 </div>
               </div>
 
               {/* Right Image Carrier */}
-              <div className="lg:col-span-5 relative min-h-[280px] sm:min-h-[340px] lg:min-h-full bg-[#02050D] border-t lg:border-t-0 lg:border-l border-white/10 overflow-hidden">
+              <div className="xl:col-span-4 relative min-h-[280px] sm:min-h-[340px] xl:min-h-full bg-[#02050D] border-t xl:border-t-0 xl:border-l border-white/10 overflow-hidden">
                 <img
                   src="/assets/aistudio/IMG_1832_f33e4b9e.jpeg"
                   alt="CeeDee Lamb Dallas Cowboys #88 December 26th"
@@ -908,7 +950,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </div>
             </motion.div>
 
-            {/* Right Interactive Meet & Greet Invitation Request Card */}
+            {/* Right Interactive Meet & Greet Enquiry Request Card */}
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
