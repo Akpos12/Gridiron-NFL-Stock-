@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronLeft, ChevronRight, Ticket, Users, Shield, Compass, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, Ticket } from "lucide-react";
 import { cn } from "../lib/utils";
 import { getNFLImage } from "../utils/nflImages";
 
@@ -28,7 +28,7 @@ const DEFAULT_BANNERS: PromoBanner[] = [
     imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
     badge: "DEC 26 · HELD-BACK $100 (5 ONLY)",
     linkText: "TAKE A SPOT — $100",
-    accentColor: "from-[#002244] via-[#003594] to-[#64748B]"
+    accentColor: "from-[#013369] to-[#2563EB]"
   },
   {
     id: "promo-player-inquiry",
@@ -38,7 +38,7 @@ const DEFAULT_BANNERS: PromoBanner[] = [
     imageUrl: stadiumVipImg,
     badge: "$50 ENQUIRY FEE",
     linkText: "SUBMIT A TICKET ENQUIRY – $50",
-    accentColor: "from-[#013369] via-[#1D4ED8] to-[#D50A0A]"
+    accentColor: "from-[#013369] to-[#D50A0A]"
   },
   {
     id: "promo-1",
@@ -48,7 +48,7 @@ const DEFAULT_BANNERS: PromoBanner[] = [
     imageUrl: "/postimages/IMG-0463.jpg",
     badge: "FAN HOSPITALITY",
     linkText: "EXPLORE EXPERIENCES",
-    accentColor: "from-blue-600 to-red-600"
+    accentColor: "from-[#013369] to-[#1D4ED8]"
   },
   {
     id: "promo-2",
@@ -58,7 +58,7 @@ const DEFAULT_BANNERS: PromoBanner[] = [
     imageUrl: stadiumVipImg,
     badge: "GRIDIRON ACCESS",
     linkText: "EXPLORE STADIUMS",
-    accentColor: "from-blue-600 to-indigo-600"
+    accentColor: "from-[#013369] to-[#2563EB]"
   },
   {
     id: "promo-3",
@@ -66,20 +66,19 @@ const DEFAULT_BANNERS: PromoBanner[] = [
     subtitle: "ELITE PACKAGES",
     description: "Tailor luxury hospitality experiences for groups, corporate outings, and game-day weekends.",
     imageUrl: "/postimages/341007003061882166.jpg",
-    badge: "PREMIUM PLATINUM",
+    badge: "PRIVATE HOSPITALITY",
     linkText: "EXPLORE PACKAGES",
-    accentColor: "from-purple-600 to-pink-600"
+    accentColor: "from-[#013369] to-[#2563EB]"
   },
-
   {
     id: "promo-brock-purdy",
     title: "BROCK PURDY PRIVATE EXPERIENCE",
     subtitle: "SAN FRANCISCO 49ERS VIP ENCOUNTER",
     description: "Meet starting quarterback Brock Purdy 1-on-1 at Levi's Stadium. Includes exclusive sideline passes, signed memorabilia, and private photo session.",
-    imageUrl: "https://i.postimg.cc/CM24tWsF/download-(4).jpg",
-    badge: "PLATINUM VIP",
+    imageUrl: "/postimages/download-(4).jpg",
+    badge: "PRIVATE VIP",
     linkText: "BOOK BROCK PURDY",
-    accentColor: "from-red-600 via-amber-600 to-yellow-600"
+    accentColor: "from-[#AA0000] to-[#B3995D]"
   }
 ];
 
@@ -110,55 +109,51 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ customBanners, onActio
   const activeBanner = banners[currentIdx];
 
   return (
-    <div className="relative w-full h-[320px] md:h-[420px] rounded-[2.5rem] overflow-hidden border border-white/5 bg-zinc-950 shadow-2xl group/slider">
+    <div className="relative w-full h-[320px] md:h-[400px] rounded-3xl overflow-hidden border border-white/[0.08] bg-[#040711] shadow-2xl group/slider">
       {/* Background Image with Ambient Overlay */}
       <AnimatePresence mode="wait">
         <motion.div
           key={activeBanner.id}
-          initial={{ opacity: 0, scale: 1.05 }}
-          animate={{ opacity: 0.6, scale: 1 }}
+          initial={{ opacity: 0, scale: 1.03 }}
+          animate={{ opacity: 0.52, scale: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.8 }}
+          transition={{ duration: 0.65 }}
           className="absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: `url(${getNFLImage(activeBanner)})` }}
         />
       </AnimatePresence>
 
-      <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/70 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-r from-zinc-950 via-zinc-950/40 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#040711] via-[#040711]/75 to-black/30" />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#040711] via-[#040711]/55 to-transparent" />
 
       {/* Slide Content */}
-      <div className="absolute inset-0 p-8 md:p-12 flex flex-col justify-end z-10 max-w-4xl">
+      <div className="absolute inset-0 p-6 sm:p-10 md:p-12 flex flex-col justify-end z-10 max-w-4xl">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeBanner.id}
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.4 }}
-            className="space-y-3 md:space-y-4"
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.35 }}
+            className="space-y-3"
           >
-            {/* Tag Badge */}
-            <span className={cn(
-              "inline-flex items-center gap-1.5 px-3 py-1 bg-gradient-to-r rounded-full text-[9px] md:text-[10px] font-black tracking-widest text-white shadow-xl",
-              activeBanner.accentColor
-            )}>
-              <Sparkles className="w-3 h-3 text-white animate-pulse" />
+            {/* Unboxed Editorial Kicker */}
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-400">
               {activeBanner.badge}
-            </span>
+              <span aria-hidden="true" className="mx-2 text-zinc-600">·</span>
+              <span className="text-zinc-300">{activeBanner.subtitle}</span>
+            </p>
 
-            {/* Header Titles */}
-            <div className="space-y-1">
-              <h4 className="text-[10px] md:text-xs font-black tracking-widest text-zinc-400 uppercase">
-                {activeBanner.subtitle}
-              </h4>
-              <h2 className="text-2xl md:text-4xl font-black italic tracking-tighter text-white uppercase leading-none max-w-2xl">
-                {activeBanner.title}
-              </h2>
-            </div>
+            {/* Header Title */}
+            <h2
+              className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white uppercase leading-[1.02] max-w-2xl"
+              style={{ textWrap: "balance" }}
+            >
+              {activeBanner.title}
+            </h2>
 
             {/* Description Text */}
-            <p className="text-[10px] md:text-sm text-zinc-400 font-bold max-w-xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-zinc-300 max-w-xl leading-relaxed">
               {activeBanner.description}
             </p>
 
@@ -169,17 +164,18 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ customBanners, onActio
                   href="https://whop.com/nfl-gridiron-f572/early-bird-ceedee-lamb-meet-greet-5-only/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 bg-white text-zinc-950 hover:bg-zinc-200 text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all shadow-md transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 px-6 py-3 min-h-[44px] bg-white text-[#040711] hover:bg-zinc-200 text-xs font-extrabold uppercase tracking-wider rounded-xl transition-all shadow-md cursor-pointer"
                 >
-                  <Ticket className="w-4 h-4 text-zinc-950" />
+                  <Ticket className="w-4 h-4 text-[#040711]" />
                   {activeBanner.linkText}
                 </a>
               ) : (
                 <button
+                  type="button"
                   onClick={() => onActionClick(activeBanner)}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 bg-white text-zinc-950 hover:bg-zinc-200 text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all shadow-md transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 px-6 py-3 min-h-[44px] bg-white text-[#040711] hover:bg-zinc-200 text-xs font-extrabold uppercase tracking-wider rounded-xl transition-all shadow-md cursor-pointer"
                 >
-                  <Ticket className="w-4 h-4 text-zinc-950" />
+                  <Ticket className="w-4 h-4 text-[#040711]" />
                   {activeBanner.linkText}
                 </button>
               )}
@@ -190,27 +186,33 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ customBanners, onActio
 
       {/* Navigation Controls */}
       <button
+        type="button"
         onClick={prevSlide}
-        className="absolute left-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/5 flex items-center justify-center text-white/50 hover:text-white hover:bg-black/60 transition-all opacity-0 group-hover/slider:opacity-100 z-20"
+        aria-label="Previous slide"
+        className="absolute left-4 sm:left-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/55 backdrop-blur-md border border-white/10 flex items-center justify-center text-white/75 hover:text-white hover:bg-black/80 transition-all opacity-0 group-hover/slider:opacity-100 z-20 cursor-pointer"
       >
         <ChevronLeft className="w-5 h-5" />
       </button>
       <button
+        type="button"
         onClick={nextSlide}
-        className="absolute right-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/5 flex items-center justify-center text-white/50 hover:text-white hover:bg-black/60 transition-all opacity-0 group-hover/slider:opacity-100 z-20"
+        aria-label="Next slide"
+        className="absolute right-4 sm:right-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/55 backdrop-blur-md border border-white/10 flex items-center justify-center text-white/75 hover:text-white hover:bg-black/80 transition-all opacity-0 group-hover/slider:opacity-100 z-20 cursor-pointer"
       >
         <ChevronRight className="w-5 h-5" />
       </button>
 
       {/* Carousel Indicator Dots */}
-      <div className="absolute right-12 bottom-8 flex gap-2 z-20">
+      <div className="absolute right-6 sm:right-10 bottom-6 sm:bottom-8 flex gap-2 z-20">
         {banners.map((_, idx) => (
           <button
             key={idx}
+            type="button"
+            aria-label={`Go to slide ${idx + 1}`}
             onClick={() => setCurrentIdx(idx)}
             className={cn(
-              "h-1.5 transition-all rounded-full",
-              idx === currentIdx ? "w-6 bg-white" : "w-1.5 bg-white/20 hover:bg-white/40"
+              "h-1.5 transition-all rounded-full cursor-pointer",
+              idx === currentIdx ? "w-6 bg-white" : "w-1.5 bg-white/25 hover:bg-white/50"
             )}
           />
         ))}

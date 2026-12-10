@@ -115,8 +115,7 @@ export const CeeDeePublicMeetGreetPopup: React.FC<CeeDeePublicMeetGreetPopupProp
               <div className="md:col-span-8 p-5 sm:p-7 flex flex-col justify-between space-y-4 bg-gradient-to-br from-[#040B1A] via-[#061430] to-[#030712]">
                 <div className="space-y-3.5">
                   {/* Top Editorial Eyebrow */}
-                  <div className="flex items-center gap-2 pr-8 text-xs font-bold uppercase tracking-[0.2em] text-[#B0B7BC]">
-                    <span className="inline-block w-2 h-2 rounded-full bg-[#38BDF8]" />
+                  <div className="pr-8 text-xs font-bold uppercase tracking-[0.2em] text-[#93C5FD]">
                     <span>Featured Fan Event · Official Announcement</span>
                   </div>
 

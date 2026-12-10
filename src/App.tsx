@@ -5172,38 +5172,38 @@ export default function App() {
       />
 
       {/* Nav */}
-      <nav className="sticky top-0 h-20 bg-[#050816]/90 backdrop-blur-xl border-b border-[#013369]/50 flex items-center justify-between px-4 md:px-8 z-50">
-        <div className="flex items-center gap-4 lg:gap-8 min-w-0">
-          <div
-            className="flex items-center gap-3 cursor-pointer group shrink-0"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              if (user) {
-                setActiveTab("markets");
-              } else {
-                setDismissedHero(false);
-              }
-            }}
-          >
-            <GridironBrandMark size="sm" className="group-hover:scale-105 transition-transform" />
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg md:text-xl font-black italic uppercase tracking-tighter leading-none text-white">NFL GRIDIRON</h1>
-              <p className="hidden sm:block text-[10px] font-bold text-sky-400 uppercase tracking-wider">Sports Hospitality &amp; Experiences</p>
-            </div>
-          </div>
+      <nav className="sticky top-0 h-[72px] bg-[#040711]/95 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-8 px-4 md:px-8 z-50">
+        <div
+          className="flex items-center gap-3 cursor-pointer group shrink-0"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            if (user) {
+              setActiveTab("markets");
+            } else {
+              setDismissedHero(false);
+            }
+          }}
+        >
+          <GridironBrandMark size="sm" className="group-hover:scale-105 transition-transform" />
+          <span className="font-display text-lg sm:text-xl font-extrabold uppercase tracking-wider leading-none text-white whitespace-nowrap shrink-0">
+            NFL GRIDIRON
+          </span>
+        </div>
 
-          <div className="hidden lg:flex items-center gap-5 xl:gap-6">
-            {([
-              ...(user ? [
-                { id: "markets", label: "Exchange", icon: LayoutDashboard },
-                { id: "draft", label: "Speculation", icon: Target },
-              ] : []),
-              { id: "experiences", label: "Experiences", icon: Star },
-              { id: "shop", label: "Shop", icon: ShoppingBag },
-              { id: "care", label: "Support", icon: Headphones },
-              ...(user ? [{ id: "portfolio", label: "Portfolio", icon: History }] : []),
-              ...(user?.email === "alexwtchmn@gmail.com" ? [{ id: "admin", label: "Control", icon: ShieldCheck }] : [])
-            ] as any[]).map(tab => (
+        <div className="hidden lg:flex items-center gap-7">
+          {([
+            ...(user ? [
+              { id: "markets", label: "Exchange", icon: LayoutDashboard },
+              { id: "draft", label: "Speculation", icon: Target },
+            ] : []),
+            { id: "experiences", label: "Experiences", icon: Star },
+            { id: "shop", label: "Shop", icon: ShoppingBag },
+            { id: "care", label: "Support", icon: Headphones },
+            ...(user ? [{ id: "portfolio", label: "Portfolio", icon: History }] : []),
+            ...(user?.email === "alexwtchmn@gmail.com" ? [{ id: "admin", label: "Control", icon: ShieldCheck }] : [])
+          ] as any[]).map(tab => {
+            const isTabActive = activeTab === tab.id && (user || dismissedHero);
+            return (
               <button 
                 key={tab.id}
                 onClick={() => {
@@ -5211,25 +5211,24 @@ export default function App() {
                   setDismissedHero(true);
                 }}
                 className={cn(
-                  "text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap py-2",
-                  activeTab === tab.id && (user || dismissedHero)
-                    ? "text-sky-400" 
-                    : "text-zinc-400 hover:text-white"
+                  "text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 py-2 border-b-2",
+                  isTabActive
+                    ? "text-white border-[#2563EB]" 
+                    : "text-zinc-400 hover:text-white border-transparent"
                 )}
               >
-                <tab.icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{tab.label}</span>
                 {tab.id === "admin" && adminAlertCount > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-emerald-500 text-black text-[9px] font-black leading-none animate-pulse">
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded bg-emerald-500 text-black text-[9px] font-black leading-none tabular-nums">
                     {adminAlertCount}
                   </span>
                 )}
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           {/* Mobile/Compact Unread Desk Message Bell (No Sign-In Needed) */}
           {guestUnreadCount > 0 && (
             <button
@@ -5239,10 +5238,10 @@ export default function App() {
                 setTicketCheckInitialQuery(saved[0]?.id || "");
                 setShowTicketCheckModal(true);
               }}
-              className="sm:hidden relative flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] bg-sky-500/20 border border-sky-400/50 rounded-xl text-[10px] font-black uppercase text-sky-300 cursor-pointer"
+              className="sm:hidden relative flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] bg-sky-500/20 border border-sky-400/50 rounded-xl text-[10px] font-bold uppercase text-sky-300 cursor-pointer tabular-nums"
               title="Open direct billing desk message"
             >
-              <Bell className="w-3.5 h-3.5 text-sky-300 animate-pulse" />
+              <Bell className="w-3.5 h-3.5 text-sky-300" />
               <span>{guestUnreadCount}</span>
             </button>
           )}
@@ -5254,14 +5253,14 @@ export default function App() {
               setTicketCheckInitialQuery(guestUnreadCount > 0 && saved[0]?.id ? saved[0].id : "");
               setShowTicketCheckModal(true);
             }}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-2 min-h-[40px] bg-gradient-to-r from-emerald-950/75 to-zinc-900 hover:from-emerald-900/80 hover:to-zinc-800 border border-emerald-500/40 hover:border-emerald-400 rounded-xl text-[10px] font-bold uppercase tracking-wider text-emerald-300 hover:text-white transition-all cursor-pointer shadow-sm whitespace-nowrap relative"
-            title="Check ticket status, awaiting details inbox, and download official PDF passes"
+            className="hidden sm:flex items-center gap-1.5 px-3.5 h-10 bg-[#080F22] hover:bg-[#0D1633] border border-white/15 hover:border-blue-400/40 rounded-xl text-[11px] font-bold uppercase tracking-wider text-zinc-200 hover:text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
+            title="Verify passes, check order status, and download official PDF credentials"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Check / Download Pass</span>
+            <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Verify Pass</span>
             {guestUnreadCount > 0 && (
-              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-sky-500 text-black text-[9px] font-black leading-none">
-                {guestUnreadCount} New
+              <span className="ml-0.5 px-1.5 py-0.5 rounded bg-sky-500 text-black text-[9px] font-black leading-none tabular-nums">
+                {guestUnreadCount}
               </span>
             )}
           </button>
@@ -5275,10 +5274,10 @@ export default function App() {
               setTrackingId("");
               setShowInquiryStatus("SEARCH");
             }}
-            className="hidden xl:flex items-center gap-1.5 px-3 py-2 min-h-[40px] bg-[#080d22] hover:bg-zinc-800 border border-blue-500/30 hover:border-blue-400/50 rounded-xl text-[10px] font-bold uppercase tracking-wider text-zinc-200 hover:text-white transition-all cursor-pointer shadow-sm whitespace-nowrap"
+            className="hidden xl:flex items-center gap-1.5 px-3.5 h-10 bg-[#080F22] hover:bg-[#0D1633] border border-white/15 hover:border-blue-400/40 rounded-xl text-[11px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Search className="w-3.5 h-3.5 text-sky-400" />
-            <span>Track Inquiry</span>
+            <Search className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span>Track</span>
           </button>
 
           {user ? (
@@ -5645,28 +5644,28 @@ export default function App() {
 
                   {/* Highlight for Podcast or Player Concierge Session */}
                   {(trackedInquiry.category === 'podcast' || trackedInquiry.podcastDetails || trackedInquiry.targetPlayer) && (
-                    <div className="p-4 bg-gradient-to-r from-purple-950/60 to-indigo-950/60 border border-purple-500/30 rounded-2xl flex items-center justify-between gap-3 text-left">
+                    <div className="p-4 bg-blue-950/30 border border-blue-500/25 rounded-2xl flex items-center justify-between gap-3 text-left">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-purple-300 shrink-0">
-                          <Radio className="w-4 h-4 text-purple-400 animate-pulse" />
+                        <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-400/30 flex items-center justify-center text-sky-300 shrink-0">
+                          <Radio className="w-4 h-4 text-sky-400" />
                         </div>
                         <div>
-                          <span className="text-[8px] font-black uppercase tracking-widest text-purple-300 block">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300 block">
                             {trackedInquiry.category === 'podcast' ? 'Podcast Reservation Concierge' : 'Player Concierge Inquiry'}
                           </span>
-                          <p className="text-xs font-black uppercase text-white">
-                            Athlete: <strong className="text-purple-200">{trackedInquiry.targetPlayer || "Bo Nix"}</strong>
+                          <p className="text-xs font-bold text-white">
+                            Athlete: <strong className="text-sky-200">{trackedInquiry.targetPlayer || "Bo Nix"}</strong>
                             {trackedInquiry.podcastDetails?.showName && ` • Show: ${trackedInquiry.podcastDetails.showName}`}
                           </p>
                           {trackedInquiry.podcastDetails?.format && (
-                            <p className="text-[9px] font-mono text-zinc-400">
+                            <p className="text-[11px] text-zinc-400">
                               Format: {trackedInquiry.podcastDetails.format}
                             </p>
                           )}
                         </div>
                       </div>
-                      <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 shrink-0 font-mono">
-                        VERIFIED TALENT DESK
+                      <span className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-white/5 text-slate-300 border border-white/10 shrink-0">
+                        Verified Talent Desk
                       </span>
                     </div>
                   )}
@@ -6273,8 +6272,7 @@ export default function App() {
                       />
                     </div>
                     <div className="space-y-2 flex-1">
-                      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#93C5FD]">
-                        <span className="inline-block w-2 h-2 rounded-full bg-[#38BDF8]" />
+                      <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#93C5FD]">
                         <span>Dallas Cowboys #88 · Saturday, December 26, 2026 · 11:00am–3:00pm · AT&amp;T Stadium, Club Level</span>
                       </div>
                       <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white">
@@ -6385,7 +6383,7 @@ export default function App() {
 
                     {/* Payment Trust Marks & Hosted Checkout Assurance */}
                     <div className="space-y-1.5 pt-2">
-                      <div className="flex flex-wrap items-center gap-5" aria-label="Accepted payment methods">
+                      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3" aria-label="Accepted payment methods">
                         {[
                           { name: "Visa", src: "/images/payments/visa.svg" },
                           { name: "Mastercard", src: "/images/payments/mastercard.svg" },
@@ -6396,7 +6394,7 @@ export default function App() {
                             key={pm.name}
                             src={pm.src}
                             alt={pm.name}
-                            className="h-[20px] w-auto grayscale opacity-85 object-contain"
+                            className="h-[24px] w-auto object-contain"
                           />
                         ))}
                       </div>
@@ -7011,15 +7009,15 @@ export default function App() {
 
                     {/* Specialized Athlete & Podcast Selection Module */}
                     {(selectedInquiryCategory === "podcast" || selectedInquiryCategory === "player_experience") && (
-                      <div className="bg-gradient-to-r from-purple-950/40 via-indigo-950/30 to-blue-950/40 border border-purple-500/30 rounded-2xl p-4 sm:p-5 space-y-4 text-left">
-                        <div className="flex items-center justify-between pb-2 border-b border-white/5">
+                      <div className="bg-blue-950/30 border border-blue-500/25 rounded-2xl p-4 sm:p-5 space-y-4 text-left">
+                        <div className="flex items-center justify-between pb-2 border-b border-white/10">
                           <div className="flex items-center gap-2">
-                            <Radio className="w-4 h-4 text-purple-400 animate-pulse" />
-                            <span className="text-[10px] font-black uppercase tracking-wider text-purple-300">
+                            <Radio className="w-4 h-4 text-sky-400" />
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
                               {selectedInquiryCategory === "podcast" ? "Podcast Guest Appearance Reservation" : "Player Concierge Scheduling"}
                             </span>
                           </div>
-                          <span className="text-[8px] font-mono text-zinc-400 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded">
+                          <span className="text-[10px] font-medium text-slate-300 bg-white/5 border border-white/10 px-2.5 py-0.5 rounded">
                             Verified NFL Talent
                           </span>
                         </div>
@@ -7027,13 +7025,13 @@ export default function App() {
                         {/* Player Selector */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[8px] md:text-[9px] font-black uppercase text-purple-300 mb-1.5 tracking-wider">Target Player / Athlete</label>
+                            <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1.5 tracking-wider">Target Player / Athlete</label>
                             <select
                               name="targetPlayer"
                               value={selectedInquiryPlayer}
                               onChange={(e) => setSelectedInquiryPlayer(e.target.value)}
                               disabled={isSubmittingInquiry}
-                              className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-purple-500 font-bold text-white uppercase"
+                              className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold text-white"
                             >
                               <option value="Bo Nix">Bo Nix (Denver Broncos - QB)</option>
                               <option value="Justin Jefferson">Justin Jefferson (Minnesota Vikings - WR)</option>
@@ -7205,10 +7203,14 @@ export default function App() {
                 <X />
               </button>
 
-              <div className="text-center mb-8 md:mb-10">
-                <GridironBrandMark size="lg" className="mx-auto mb-5" />
-                <h2 className="text-2xl md:text-3xl font-black italic uppercase tracking-tighter leading-none text-white">Member Portal</h2>
-                <p className="text-zinc-400 text-[10px] mt-2 uppercase tracking-[0.35em] font-bold leading-relaxed px-4 text-center">Gridiron Fan Hospitality Account</p>
+              <div className="text-center mb-8">
+                <GridironBrandMark size="lg" className="mx-auto mb-4" />
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold uppercase tracking-tight leading-none text-white">
+                  {isSignUp ? "Create Member Account" : "Member Sign In"}
+                </h2>
+                <p className="text-zinc-400 text-xs mt-2 font-medium leading-relaxed px-4 text-center">
+                  Gridiron Fan Hospitality Account
+                </p>
               </div>
 
               <form onSubmit={handleAuth} className="space-y-6">
@@ -7221,7 +7223,7 @@ export default function App() {
                           Browser Blocked Google Sign-In Popup
                         </span>
                         <p className="text-[10px] text-zinc-400 normal-case leading-relaxed font-medium">
-                          Because this terminal is running in a sandboxed preview iframe, your browser prevented Google's authentication window from opening. Choose a quick option below:
+                          Your browser prevented Google&apos;s authentication window from opening inside preview mode. Open in a dedicated tab to continue:
                         </p>
                       </div>
                     </div>
@@ -7234,7 +7236,7 @@ export default function App() {
                         className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 transition-all shadow-md shadow-blue-600/20 cursor-pointer"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                        Open App in New Tab (Bypasses Popup Blocker)
+                        Open App in New Tab
                       </a>
                     </div>
                   </div>
@@ -7262,12 +7264,12 @@ export default function App() {
                 
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-2 ml-1">Username or Email</label>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-2 ml-1">Username or Email</label>
                     <input 
                       name={isSignUp ? "email" : "username"} 
                       type={isSignUp ? "email" : "text"}
-                      placeholder={isSignUp ? "yourname@gmail.com" : "Username or Email"} 
-                      className="w-full p-4 bg-zinc-950 border border-white/5 rounded-2xl text-sm focus:outline-none focus:ring-1 focus:ring-blue-600 transition-all font-mono" 
+                      placeholder={isSignUp ? "you@example.com" : "Username or Email"} 
+                      className="w-full p-4 bg-zinc-950 border border-white/10 rounded-2xl text-sm focus:outline-none focus:ring-1 focus:ring-blue-600 transition-all text-white" 
                       required
                     />
                   </div>
@@ -7276,7 +7278,7 @@ export default function App() {
                   )}
                   <div>
                     <div className="flex justify-between items-center mb-2 ml-1">
-                      <label className="block text-[10px] font-black uppercase tracking-widest text-zinc-600">Password</label>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Password</label>
                       {!isSignUp && (
                         <button 
                           type="button"
@@ -7284,68 +7286,68 @@ export default function App() {
                             const emailInput = document.querySelector('input[name="username"]') as HTMLInputElement;
                             handlePasswordReset(emailInput?.value || "");
                           }}
-                          className="text-[8px] font-black uppercase tracking-widest text-blue-500 hover:text-white transition-colors"
+                          className="text-[10px] font-bold uppercase tracking-wider text-sky-400 hover:text-white transition-colors cursor-pointer"
                         >
                           Forgot Password?
                         </button>
                       )}
                     </div>
-                    <input name="password" type="password" placeholder="••••••••" className="w-full p-4 bg-zinc-950 border border-white/5 rounded-2xl text-sm focus:outline-none focus:ring-1 focus:ring-blue-600 transition-all font-mono" required />
+                    <input name="password" type="password" placeholder="••••••••" className="w-full p-4 bg-zinc-950 border border-white/10 rounded-2xl text-sm focus:outline-none focus:ring-1 focus:ring-blue-600 transition-all text-white" required />
                   </div>
                 </div>
 
                 {resetSent && (
-                  <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl text-[10px] font-black uppercase text-emerald-400 tracking-widest flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4" /> Reset link sent to your email.
+                  <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl text-xs font-bold text-emerald-400 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" /> Reset link sent to your email.
                   </div>
                 )}
 
                 <button 
                   type="submit" 
                   disabled={authLoading}
-                  className="w-full py-5 bg-blue-600 text-white font-black uppercase tracking-[0.2em] rounded-2xl hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 active:scale-95 text-xs flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-4 bg-[#2563EB] text-white font-extrabold uppercase tracking-wider rounded-2xl hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 active:scale-[0.99] text-xs flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {authLoading ? (
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   ) : (
-                    isSignUp ? "Initialize Slate" : "Sync Authorization"
+                    isSignUp ? "Create Account" : "Sign In"
                   )}
                 </button>
               </form>
 
               <div className="mt-6 space-y-4">
                 <div className="flex items-center gap-4">
-                  <div className="flex-1 h-px bg-white/5" />
-                  <span className="text-[8px] font-black uppercase tracking-[0.4em] text-zinc-600">Institutional SSO</span>
-                  <div className="flex-1 h-px bg-white/5" />
+                  <div className="flex-1 h-px bg-white/10" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Or continue with</span>
+                  <div className="flex-1 h-px bg-white/10" />
                 </div>
                 
                 <div className="space-y-2">
                   <button 
                     onClick={() => handleAuth("google")}
                     disabled={authLoading}
-                    className="w-full flex items-center justify-center gap-3 py-3.5 bg-zinc-950 border border-white/10 hover:border-white/20 rounded-2xl hover:bg-white/5 transition-all group disabled:opacity-50 cursor-pointer"
+                    className="w-full flex items-center justify-center gap-3 py-3.5 bg-zinc-950 border border-white/10 hover:border-white/25 rounded-2xl hover:bg-white/5 transition-all group disabled:opacity-50 cursor-pointer"
                   >
                     {authLoading ? (
                       <div className="w-4 h-4 border-2 border-white/10 border-t-white/60 rounded-full animate-spin" />
                     ) : (
                       <>
-                        <svg className="w-4 h-4 fill-white/60 group-hover:fill-white transition-colors shrink-0" viewBox="0 0 24 24">
+                        <svg className="w-4 h-4 fill-white/80 group-hover:fill-white transition-colors shrink-0" viewBox="0 0 24 24">
                           <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.9 3.33-1.91 4.34-1.2 1.2-3.07 2.48-6.93 2.48-6.12 0-10.88-4.94-10.88-11.06s4.76-11.06 10.88-11.06c3.28 0 5.66 1.3 7.34 2.9l2.31-2.31c-2.5-2.07-5.59-3.33-9.65-3.33-7.41 0-13.48 6.07-13.48 13.48s6.07 13.48 13.48 13.48c4.08 0 7.34-1.35 9.87-3.99 2.53-2.64 3.34-6.39 3.34-9.28 0-.89-.07-1.74-.2-2.54h-12.8z"/>
                         </svg>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400 group-hover:text-white transition-colors">Continue with Google</span>
+                        <span className="text-xs font-bold text-zinc-300 group-hover:text-white transition-colors">Continue with Google</span>
                       </>
                     )}
                   </button>
 
                   {typeof window !== "undefined" && window.self !== window.top && (
-                    <div className="flex items-center justify-between text-[9px] text-zinc-500 pt-1 px-1">
-                      <span className="text-zinc-500">Iframe preview mode</span>
+                    <div className="flex items-center justify-between text-[10px] text-zinc-500 pt-1 px-1">
+                      <span className="text-zinc-500">Preview window mode</span>
                       <a 
                         href={window.location.href} 
                         target="_blank" 
                         rel="noopener noreferrer"
-                        className="text-blue-400 hover:text-blue-300 flex items-center gap-1 font-bold"
+                        className="text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold"
                       >
                         Open in New Tab <ExternalLink className="w-2.5 h-2.5" />
                       </a>
@@ -7354,12 +7356,12 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="mt-8 flex flex-col items-center gap-4">
-                <button onClick={() => setIsSignUp(!isSignUp)} className="text-[10px] font-black uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">
-                  {isSignUp ? "Return to Login" : "Initialize New Slate"}
+              <div className="mt-7 flex flex-col items-center gap-3">
+                <button onClick={() => setIsSignUp(!isSignUp)} className="text-xs font-semibold text-sky-400 hover:text-white transition-colors cursor-pointer">
+                  {isSignUp ? "Already have an account? Sign In" : "Need an account? Create one"}
                 </button>
-                <div className="text-[10px] text-zinc-600 font-bold max-w-[200px] text-center leading-relaxed">
-                   BY SYNCING, YOU ACKNOWLEDGE THE TERMS OF INSTITUTIONAL ASSET FLOW.
+                <div className="text-[11px] text-zinc-500 max-w-[260px] text-center leading-relaxed">
+                   By continuing, you agree to our Terms &amp; Conditions and Privacy Policy.
                 </div>
               </div>
             </motion.div>

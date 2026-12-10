@@ -48,20 +48,19 @@ export const CustomerCareWidget: React.FC<CustomerCareWidgetProps> = ({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 15, scale: 0.95 }}
               transition={{ duration: 0.15 }}
-              className="w-[calc(100vw-2rem)] max-w-sm bg-[#080d22]/95 backdrop-blur-2xl border border-indigo-500/30 rounded-3xl p-5 shadow-2xl relative overflow-hidden text-left"
+              className="w-[calc(100vw-2rem)] max-w-sm bg-[#080F22]/95 backdrop-blur-2xl border border-white/15 rounded-3xl p-5 shadow-2xl relative overflow-hidden text-left"
             >
-              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500" />
+              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#013369] via-[#2563EB] to-[#D50A0A]" />
               
               {/* Header */}
               <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-600/20 border border-indigo-400/30 flex items-center justify-center text-sky-400">
+                  <div className="w-9 h-9 rounded-xl bg-[#013369]/60 border border-blue-400/25 flex items-center justify-center text-sky-400">
                     <Headphones className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-black italic uppercase tracking-tight text-white flex items-center gap-1.5">
+                    <h4 className="text-sm font-extrabold uppercase tracking-tight text-white">
                       Customer Care
-                      <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                     </h4>
                     <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
                       Concierge &amp; Support Hub
@@ -87,19 +86,19 @@ export const CustomerCareWidget: React.FC<CustomerCareWidgetProps> = ({
                     setIsOpen(false);
                     onOpenCustomerCare("podcast", "Bo Nix");
                   }}
-                  className="w-full p-3.5 bg-gradient-to-r from-purple-950/80 via-indigo-950/70 to-blue-950/80 hover:from-purple-900/90 hover:to-indigo-900/90 border border-purple-500/40 hover:border-purple-400/70 rounded-2xl transition-all flex items-center justify-between group cursor-pointer shadow-lg"
+                  className="w-full p-3.5 bg-[#040711] hover:bg-[#0B142C] border border-blue-500/25 hover:border-blue-400/50 rounded-2xl transition-all flex items-center justify-between group cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center text-purple-300 group-hover:scale-105 transition-transform">
-                      <Radio className="w-4 h-4 animate-pulse" />
+                    <div className="w-9 h-9 rounded-xl bg-[#013369]/60 border border-blue-400/25 flex items-center justify-center text-sky-300 group-hover:scale-105 transition-transform">
+                      <Radio className="w-4 h-4" />
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-black uppercase tracking-wider text-purple-300 group-hover:text-purple-200 transition-colors block">
-                          Podcast Reservation
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-white group-hover:text-sky-300 transition-colors block">
+                          Podcast Booking
                         </span>
-                        <span className="text-[9px] font-black uppercase bg-purple-500 text-black px-1.5 py-0.5 rounded font-mono">
-                          Bo Nix
+                        <span className="text-[9px] font-bold uppercase text-sky-300 font-mono">
+                          · Bo Nix
                         </span>
                       </div>
                       <span className="text-[10px] font-semibold text-zinc-400">
@@ -220,56 +219,20 @@ export const CustomerCareWidget: React.FC<CustomerCareWidgetProps> = ({
           )}
         </AnimatePresence>
 
-        {/* Main Trigger Bar */}
-        <div className="flex items-center gap-2">
-          <div className="hidden lg:flex items-center gap-1.5 bg-[#080d22]/90 backdrop-blur-xl border border-indigo-500/25 rounded-2xl p-1 shadow-2xl">
-            {onOpenTicketCheck && (
-              <button
-                type="button"
-                onClick={() => onOpenTicketCheck()}
-                className="px-3.5 py-2 bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 hover:text-white rounded-xl text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all border border-emerald-500/30 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-400" />
-                Download Pass
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onOpenTrackInquiry()}
-              className="px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white rounded-xl text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all border border-white/10 cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5 text-sky-400" />
-              Track Ticket
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenCustomerCare()}
-              className="px-3.5 py-2 bg-[#2563EB] hover:bg-blue-500 text-white rounded-xl text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
-            >
-              <Headphones className="w-3.5 h-3.5 text-white" />
-              Customer Care
-            </button>
-          </div>
-
-          {/* Toggle Button */}
-          <button
-            type="button"
-            onClick={() => setIsOpen(!isOpen)}
-            className={cn(
-              "h-12 px-4 rounded-2xl flex items-center gap-2.5 font-bold text-xs uppercase tracking-wider transition-all shadow-2xl cursor-pointer border min-w-[48px] justify-center",
-              isOpen
-                ? "bg-white text-black border-white"
-                : "bg-[#080F22]/95 hover:bg-[#0D1633] text-white border-white/15 hover:border-blue-400/60"
-            )}
-          >
-            <div className="relative">
-              <Headphones className="w-4 h-4 text-sky-400" />
-              <span className="absolute -top-1 -right-1 w-2 h-2 bg-emerald-400 rounded-full animate-ping" />
-              <span className="absolute -top-1 -right-1 w-2 h-2 bg-emerald-500 rounded-full" />
-            </div>
-            <span className="hidden xs:inline">Support</span>
-          </button>
-        </div>
+        {/* Clean Single Concierge Trigger */}
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          className={cn(
+            "h-11 px-4 rounded-xl flex items-center gap-2 font-bold text-xs uppercase tracking-wider transition-all shadow-2xl cursor-pointer border min-w-[44px] justify-center backdrop-blur-xl",
+            isOpen
+              ? "bg-white text-[#040711] border-white"
+              : "bg-[#080F22]/95 hover:bg-[#0D1633] text-white border-white/15 hover:border-blue-400/60"
+          )}
+        >
+          <Headphones className={cn("w-4 h-4", isOpen ? "text-[#040711]" : "text-sky-400")} />
+          <span>Concierge</span>
+        </button>
       </div>
     </>
   );

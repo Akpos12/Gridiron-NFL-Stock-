@@ -533,8 +533,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               {/* Left Copy & Slot Reservation */}
               <div className="xl:col-span-8 p-6 sm:p-8 lg:p-10 flex flex-col justify-between space-y-6">
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold uppercase tracking-[0.2em] text-[#93C5FD]">
-                    <span className="inline-block w-2 h-2 rounded-full bg-[#38BDF8]" />
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-bold uppercase tracking-[0.2em] text-[#93C5FD]">
                     <span>Featured Event · Dallas Cowboys #88</span>
                     <span aria-hidden="true" className="text-zinc-600">·</span>
                     <span className="text-[#E2E8F0]">Saturday, December 26, 2026</span>
@@ -548,7 +547,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
                   <h1
                     className="font-display font-extrabold uppercase tracking-tight leading-[0.98] text-white"
-                    style={{ fontSize: "clamp(2rem, 4.2vw, 3.45rem)" }}
+                    style={{ fontSize: "clamp(2rem, 4.2vw, 3.45rem)", textWrap: "balance" }}
                   >
                     CEEDÉE LAMB{" "}
                     <span className="bg-gradient-to-r from-white via-[#E2E8F0] to-[#93C5FD] bg-clip-text text-transparent">
@@ -723,7 +722,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
                   {/* Payment Trust Marks & Hosted Checkout Assurance */}
                   <div className="space-y-1.5 pt-0.5">
-                    <div className="flex flex-wrap items-center gap-5" aria-label="Accepted payment methods">
+                    <div className="flex flex-wrap items-center gap-2.5 sm:gap-3" aria-label="Accepted payment methods">
                       {[
                         { name: "Visa", src: "/images/payments/visa.svg" },
                         { name: "Mastercard", src: "/images/payments/mastercard.svg" },
@@ -734,7 +733,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                           key={pm.name}
                           src={pm.src}
                           alt={pm.name}
-                          className="h-[20px] w-auto grayscale opacity-85 object-contain"
+                          className="h-[24px] w-auto object-contain"
                         />
                       ))}
                     </div>
@@ -812,28 +811,23 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
               className="lg:col-span-6 space-y-5"
             >
-              {/* Brand Crest & Platform Identifier */}
-              <div className="flex items-center gap-3">
-                <GridironBrandMark size="md" />
-                <div className="text-xs sm:text-sm font-semibold text-zinc-300 leading-snug">
-                  <span className="text-sky-400 font-bold">NFL Gridiron Experience</span>
-                  <span aria-hidden="true" className="mx-2 text-zinc-600">·</span>
-                  <span>{CHARITY_ALLOCATION.websiteDomain}</span>
-                  <span aria-hidden="true" className="mx-2 text-zinc-600">·</span>
-                  <span className="text-white font-semibold">VIP Hospitality Concierge</span>
-                </div>
+              {/* Platform Kicker */}
+              <div className="text-xs font-bold uppercase tracking-[0.2em] text-sky-400">
+                <span>NFL Gridiron Experience</span>
+                <span aria-hidden="true" className="mx-2 text-zinc-600">·</span>
+                <span className="text-zinc-300">VIP Hospitality Concierge</span>
               </div>
 
               {/* Primary Offer Headline */}
-              <h1
+              <h2
                 className="font-display font-extrabold uppercase tracking-tight leading-[0.98] text-white"
-                style={{ fontSize: "clamp(1.95rem, 4.1vw, 3.35rem)" }}
+                style={{ fontSize: "clamp(1.95rem, 4.1vw, 3.35rem)", textWrap: "balance" }}
               >
                 SUBMIT AN ENQUIRY FOR YOUR FAVORITE PLAYER&apos;S MEET &amp; GREET FOR{" "}
                 <span className="bg-gradient-to-r from-white via-sky-200 to-blue-400 bg-clip-text text-transparent">
                   $50
                 </span>
-              </h1>
+              </h2>
 
               <p className="text-sm sm:text-base font-bold text-sky-200 leading-snug max-w-xl">
                 The $50 covers the enquiry only. Ticket price is separate.
@@ -1448,7 +1442,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                           }}
                           className="text-emerald-300 hover:text-emerald-200 font-semibold transition-colors cursor-pointer"
                         >
-                          Already Started? Check Vendor Details
+                          Check Existing Inquiry
                         </button>
                         <button
                           type="button"
@@ -1481,11 +1475,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             alt="Packed NFL stadium under floodlights on game night"
             className="w-full h-full object-cover object-center"
           />
-          {/* Deep Black, Midnight Navy & Formal NFL Blue/Crimson Atmospheric Overlays */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#03050C]/90 via-[#050816]/65 to-[#03050C]" />
+          {/* Clean Atmospheric Overlays */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#03050C]/92 via-[#050816]/68 to-[#03050C]" />
           <div className="absolute inset-0 bg-gradient-to-r from-[#03050C]/95 via-[#050816]/60 to-transparent" />
-          <div className="absolute -top-32 left-1/4 w-[36rem] h-[24rem] bg-blue-600/20 blur-[140px] rounded-full pointer-events-none" />
-          <div className="absolute bottom-0 right-1/4 w-[32rem] h-[22rem] bg-[#D50A0A]/15 blur-[140px] rounded-full pointer-events-none" />
         </motion.div>
 
         {/* Hero Foreground Content */}
@@ -1496,22 +1488,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             className="max-w-3xl"
           >
-            {/* Brand Crest & Platform Identifier */}
-            <div className="flex items-center gap-4 mb-6">
-              <GridironBrandMark size="lg" />
-              <div className="text-xs sm:text-sm font-semibold tracking-wide text-sky-400">
-                <span>Gridiron Hospitality Platform</span>
-                <span aria-hidden="true" className="mx-2 text-zinc-500">·</span>
-                <span className="text-zinc-200">All 32 Teams</span>
-                <span aria-hidden="true" className="mx-2 text-zinc-500">·</span>
-                <span className="text-zinc-300">Verified Experiences &amp; Memorabilia</span>
-              </div>
-            </div>
+            {/* Platform Eyebrow */}
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-sky-400 mb-5">
+              <span>Gridiron Hospitality Platform</span>
+              <span aria-hidden="true" className="mx-2 text-zinc-600">·</span>
+              <span className="text-zinc-200">All 32 Teams</span>
+              <span aria-hidden="true" className="mx-2 text-zinc-600">·</span>
+              <span className="text-zinc-300">Verified Experiences &amp; Memorabilia</span>
+            </p>
 
             {/* Stadium Showcase Headline */}
             <h2
               className="font-display font-extrabold uppercase tracking-tight leading-[0.94] text-white mb-6"
-              style={{ fontSize: "clamp(2.5rem, 5.8vw, 5.25rem)" }}
+              style={{ fontSize: "clamp(2.5rem, 5.8vw, 5.25rem)", textWrap: "balance" }}
             >
               GET CLOSER TO THE GAME.
               <br />
@@ -1564,15 +1553,14 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 <Heart className="w-4 h-4 text-[#D50A0A] shrink-0" />
                 <span>SUBMIT A TICKET ENQUIRY – $50</span>
               </button>
-              <a
-                href="https://wa.me/PLACEHOLDER"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-emerald-400 hover:text-white transition-colors"
+              <button
+                type="button"
+                onClick={onOpenCustomerCare}
+                className="inline-flex items-center gap-2 text-emerald-400 hover:text-white transition-colors cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4 shrink-0" />
-                <span>WhatsApp concierge</span>
-              </a>
+                <span>Concierge Desk</span>
+              </button>
             </div>
           </motion.div>
         </div>
@@ -1805,8 +1793,8 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   Community &amp; Youth Development Initiative
                 </p>
                 <h2
-                  className="font-display font-extrabold italic uppercase tracking-tight text-white leading-[0.98]"
-                  style={{ fontSize: "clamp(2rem, 4.2vw, 3.25rem)" }}
+                  className="font-display font-extrabold uppercase tracking-tight text-white leading-[0.98]"
+                  style={{ fontSize: "clamp(2rem, 4.2vw, 3.25rem)", textWrap: "balance" }}
                 >
                   MAKE YOUR FAN EXPERIENCE COUNT
                 </h2>
@@ -1816,7 +1804,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </div>
 
               {/* Transparent Split Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
                 <div className="p-4 rounded-2xl bg-[#03050C] border border-white/10 space-y-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                     Total Enquiry Fee
@@ -2049,8 +2037,8 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               Verified Booking Standard
             </p>
             <h2
-              className="font-display font-extrabold italic uppercase tracking-tight text-white leading-[0.98]"
-              style={{ fontSize: "clamp(2rem, 4vw, 3.1rem)" }}
+              className="font-display font-extrabold uppercase tracking-tight text-white leading-[0.98]"
+              style={{ fontSize: "clamp(2rem, 4vw, 3.1rem)", textWrap: "balance" }}
             >
               CLEAR PRICING. VERIFIED CREDENTIALS. REAL SUPPORT.
             </h2>
@@ -2175,14 +2163,13 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   <span aria-hidden="true">·</span>
                   <span>{CHARITY_ALLOCATION.supportEmail}</span>
                   <span aria-hidden="true">·</span>
-                  <a
-                    href="https://wa.me/PLACEHOLDER"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-emerald-400 hover:text-white transition-colors hover:underline underline-offset-2"
+                  <button
+                    type="button"
+                    onClick={onOpenCustomerCare}
+                    className="text-sky-400 hover:text-white transition-colors hover:underline underline-offset-2 cursor-pointer"
                   >
-                    WhatsApp concierge
-                  </a>
+                    Live Concierge Support
+                  </button>
                 </p>
               </div>
             </div>
