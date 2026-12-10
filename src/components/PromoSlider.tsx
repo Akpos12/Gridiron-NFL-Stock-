@@ -22,12 +22,12 @@ export interface PromoBanner {
 const DEFAULT_BANNERS: PromoBanner[] = [
   {
     id: "promo-ceedee-dec26",
-    title: "CEEDÉE LAMB PUBLIC MEET & GREET · DECEMBER 26TH · $200",
-    subtitle: "AT&T STADIUM · ARLINGTON, TX · FEATURED PUBLIC EVENT",
-    description: "Get ready for an unforgettable fan experience! Headlined by CeeDee Lamb with special guest Cowboys players and Dallas Cowboys Cheerleaders on Dec 26 at AT&T Stadium ($100 Early Bird SOLD OUT). General Admission: $200 · All-In / Combined (Signed Jersey + Pro Photo): $450. Non-ticketed family may watch & take pictures (ticket required to interact); game ticket not included.",
+    title: "CEEDÉE LAMB PUBLIC MEET & GREET · DEC 26 · HELD-BACK $100 (5 ONLY)",
+    subtitle: "AT&T STADIUM · CLUB LEVEL · ARLINGTON, TX",
+    description: "Headlined by CeeDee Lamb with special guest Cowboys players & Dallas Cowboys Cheerleaders (First 25 early birds at $100 — SOLD OUT). Held-Back Release: $100 (5 only) · Public: $200 · All-In: $450. Off-field appearance at club level; game ticket not included.",
     imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
-    badge: "DEC 26 · AT&T STADIUM · $200",
-    linkText: "SECURE YOUR SLOT ($200)",
+    badge: "DEC 26 · HELD-BACK $100 (5 ONLY)",
+    linkText: "TAKE A SPOT — $100",
     accentColor: "from-[#002244] via-[#003594] to-[#64748B]"
   },
   {
@@ -166,7 +166,7 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ customBanners, onActio
             <div className="pt-2">
               {activeBanner.id === "promo-ceedee-dec26" ? (
                 <a
-                  href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                  href="https://whop.com/nfl-gridiron-f572/early-bird-ceedee-lamb-meet-greet-5-only/"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-6 py-3.5 bg-white text-zinc-950 hover:bg-zinc-200 text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all shadow-md transform hover:-translate-y-0.5"

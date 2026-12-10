@@ -6588,9 +6588,9 @@ export default function App() {
 
             {activeTab === "experiences" && (
               <div className="p-4 sm:p-6 md:p-10 space-y-12">
-                {/* TOP FEATURED EVENT: CeeDee Lamb Public Meet & Greet – December 26th – $200 */}
+                {/* TOP FEATURED EVENT: CeeDee Lamb Public Meet & Greet – December 26th */}
                 <div
-                  className="rounded-3xl border border-[#B0B7BC]/30 p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-2xl relative overflow-hidden"
+                  className="rounded-3xl border border-[#B0B7BC]/30 p-6 sm:p-8 flex flex-col gap-6 shadow-2xl relative overflow-hidden"
                   style={{
                     background:
                       "linear-gradient(135deg, #030712 0%, #002244 55%, #003594 100%)"
@@ -6602,7 +6602,8 @@ export default function App() {
                     aria-hidden="true"
                     className="absolute inset-0 w-full h-full object-cover object-[72%_18%] opacity-25 pointer-events-none"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#030712]/95 via-[#040B1A]/80 to-[#003594]/50 pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#030712]/95 via-[#040B1A]/85 to-[#003594]/55 pointer-events-none" />
+
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 relative z-10">
                     <div className="w-24 sm:w-28 aspect-[3/4] rounded-2xl overflow-hidden border border-[#B0B7BC]/40 bg-[#030712] shrink-0 shadow-lg">
                       <img
@@ -6612,32 +6613,116 @@ export default function App() {
                         referrerPolicy="no-referrer"
                       />
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-2 flex-1">
                       <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#93C5FD]">
                         <span className="inline-block w-2 h-2 rounded-full bg-[#38BDF8]" />
-                        <span>Dallas Cowboys #88 · December 26th · AT&amp;T Stadium, Arlington, TX · $200 Admission</span>
+                        <span>Dallas Cowboys #88 · Saturday, December 26, 2026 · 11:00am–3:00pm · AT&amp;T Stadium, Club Level</span>
                       </div>
                       <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white">
                         CEEDÉE LAMB PUBLIC MEET &amp; GREET
                       </h3>
-                      <p className="text-xs sm:text-sm text-[#E2E8F0] max-w-xl leading-relaxed">
-                        Get ready for an unforgettable fan experience! Headlined by CeeDee Lamb with special guest Dallas Cowboys players and Dallas Cowboys Cheerleaders on December 26th at AT&amp;T Stadium (11:00am–3:00pm, Club Level). General Admission: $200 · All-In / Combined (Signed Jersey + Pro Photo): $450. Limited to 75 attendees — non-ticketed family may watch &amp; take pictures, but a ticket is required to interact. Game ticket not included.
-                      </p>
-                      <p className="text-xs font-bold text-[#E2E8F0] line-through decoration-rose-400/90">
-                        Early bird — $100 · 25 tickets · SOLD OUT
+                      <p className="text-xs sm:text-sm text-[#E2E8F0] max-w-2xl leading-relaxed">
+                        Get ready for an unforgettable fan experience! Headlined by CeeDee Lamb with special guest Dallas Cowboys players and Dallas Cowboys Cheerleaders on December 26th at AT&amp;T Stadium. Non-ticketed family may watch &amp; take pictures, but a valid ticket is required to interact.
                       </p>
                       <CeeDeeLiveAvailabilityBar variant="compact" className="max-w-xl" />
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 shrink-0 relative z-10">
-                    <a
-                      href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-6 py-3.5 bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-black uppercase text-xs tracking-wider rounded-xl shadow-xl transition-all cursor-pointer inline-flex items-center gap-2"
-                    >
-                      SECURE YOUR SLOT ($200)
-                    </a>
+
+                  {/* Step 1 + 3 Tier Cards + Off-Field Note */}
+                  <div className="space-y-2.5 relative z-10">
+                    <p className="text-xs font-medium text-[#94A3B8] line-through">
+                      First 25 early birds at $100 — SOLD OUT
+                    </p>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
+                      {/* Card 1: HELD-BACK RELEASE — $100 (Visually Dominant) */}
+                      <div className="h-full p-4 rounded-2xl bg-gradient-to-br from-[#0A2259] via-[#061539] to-[#030917] border-2 border-[#7DD3FC] ring-1 ring-[#38BDF8]/40 shadow-[0_18px_44px_-10px_rgba(56,189,248,0.5)] flex flex-col justify-between space-y-4">
+                        <div className="space-y-2.5">
+                          <div className="space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="text-sm font-black uppercase tracking-tight text-white leading-snug">
+                                HELD-BACK RELEASE — $100
+                              </h4>
+                              <span className="px-2 py-0.5 rounded bg-[#38BDF8]/20 border border-[#7DD3FC]/60 text-[10px] font-black uppercase tracking-wider text-[#BAE6FD] shrink-0">
+                                5 ONLY
+                              </span>
+                            </div>
+                            {/* TODO: Manual stock counter — decrement by hand as tickets sell and keep in sync with Whop stock for early-bird-ceedee-lamb-meet-greet-5-only. */}
+                            <p className="text-xs font-extrabold font-mono text-[#7DD3FC]">
+                              5 of 5 left
+                            </p>
+                          </div>
+                          <ul className="space-y-1.5 text-xs text-[#E2E8F0] list-disc list-inside">
+                            <li>Group line format</li>
+                            <li>One photo with the player</li>
+                            <li>Signed 8x10 included</li>
+                          </ul>
+                        </div>
+                        <a
+                          href="https://whop.com/nfl-gridiron-f572/early-bird-ceedee-lamb-meet-greet-5-only/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full min-h-[48px] px-3.5 py-3 rounded-xl bg-gradient-to-r from-[#38BDF8] via-[#60A5FA] to-[#3B82F6] hover:brightness-110 text-[#030712] border border-white/40 font-black text-xs uppercase tracking-wider shadow-[0_14px_32px_-6px_rgba(56,189,248,0.65)] transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-1.5 text-center"
+                        >
+                          <span>TAKE A SPOT — $100</span>
+                        </a>
+                      </div>
+
+                      {/* Card 2: PUBLIC — $200 */}
+                      <div className="h-full p-4 rounded-2xl bg-[#030712]/85 border border-white/15 flex flex-col justify-between space-y-4">
+                        <div className="space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <h4 className="text-sm font-extrabold uppercase tracking-tight text-white leading-snug">
+                              PUBLIC — $200
+                            </h4>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD] shrink-0">
+                              Most Popular
+                            </span>
+                          </div>
+                          <ul className="space-y-1.5 text-xs text-[#CBD5E1] list-disc list-inside">
+                            <li>Group line format</li>
+                            <li>One photo with the player</li>
+                            <li>Signed 8x10 included</li>
+                          </ul>
+                        </div>
+                        <a
+                          href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full min-h-[48px] px-3.5 py-3 rounded-xl bg-[#08122B] hover:bg-[#10204A] text-white border border-[#60A5FA]/40 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-1.5 text-center"
+                        >
+                          <span>SECURE YOUR SLOT — $200</span>
+                        </a>
+                      </div>
+
+                      {/* Card 3: ALL-IN — $450 */}
+                      <div className="h-full p-4 rounded-2xl bg-[#040E24]/90 border border-[#60A5FA]/35 flex flex-col justify-between space-y-4">
+                        <div className="space-y-2.5">
+                          <h4 className="text-sm font-extrabold uppercase tracking-tight text-white leading-snug">
+                            ALL-IN — $450
+                          </h4>
+                          <ul className="space-y-1.5 text-xs text-[#E2E8F0] list-disc list-inside">
+                            <li>Group line format</li>
+                            <li>One photo with the player</li>
+                            <li>Signed 8x10 included</li>
+                            <li>Signed jersey included</li>
+                            <li>Pro photo emailed after</li>
+                          </ul>
+                        </div>
+                        <a
+                          href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full min-h-[48px] px-3.5 py-3 rounded-xl bg-[#0B1C42] hover:bg-[#13295C] text-white border border-[#60A5FA]/45 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-1.5 text-center"
+                        >
+                          <span>SECURE YOUR SLOT — $450</span>
+                        </a>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-[#94A3B8] font-medium">
+                      Off-field appearance at club level. Game ticket not included.
+                    </p>
                   </div>
                 </div>
 
