@@ -115,8 +115,7 @@ import {
 } from "./components/JayneWelageVipTicketModal";
 import { GuestMailNotifier } from "./components/common/GuestMailNotifier";
 import { JaylenWaddleVipFanCardModal } from "./components/JaylenWaddleVipFanCardModal";
-import { CeeDeePublicMeetGreetPopup } from "./components/CeeDeePublicMeetGreetPopup";
-import { CeeDeeLiveAvailabilityBar } from "./components/common/CeeDeeLiveAvailabilityBar";
+import { CharityPage } from "./components/CharityPage";
 import { InquiryP2PPopupModal } from "./components/common/InquiryP2PPopupModal";
 import {
   getSavedGuestSessions,
@@ -150,9 +149,9 @@ import {
 // --- Constants ---
 const SHOP_ITEMS = {
   tickets: [
-    { id: 't1', name: 'Week 14 TNF · Vikings at Patriots', price: 177, seatDetail: 'Gillette Stadium · Mobile QR Transfer', description: 'Lower Bowl, Club Level & Field VIP seating for Thursday Night Football', image: ticketsPrimetimeStadiumImg },
-    { id: 't2', name: 'Christmas Day Tripleheader · Netflix', price: 184, seatDetail: 'Soldier Field / Mile High / Lumen Field', description: 'Confirmed Dec 25 holiday showcase seats with instant QR transfer', image: '/postimages/IMG-0463.jpg' },
-    { id: 't3', name: 'Club Level Hospitality Pass', price: 425, seatDetail: 'Exact seats confirmed at transfer', description: 'Elevated club views with all-inclusive gameday lounge access', image: stadiumVipImg }
+    { id: 't1', name: 'Week 14 TNF · Vikings at Patriots', price: 177, seatDetail: 'Gillette Stadium · Dec 10, 2026', description: 'Lower Bowl, Club Level & Field VIP seating for Thursday Night Football', image: ticketsPrimetimeStadiumImg },
+    { id: 't2', name: 'Christmas Day Holiday Game', price: 184, seatDetail: '', description: 'Confirmed Dec 25 holiday showcase seats', image: '/postimages/IMG-0463.jpg' },
+    { id: 't3', name: 'Club Level Hospitality Pass', price: 425, seatDetail: '', description: 'Elevated club views with all-inclusive gameday lounge access', image: stadiumVipImg }
   ],
   seasonPasses: [
     { id: 'sp1', name: 'Franchise All-Access Season Pass', price: 1850, description: 'Guaranteed lower bowl seats for all home games + 15% merch discount + pre-season access', image: stadiumVipImg },
@@ -1371,7 +1370,7 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-400">
-                  {ticketFeedSource === "live-espn-schedule" ? "Live NFL Schedule · Auto-Synced" : "Official 2026 NFL Box Office Schedule"} · Mobile QR Transfer
+                  {ticketFeedSource === "live-espn-schedule" ? "Live NFL Schedule · Auto-Synced" : "Official 2026 NFL Box Office Schedule"}
                 </p>
                 <h3 className="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white mt-1">
                   Upcoming Game Tickets
@@ -1608,7 +1607,7 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
                       <div className="min-w-0">
                         <p className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
                           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">Mobile QR Transfer</span>
+                          <span className="truncate">{game.stadium || "Verified Box Office"}</span>
                         </p>
                         <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5 truncate">
                           {game.availableListings ? `${game.availableListings} verified blocks left` : "Instant pass issuance"}
@@ -4110,7 +4109,18 @@ export default function App() {
   };
   const [activeTicket, setActiveTicket] = useState<string | null>(localStorage.getItem("active_ticket_id"));
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPath, setCurrentPath] = useState<string>(() => {
+    try {
+      return window.location.pathname.toLowerCase();
+    } catch {
+      return "/";
+    }
+  });
   const [activeTab, setActiveTab] = useState<"markets" | "draft" | "portfolio" | "shop" | "admin" | "experiences" | "care" | "stocks">(() => {
+    try {
+      const pathLower = window.location.pathname.toLowerCase();
+      if (pathLower === "/shop") return "shop";
+    } catch {}
     const saved = localStorage.getItem("active_tab");
     if (saved && ["markets", "draft", "portfolio", "shop", "admin", "experiences", "care", "stocks"].includes(saved)) {
       return saved as any;
@@ -4118,6 +4128,33 @@ export default function App() {
     return "experiences";
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navigateToPath = (nextPath: string) => {
+    const normalized = nextPath.toLowerCase();
+    setCurrentPath(normalized);
+    try {
+      if (window.location.pathname.toLowerCase() !== normalized) {
+        window.history.pushState({}, "", normalized);
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      try {
+        const pathLower = window.location.pathname.toLowerCase();
+        setCurrentPath(pathLower);
+        if (pathLower === "/shop") {
+          setActiveTab("shop");
+          setDismissedHero(true);
+        } else if (pathLower === "/") {
+          setDismissedHero(false);
+        }
+      } catch {}
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   useEffect(() => {
     if (activeTab) {
@@ -4147,7 +4184,13 @@ export default function App() {
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [activeTab, user?.uid, user?.email]);
-  const [dismissedHero, setDismissedHero] = useState(false);
+  const [dismissedHero, setDismissedHero] = useState<boolean>(() => {
+    try {
+      return window.location.pathname.toLowerCase() === "/shop";
+    } catch {
+      return false;
+    }
+  });
   const [deepLinkExp, setDeepLinkExp] = useState<any | null>(null);
   const [userBookings, setUserBookings] = useState<any[]>([]);
   const [quantity, setQuantity] = useState(1);
@@ -4180,25 +4223,6 @@ export default function App() {
   const [showVipCommemorativeModal, setShowVipCommemorativeModal] = useState(false);
   const [showJayneVipModal, setShowJayneVipModal] = useState(false);
   const [showJayneWaddleModal, setShowJayneWaddleModal] = useState(false);
-  const [showCeeDeePublicPopup, setShowCeeDeePublicPopup] = useState(() => {
-    try {
-      const pathLower = window.location.pathname.toLowerCase();
-      const params = new URLSearchParams(window.location.search);
-      const hasDeepLink =
-        pathLower.includes("ceedee") ||
-        Boolean(params.get("experience")) ||
-        Boolean(params.get("ceedee")) ||
-        Boolean(params.get("vipFanCard")) ||
-        Boolean(params.get("waddle")) ||
-        Boolean(params.get("vipInvite")) ||
-        Boolean(params.get("verifyTicket")) ||
-        Boolean(params.get("ticketCode")) ||
-        Boolean(params.get("orderId"));
-      return !hasDeepLink;
-    } catch {
-      return true;
-    }
-  });
   const [returningP2PInquiry, setReturningP2PInquiry] = useState<VisitorInquiryNoticeRecord | null>(null);
   const [showReturningP2PPopup, setShowReturningP2PPopup] = useState(false);
   const [checkedReturningP2PPopup, setCheckedReturningP2PPopup] = useState(false);
@@ -5171,12 +5195,13 @@ export default function App() {
         transactions={userTransactions}
       />
 
-      {/* Nav */}
-      <nav className="sticky top-0 h-[72px] bg-[#040711]/95 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-8 px-4 md:px-8 z-50">
+      {/* Nav (56px slim sticky bar) */}
+      <nav className="sticky top-0 h-[56px] bg-[#040711]/95 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-6 px-4 md:px-6 z-50">
         <div
-          className="flex items-center gap-3 cursor-pointer group shrink-0"
+          className="flex items-center gap-3 cursor-pointer group shrink-0 min-h-[44px]"
           onClick={() => {
             setMobileMenuOpen(false);
+            navigateToPath("/");
             if (user) {
               setActiveTab("markets");
             } else {
@@ -5184,8 +5209,8 @@ export default function App() {
             }
           }}
         >
-          <GridironBrandMark size="sm" className="group-hover:scale-105 transition-transform" />
-          <span className="font-display text-lg sm:text-xl font-extrabold uppercase tracking-wider leading-none text-white whitespace-nowrap shrink-0">
+          <GridironBrandMark size="sm" />
+          <span className="font-display text-lg font-semibold uppercase tracking-wider leading-none text-white whitespace-nowrap shrink-0">
             NFL GRIDIRON
           </span>
         </div>
@@ -5202,19 +5227,20 @@ export default function App() {
             ...(user ? [{ id: "portfolio", label: "Portfolio", icon: History }] : []),
             ...(user?.email === "alexwtchmn@gmail.com" ? [{ id: "admin", label: "Control", icon: ShieldCheck }] : [])
           ] as any[]).map(tab => {
-            const isTabActive = activeTab === tab.id && (user || dismissedHero);
+            const isTabActive = currentPath !== "/charity" && activeTab === tab.id && (user || dismissedHero);
             return (
               <button 
                 key={tab.id}
                 onClick={() => {
                   setActiveTab(tab.id as any);
                   setDismissedHero(true);
+                  navigateToPath(tab.id === "shop" ? "/shop" : "/");
                 }}
                 className={cn(
-                  "text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 py-2 border-b-2",
+                  "text-sm font-normal flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 min-h-[44px] border-b-2",
                   isTabActive
-                    ? "text-white border-[#2563EB]" 
-                    : "text-zinc-400 hover:text-white border-transparent"
+                    ? "text-white font-semibold border-[#2563EB]" 
+                    : "text-[#94A3B8] hover:text-white border-transparent"
                 )}
               >
                 <span>{tab.label}</span>
@@ -5228,7 +5254,7 @@ export default function App() {
           })}
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {/* Mobile/Compact Unread Desk Message Bell (No Sign-In Needed) */}
           {guestUnreadCount > 0 && (
             <button
@@ -5238,10 +5264,10 @@ export default function App() {
                 setTicketCheckInitialQuery(saved[0]?.id || "");
                 setShowTicketCheckModal(true);
               }}
-              className="sm:hidden relative flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] bg-sky-500/20 border border-sky-400/50 rounded-xl text-[10px] font-bold uppercase text-sky-300 cursor-pointer tabular-nums"
+              className="sm:hidden relative flex items-center gap-1.5 px-3 min-h-[44px] bg-[#080F22] border border-white/[0.08] rounded-[12px] text-xs font-semibold text-white cursor-pointer tabular-nums"
               title="Open direct billing desk message"
             >
-              <Bell className="w-3.5 h-3.5 text-sky-300" />
+              <Bell className="w-4 h-4 text-[#94A3B8]" />
               <span>{guestUnreadCount}</span>
             </button>
           )}
@@ -5253,13 +5279,13 @@ export default function App() {
               setTicketCheckInitialQuery(guestUnreadCount > 0 && saved[0]?.id ? saved[0].id : "");
               setShowTicketCheckModal(true);
             }}
-            className="hidden sm:flex items-center gap-1.5 px-3.5 h-10 bg-[#080F22] hover:bg-[#0D1633] border border-white/15 hover:border-blue-400/40 rounded-xl text-[11px] font-bold uppercase tracking-wider text-zinc-200 hover:text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
+            className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-[44px] bg-[#080F22] hover:bg-[#0D1633] border border-white/[0.08] rounded-[12px] text-xs font-semibold text-[#94A3B8] hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
             title="Verify passes, check order status, and download official PDF credentials"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>Verify Pass</span>
+            <Download className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+            <span>Verify pass</span>
             {guestUnreadCount > 0 && (
-              <span className="ml-0.5 px-1.5 py-0.5 rounded bg-sky-500 text-black text-[9px] font-black leading-none tabular-nums">
+              <span className="ml-0.5 px-1.5 py-0.5 rounded bg-white text-[#040711] text-[10px] font-semibold leading-none tabular-nums">
                 {guestUnreadCount}
               </span>
             )}
@@ -5274,31 +5300,31 @@ export default function App() {
               setTrackingId("");
               setShowInquiryStatus("SEARCH");
             }}
-            className="hidden xl:flex items-center gap-1.5 px-3.5 h-10 bg-[#080F22] hover:bg-[#0D1633] border border-white/15 hover:border-blue-400/40 rounded-xl text-[11px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
+            className="hidden xl:flex items-center gap-1.5 px-3.5 min-h-[44px] bg-[#080F22] hover:bg-[#0D1633] border border-white/[0.08] rounded-[12px] text-xs font-semibold text-[#94A3B8] hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
           >
-            <Search className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <Search className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
             <span>Track</span>
           </button>
 
           {user ? (
             <div className="flex items-center gap-2 sm:gap-3">
               <div className="text-right hidden xl:block">
-                <p className="text-[10px] font-black text-zinc-500 uppercase">AUM Value</p>
-                <p className="font-mono text-emerald-400 font-black">{formatCurrency(totalValue)}</p>
+                <p className="text-[10px] font-semibold text-[#94A3B8]">AUM Value</p>
+                <p className="font-mono text-white font-semibold">{formatCurrency(totalValue)}</p>
               </div>
               <button 
                 onClick={() => setShowWallet(true)}
-                className="bg-white text-black px-3.5 sm:px-5 py-2.5 min-h-[40px] rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-wider hover:bg-zinc-200 transition-all flex items-center gap-1.5 cursor-pointer"
+                className="bg-white text-black px-3.5 sm:px-5 min-h-[44px] rounded-[12px] text-xs font-semibold hover:bg-zinc-200 transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <Wallet className="w-4 h-4" /> <span className="hidden sm:inline">Wallet</span>
               </button>
-              <button onClick={() => signOut(auth)} className="w-10 h-10 bg-zinc-800 rounded-xl flex items-center justify-center hover:bg-rose-500/10 hover:text-rose-500 transition-all cursor-pointer" aria-label="Sign out">
+              <button onClick={() => signOut(auth)} className="w-11 h-11 bg-[#080F22] border border-white/[0.08] rounded-[12px] flex items-center justify-center hover:text-white text-[#94A3B8] transition-colors cursor-pointer" aria-label="Sign out">
                 <LogOut className="w-4 h-4" />
               </button>
             </div>
           ) : (
-            <button onClick={() => setShowLogin(true)} className="bg-[#2563EB] hover:bg-blue-500 text-white px-4 sm:px-6 py-2.5 min-h-[40px] rounded-xl text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shadow-md">
-              Sign In
+            <button onClick={() => setShowLogin(true)} className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-4 sm:px-5 min-h-[44px] rounded-[12px] text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
+              Sign in
             </button>
           )}
 
@@ -5306,7 +5332,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="lg:hidden w-10 h-10 rounded-xl bg-[#080F22] border border-white/15 flex items-center justify-center text-white hover:border-blue-400 transition-colors cursor-pointer"
+            className="lg:hidden w-11 h-11 rounded-[12px] bg-[#080F22] border border-white/[0.08] flex items-center justify-center text-white transition-colors cursor-pointer"
             aria-label="Toggle navigation menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -5321,7 +5347,7 @@ export default function App() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="lg:hidden fixed inset-x-0 top-20 z-50 bg-[#040711]/98 backdrop-blur-2xl border-b border-white/10 p-5 shadow-2xl max-h-[calc(100vh-5rem)] overflow-y-auto"
+            className="lg:hidden fixed inset-x-0 top-[56px] z-50 bg-[#040711]/98 backdrop-blur-2xl border-b border-white/[0.08] p-5 shadow-2xl max-h-[calc(100vh-3.5rem)] overflow-y-auto"
           >
             <div className="space-y-2">
               {([
@@ -5341,6 +5367,7 @@ export default function App() {
                   onClick={() => {
                     setActiveTab(item.id as any);
                     setDismissedHero(true);
+                    navigateToPath(item.id === "shop" ? "/shop" : "/");
                     setMobileMenuOpen(false);
                   }}
                   className={cn(
@@ -5424,8 +5451,8 @@ export default function App() {
         user={user}
       />
 
-      {/* Mobile Bottom Nav */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-[#050816]/95 backdrop-blur-2xl border-t border-indigo-500/20 z-50 grid grid-cols-3 px-3 py-2 gap-2">
+      {/* Mobile Bottom Nav (slim 56px bar) */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 h-[56px] bg-[#040711]/95 backdrop-blur-2xl border-t border-white/[0.08] z-50 grid grid-cols-3 px-3 items-center gap-2">
         {[
           { id: "experiences", label: "Experiences", icon: Star },
           { id: "shop", label: "Shop", icon: ShoppingBag },
@@ -5436,15 +5463,16 @@ export default function App() {
             onClick={() => {
               setActiveTab(tab.id as any);
               setDismissedHero(true);
+              navigateToPath(tab.id === "shop" ? "/shop" : "/");
               setMobileMenuOpen(false);
             }}
             className={cn(
-              "min-h-[46px] flex flex-col items-center justify-center gap-1 transition-colors rounded-xl cursor-pointer",
-              activeTab === tab.id && (user || dismissedHero) ? "text-sky-400 bg-indigo-600/15" : "text-zinc-400"
+              "min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors rounded-[12px] cursor-pointer",
+              currentPath !== "/charity" && activeTab === tab.id && (user || dismissedHero) ? "text-white" : "text-[#94A3B8]"
             )}
           >
             <tab.icon className="w-4 h-4" />
-            <span className="text-[10px] font-bold tracking-tight">{tab.label}</span>
+            <span className="text-[11px] font-semibold tracking-tight">{tab.label}</span>
           </button>
         ))}
       </div>
@@ -5848,8 +5876,27 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Hero / Landing (If not logged in) */}
-      {!user && !dismissedHero && !showLogin && (
+      {/* Dedicated /charity Policy & Ledger Page */}
+      {currentPath === "/charity" && !showLogin && (
+        <CharityPage
+          onNavigateHome={() => {
+            navigateToPath("/");
+            setDismissedHero(false);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          onOpenInquiry={() => {
+            navigateToPath("/");
+            setDismissedHero(false);
+            setTimeout(() => {
+              const el = document.getElementById("custom-player-inquiry");
+              if (el) el.scrollIntoView({ behavior: "smooth" });
+            }, 80);
+          }}
+        />
+      )}
+
+      {/* Hero / Landing (If not logged in and not on /charity) */}
+      {currentPath !== "/charity" && !user && !dismissedHero && !showLogin && (
         <LandingShowcase
           shopItems={SHOP_ITEMS?.tickets || []}
           onExploreExperiences={() => {
@@ -5860,6 +5907,7 @@ export default function App() {
           onDiscoverGameDay={() => {
             setActiveTab("shop");
             setDismissedHero(true);
+            navigateToPath("/shop");
           }}
           onOpenTrackInquiry={() => {
             setTrackedInquiry(null);
@@ -5891,12 +5939,16 @@ export default function App() {
           onOpenWaddleVipCard={() => {
             setShowJayneWaddleModal(true);
           }}
+          onNavigateToCharity={() => {
+            navigateToPath("/charity");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
         />
       )}
 
       {/* Main Dashboard */}
-      {(user || dismissedHero) && (
-        <div className="flex-1 flex flex-col md:flex-row overflow-hidden pb-24 lg:pb-0">
+      {currentPath !== "/charity" && (user || dismissedHero) && (
+        <div className="flex-1 flex flex-col md:flex-row overflow-hidden pb-20 lg:pb-0">
           {/* Sidebar */}
           {user && (
             <aside className={cn(
@@ -6246,168 +6298,6 @@ export default function App() {
 
             {activeTab === "experiences" && (
               <div className="p-4 sm:p-6 md:p-10 space-y-12">
-                {/* TOP FEATURED EVENT: CeeDee Lamb Public Meet & Greet – December 26th */}
-                <div
-                  className="rounded-3xl border border-[#B0B7BC]/30 p-6 sm:p-8 flex flex-col gap-6 shadow-2xl relative overflow-hidden"
-                  style={{
-                    background:
-                      "linear-gradient(135deg, #030712 0%, #002244 55%, #003594 100%)"
-                  }}
-                >
-                  <img
-                    src="/assets/aistudio/IMG_1832_f33e4b9e.jpeg"
-                    alt=""
-                    aria-hidden="true"
-                    className="absolute inset-0 w-full h-full object-cover object-[72%_18%] opacity-25 pointer-events-none"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#030712]/95 via-[#040B1A]/85 to-[#003594]/55 pointer-events-none" />
-
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 relative z-10">
-                    <div className="w-24 sm:w-28 aspect-[3/4] rounded-2xl overflow-hidden border border-[#B0B7BC]/40 bg-[#030712] shrink-0 shadow-lg">
-                      <img
-                        src="/assets/aistudio/IMG_1832_f33e4b9e.jpeg"
-                        alt="CeeDee Lamb #88 Dallas Cowboys"
-                        className="w-full h-full object-cover object-[center_18%]"
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
-                    <div className="space-y-2 flex-1">
-                      <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#93C5FD]">
-                        <span>Dallas Cowboys #88 · Saturday, December 26, 2026 · 11:00am–3:00pm · AT&amp;T Stadium, Club Level</span>
-                      </div>
-                      <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white">
-                        CEEDÉE LAMB PUBLIC MEET &amp; GREET
-                      </h3>
-                      <p className="text-xs sm:text-sm text-[#E2E8F0] max-w-2xl leading-relaxed">
-                        Get ready for an unforgettable fan experience! Headlined by CeeDee Lamb with special guest Dallas Cowboys players and Dallas Cowboys Cheerleaders on December 26th at AT&amp;T Stadium. Non-ticketed family may watch &amp; take pictures, but a valid ticket is required to interact.
-                      </p>
-                      <CeeDeeLiveAvailabilityBar variant="compact" className="max-w-xl" />
-                    </div>
-                  </div>
-
-                  {/* Step 1 + 3 Tier Cards + Off-Field Note */}
-                  <div className="space-y-2.5 relative z-10">
-                    <p className="text-xs font-medium text-[#94A3B8] line-through">
-                      First 25 early birds at $100 — SOLD OUT
-                    </p>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
-                      {/* Card 1: HELD-BACK RELEASE — $100 (Visually Dominant) */}
-                      <div className="h-full p-4 rounded-2xl bg-gradient-to-br from-[#0A2259] via-[#061539] to-[#030917] border-2 border-[#7DD3FC] ring-1 ring-[#38BDF8]/40 shadow-[0_18px_44px_-10px_rgba(56,189,248,0.5)] flex flex-col justify-between space-y-4">
-                        <div className="space-y-2.5">
-                          <div className="space-y-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <h4 className="text-sm font-black uppercase tracking-tight text-white leading-snug">
-                                HELD-BACK RELEASE — $100
-                              </h4>
-                              <span className="px-2 py-0.5 rounded bg-[#38BDF8]/20 border border-[#7DD3FC]/60 text-[10px] font-black uppercase tracking-wider text-[#BAE6FD] shrink-0">
-                                5 ONLY
-                              </span>
-                            </div>
-                            {/* TODO: Manual stock counter — decrement by hand as tickets sell and keep in sync with Whop stock for early-bird-ceedee-lamb-meet-greet-5-only. */}
-                            <p className="text-xs font-extrabold font-mono text-[#7DD3FC]">
-                              5 of 5 left
-                            </p>
-                          </div>
-                          <ul className="space-y-1.5 text-xs text-[#E2E8F0] list-disc list-inside">
-                            <li>Group line format</li>
-                            <li>One photo with the player</li>
-                            <li>Signed 8x10 included</li>
-                          </ul>
-                        </div>
-                        <a
-                          href="https://whop.com/nfl-gridiron-f572/early-bird-ceedee-lamb-meet-greet-5-only/"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full min-h-[48px] px-3.5 py-3 rounded-xl bg-gradient-to-r from-[#38BDF8] via-[#60A5FA] to-[#3B82F6] hover:brightness-110 text-[#030712] border border-white/40 font-black text-xs uppercase tracking-wider shadow-[0_14px_32px_-6px_rgba(56,189,248,0.65)] transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-1.5 text-center"
-                        >
-                          <span>TAKE A SPOT — $100</span>
-                        </a>
-                      </div>
-
-                      {/* Card 2: PUBLIC — $200 */}
-                      <div className="h-full p-4 rounded-2xl bg-[#030712]/85 border border-white/15 flex flex-col justify-between space-y-4">
-                        <div className="space-y-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <h4 className="text-sm font-extrabold uppercase tracking-tight text-white leading-snug">
-                              PUBLIC — $200
-                            </h4>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#93C5FD] shrink-0">
-                              Most Popular
-                            </span>
-                          </div>
-                          <ul className="space-y-1.5 text-xs text-[#CBD5E1] list-disc list-inside">
-                            <li>Group line format</li>
-                            <li>One photo with the player</li>
-                            <li>Signed 8x10 included</li>
-                          </ul>
-                        </div>
-                        <a
-                          href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full min-h-[48px] px-3.5 py-3 rounded-xl bg-[#08122B] hover:bg-[#10204A] text-white border border-[#60A5FA]/40 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-1.5 text-center"
-                        >
-                          <span>SECURE YOUR SLOT — $200</span>
-                        </a>
-                      </div>
-
-                      {/* Card 3: ALL-IN — $450 */}
-                      <div className="h-full p-4 rounded-2xl bg-[#040E24]/90 border border-[#60A5FA]/35 flex flex-col justify-between space-y-4">
-                        <div className="space-y-2.5">
-                          <h4 className="text-sm font-extrabold uppercase tracking-tight text-white leading-snug">
-                            ALL-IN — $450
-                          </h4>
-                          <ul className="space-y-1.5 text-xs text-[#E2E8F0] list-disc list-inside">
-                            <li>Group line format</li>
-                            <li>One photo with the player</li>
-                            <li>Signed 8x10 included</li>
-                            <li>Signed jersey included</li>
-                            <li>Pro photo emailed after</li>
-                          </ul>
-                        </div>
-                        <a
-                          href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full min-h-[48px] px-3.5 py-3 rounded-xl bg-[#0B1C42] hover:bg-[#13295C] text-white border border-[#60A5FA]/45 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-1.5 text-center"
-                        >
-                          <span>SECURE YOUR SLOT — $450</span>
-                        </a>
-                      </div>
-                    </div>
-
-                    <p className="text-xs text-[#94A3B8] font-medium">
-                      Off-field appearance at club level. Game ticket not included.
-                    </p>
-
-                    {/* Payment Trust Marks & Hosted Checkout Assurance */}
-                    <div className="space-y-1.5 pt-2">
-                      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3" aria-label="Accepted payment methods">
-                        {[
-                          { name: "Visa", src: "/images/payments/visa.svg" },
-                          { name: "Mastercard", src: "/images/payments/mastercard.svg" },
-                          { name: "Apple Pay", src: "/images/payments/apple-pay.svg" },
-                          { name: "Google Pay", src: "/images/payments/google-pay.svg" },
-                        ].map((pm) => (
-                          <img
-                            key={pm.name}
-                            src={pm.src}
-                            alt={pm.name}
-                            className="h-[24px] w-auto object-contain"
-                          />
-                        ))}
-                      </div>
-                      <p className="text-xs text-[#CBD5E1] font-medium">
-                        Secure hosted checkout · card details never touch our server.
-                      </p>
-                      <p className="text-xs text-[#CBD5E1] font-medium">
-                        Paid securely via Whop.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
                 {/* Visual advertising rotating banners */}
                 <PromoSlider 
                   onActionClick={(banner) => {
@@ -7472,31 +7362,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      {/* Immediate CeeDee Lamb Public Meet & Greet Announcement Pop-Up (Dec 26 · $200) */}
-      <CeeDeePublicMeetGreetPopup
-        isOpen={
-          showCeeDeePublicPopup &&
-          checkedReturningP2PPopup &&
-          !showReturningP2PPopup &&
-          !showLogin
-        }
-        onClose={() => setShowCeeDeePublicPopup(false)}
-        onSecureSlot={() => {
-          setShowCeeDeePublicPopup(false);
-          setDeepLinkExp({
-            id: "promo-ceedee-dec26",
-            prefill: {
-              playerName: "CeeDee Lamb",
-              teamId: "DAL",
-              objective: "Public Meet & Greet — December 26th ($200)",
-            },
-            nonce: Date.now(),
-          });
-          setActiveTab("experiences");
-          setDismissedHero(true);
-        }}
-      />
 
       {/* Returning-Inquiry Notice Pop-Up (Directs prior inquirers to Card Checkout) */}
       <InquiryP2PPopupModal

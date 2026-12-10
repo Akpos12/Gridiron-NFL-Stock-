@@ -161,7 +161,7 @@ export function buildUpcomingTicketsFromSchedule(nowMs = Date.now()) {
         lowerBowlPrice,
         clubPrice,
         vipPrice,
-        seatDetails: "Mobile QR Transfer · Verified Sec 100–300",
+        seatDetails: "Verified Sec 100–300",
         imageKey: "primetime_stadium",
         url: `https://www.ticketmaster.com/search?q=${encodeURIComponent(`${homeMeta.city} ${homeMeta.name} tickets`)}`,
         isResale: idx % 3 === 1,
