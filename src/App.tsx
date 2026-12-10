@@ -114,7 +114,6 @@ import {
   JAYNE_WELAGE_PASS_DATA
 } from "./components/JayneWelageVipTicketModal";
 import { GuestMailNotifier } from "./components/common/GuestMailNotifier";
-import { JaylenWaddleVipFanCardModal } from "./components/JaylenWaddleVipFanCardModal";
 import { CharityPage } from "./components/CharityPage";
 import { InquiryP2PPopupModal } from "./components/common/InquiryP2PPopupModal";
 import {
@@ -4223,7 +4222,6 @@ export default function App() {
   const adminSeenSessionStateRef = useRef<Map<string, string> | null>(null);
   const [showVipCommemorativeModal, setShowVipCommemorativeModal] = useState(false);
   const [showJayneVipModal, setShowJayneVipModal] = useState(false);
-  const [showJayneWaddleModal, setShowJayneWaddleModal] = useState(false);
   const [returningP2PInquiry, setReturningP2PInquiry] = useState<VisitorInquiryNoticeRecord | null>(null);
   const [showReturningP2PPopup, setShowReturningP2PPopup] = useState(false);
   const [checkedReturningP2PPopup, setCheckedReturningP2PPopup] = useState(false);
@@ -4234,16 +4232,6 @@ export default function App() {
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-
-      const fanCardParam =
-        params.get("vipFanCard") ||
-        params.get("fanCard") ||
-        params.get("waddle");
-
-      if (fanCardParam && fanCardParam.toLowerCase().includes("waddle")) {
-        setShowJayneWaddleModal(true);
-        return;
-      }
 
       const vipInviteParam =
         params.get("vipInvite") ||
@@ -5939,9 +5927,6 @@ export default function App() {
             setShowLogin(true);
           }}
           onOpenLegalModal={(tab) => setLegalModalTab(tab)}
-          onOpenWaddleVipCard={() => {
-            setShowJayneWaddleModal(true);
-          }}
           onNavigateToCharity={() => {
             navigateToPath("/charity");
             window.scrollTo({ top: 0, behavior: "smooth" });
@@ -6335,62 +6320,6 @@ export default function App() {
                   onOpenSupport={() => setShowFanCardForm(true)}
                   onOpenLegalModal={(tab) => setLegalModalTab(tab || "about")}
                 />
-
-                {/* FEATURED PLAYERS & EXCLUSIVE VIP EVENTS (Moved from Top Section) */}
-                <div className="pt-4 border-t border-white/10 space-y-6">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-sky-400">
-                      Additional Featured Players &amp; Private VIP Experiences
-                    </p>
-                    <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-white mt-1">
-                      Featured Player Lineup &amp; Exclusive VIP Packages
-                    </h3>
-                  </div>
-
-                  {/* Denver Broncos Jaylen Waddle VIP Fan Card Banner (Moved Down) */}
-                  <div
-                    className="rounded-3xl border border-[#FB4F14]/60 p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-2xl relative overflow-hidden"
-                    style={{
-                      background:
-                        "linear-gradient(135deg, #002244 0%, #102a4c 50%, #FB4F14 100%)"
-                    }}
-                  >
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-[#FB4F14]/20 rounded-full blur-3xl pointer-events-none" />
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 relative z-10">
-                      <div className="w-24 sm:w-28 aspect-[3/4] rounded-2xl overflow-hidden border border-[#FB4F14]/50 bg-[#002244] shrink-0 shadow-lg">
-                        <img
-                          src="/assets/aistudio/IMG_1602_16c645b7.webp"
-                          alt="Jaylen Waddle Denver Broncos VIP Fan"
-                          className="w-full h-full object-cover object-center"
-                          referrerPolicy="no-referrer"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <div className="inline-flex items-center gap-2 bg-[#FB4F14]/20 border border-[#FB4F14]/40 px-3 py-1 rounded-full">
-                          <Sparkles className="w-3.5 h-3.5 text-[#FB4F14]" />
-                          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#FB4F14]">
-                            Denver Broncos · Season 2026
-                          </span>
-                        </div>
-                        <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white">
-                          Jaylen Waddle (#17) · Exclusive VIP Fan Card
-                        </h3>
-                        <p className="text-xs sm:text-sm text-zinc-200 max-w-xl">
-                          “An Extraordinary Experience. An Unforgettable Memory.” Explore the luxurious VIP fan membership card, flexible $1,000 installment plan, and priority access.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 shrink-0 relative z-10">
-                      <button
-                        type="button"
-                        onClick={() => setShowJayneWaddleModal(true)}
-                        className="px-6 py-3.5 bg-gradient-to-r from-[#FB4F14] to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-black uppercase text-xs tracking-wider rounded-xl shadow-xl transition-all cursor-pointer hover:scale-[1.02]"
-                      >
-                        View Jaylen Waddle VIP Fan Card ($1,000)
-                      </button>
-                    </div>
-                  </div>
-                </div>
               </div>
             )}
 
@@ -7296,20 +7225,6 @@ export default function App() {
         isOpen={showJayneVipModal}
         onClose={() => setShowJayneVipModal(false)}
         ticketData={JAYNE_WELAGE_PASS_DATA}
-      />
-
-      {/* Jaylen Waddle Denver Broncos VIP Fan Card Modal */}
-      <JaylenWaddleVipFanCardModal
-        isOpen={showJayneWaddleModal}
-        onClose={() => setShowJayneWaddleModal(false)}
-        onOpenInquiry={(player, cat) => {
-          setSelectedInquiryCategory(cat);
-          setSelectedInquiryPlayer(player);
-          setShowFanCardForm(true);
-        }}
-        onOpenExplore={() => {
-          setActiveTab("experiences");
-        }}
       />
 
       {/* Trust, Governance & Legal Policies Modal */}

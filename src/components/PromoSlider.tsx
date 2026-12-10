@@ -77,7 +77,7 @@ const DEFAULT_BANNERS: PromoBanner[] = [
     description: "Meet starting quarterback Brock Purdy 1-on-1 at Levi's Stadium. Includes exclusive sideline passes, signed memorabilia, and private photo session.",
     imageUrl: "/postimages/download-(4).jpg",
     badge: "PRIVATE VIP",
-    linkText: "BOOK BROCK PURDY",
+    linkText: "INQUIRE · BROCK PURDY",
     accentColor: "from-[#AA0000] to-[#B3995D]"
   }
 ];

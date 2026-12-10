@@ -88,7 +88,7 @@ const OTHER_PLAYERS_ROSTER: RosterStripItem[] = [
     name: "Jaylen Waddle",
     teamId: "DEN",
     teamName: "Denver Broncos",
-    description: "Season 2026 private fan card and hospitality access.",
+    description: "Season 2026 private meet & greet and hospitality access.",
     imageUrl: "/assets/aistudio/IMG_1602_16c645b7.webp",
   },
   {
@@ -128,7 +128,6 @@ interface LandingShowcaseProps {
   onOpenTicketCheck: () => void;
   onOpenSignIn: () => void;
   onOpenLegalModal: (tab: LegalTabId) => void;
-  onOpenWaddleVipCard?: () => void;
   onNavigateToCharity?: () => void;
 }
 

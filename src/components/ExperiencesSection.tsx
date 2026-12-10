@@ -195,9 +195,9 @@ const SEED_EXPERIENCES: Experience[] = [
     description: "An extraordinary fan dream. Secure the ultimate face-to-face VIP meet & greet, exclusive live autograph authentication, photos, and an intimate tactical Q&A with NFL superstar Justin Jefferson. Date is coordinated directly by the player.",
     type: "meet_greet",
     category: "VIP Meet & Greet",
-    price: 1000,
-    vipPrice: 1000,
-    premiumPrice: 1000,
+    price: 0,
+    vipPrice: 0,
+    premiumPrice: 0,
     teamId: "MIN",
     imageUrl: "/postimages/1ef0abb32f5e7cb84b338bbb020c200cjetas.jpg",
     player: "Justin Jefferson",
@@ -208,8 +208,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "1-on-1 private VIP photo session with Justin Jefferson",
       "Includes 1 signed official NFL football with holograph label",
       "Player-coordinated scheduling — date designated directly by the player",
-      "Instant Ticket Card & digital VIP credential issued upon booking",
-      "Flexible installment options available (2x or 3x installments)"
+      "Priced by player — submit an enquiry for quote & availability"
     ],
     rating: 5.0,
     reviewsCount: 125
@@ -220,9 +219,9 @@ const SEED_EXPERIENCES: Experience[] = [
     description: "Join 3x Super Bowl MVP and modern legend Patrick Mahomes. Ultra-premium VIP backstage encounter with close-range football clinics, game theory discussion, and a signed Duke leather ball. Date is coordinated directly by the player.",
     type: "meet_greet",
     category: "VIP Meet & Greet",
-    price: 1000,
-    vipPrice: 1000,
-    premiumPrice: 1000,
+    price: 0,
+    vipPrice: 0,
+    premiumPrice: 0,
     teamId: "KC",
     imageUrl: "/postimages/f2318507a5fadb58268812cf8e9a3510.jpg",
     player: "Patrick Mahomes",
@@ -233,8 +232,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Signed official Wilson 'The Duke' ball with Beckett hologram",
       "1-on-1 private VIP photo op and masterclass discussion",
       "Player-coordinated scheduling — date designated directly by the player",
-      "Instant Ticket Card & digital VIP credential issued upon booking",
-      "Flexible installment options available (2x or 3x installments)"
+      "Priced by player — submit an enquiry for quote & availability"
     ],
     rating: 4.9,
     reviewsCount: 188
@@ -327,9 +325,9 @@ const SEED_EXPERIENCES: Experience[] = [
     description: "An exclusive high-tier institutional symposium and player meet & greet for elite investors. Includes direct executive board access, presentation of official franchise investment cheques & equity allocation certificates, private VIP suite hospitality, and close-quarters photo & signing session with Minnesota Vikings leadership.",
     type: "meet_greet",
     category: "Elite Institutional Meet & Greet",
-    price: 2500,
-    vipPrice: 10000,
-    premiumPrice: 25000,
+    price: 0,
+    vipPrice: 0,
+    premiumPrice: 0,
     teamId: "MIN",
     imageUrl: "/postimages/4545d9b7b90ee7c1f34fbb83344efb2cbank.jpg",
     player: "Justin Jefferson & Franchise Executives",
@@ -361,9 +359,9 @@ const SEED_EXPERIENCES: Experience[] = [
     description: "Experience an unprecedented private 1-on-1 VIP meet & greet with New England Patriots franchise quarterback Drake Maye. Enjoy VIP sideline pass access, photo session, personalized autographed jersey or official 'The Duke' football. Date is coordinated directly by the player.",
     type: "meet_greet",
     category: "VIP Meet & Greet",
-    price: 1000,
-    vipPrice: 1000,
-    premiumPrice: 1000,
+    price: 0,
+    vipPrice: 0,
+    premiumPrice: 0,
     teamId: "NE",
     imageUrl: "/postimages/IMG-0363.jpg",
     player: "Drake Maye",
@@ -374,8 +372,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private 1-on-1 VIP meet & greet and photo op with Drake Maye",
       "Personalized hand-signed official game jersey or football",
       "Player-coordinated scheduling — date designated directly by the player",
-      "Instant Ticket Card & digital VIP credential issued upon booking",
-      "Flexible installment options available (2x or 3x installments)"
+      "Priced by player — submit an enquiry for quote & availability"
     ],
     rating: 5.0,
     reviewsCount: 56
@@ -386,9 +383,9 @@ const SEED_EXPERIENCES: Experience[] = [
     description: "Exclusive 1-on-1 VIP access with NFL quarterback Drew Lock. Dissect game footage in a private film room breakdown, watch quarterback throwing drills from the sideline, receive an authenticated autographed football or jersey. Date is coordinated directly by the player.",
     type: "meet_greet",
     category: "VIP Meet & Greet",
-    price: 1000,
-    vipPrice: 1000,
-    premiumPrice: 1000,
+    price: 0,
+    vipPrice: 0,
+    premiumPrice: 0,
     teamId: "SEA",
     imageUrl: "/postimages/Drew-Lock.jpg",
     player: "Drew Lock",
@@ -399,8 +396,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private 1-on-1 VIP meet & greet and photo session with Drew Lock",
       "Personalized hand-signed official NFL 'The Duke' football or Seahawks jersey",
       "Player-coordinated scheduling — date designated directly by the player",
-      "Instant Ticket Card & digital VIP credential issued upon booking",
-      "Flexible installment options available (2x or 3x installments)"
+      "Priced by player — submit an enquiry for quote & availability"
     ],
     rating: 5.0,
     reviewsCount: 42
@@ -411,9 +407,9 @@ const SEED_EXPERIENCES: Experience[] = [
     description: "Exclusive 1-on-1 private experience with Houston Texans standout safety Jalen Pitre. Includes sideline access, private autograph session, photo op, and certified commemorative memorabilia. Private experience date will be announced after confirmation.",
     type: "meet_greet",
     category: "Private Experience",
-    price: 1000,
-    vipPrice: 1000,
-    premiumPrice: 1000,
+    price: 0,
+    vipPrice: 0,
+    premiumPrice: 0,
     teamId: "HOU",
     imageUrl: "https://i.postimg.cc/655Vd9cd/IMG-0781.webp",
     player: "Jalen Pitre",
@@ -424,10 +420,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private 1-on-1 private experience and photo op with Jalen Pitre",
       "Personalized hand-signed official NFL football or Texans jersey",
       "Official NRG Stadium sideline access credential",
-      "Private experience date will be announced after confirmation",
-      "Digital Platinum ticket card issued upon purchase",
-      "Flexible installment options: Pay in Full ($1,000), 2 Payments ($550 × 2), or 3 Payments ($400 × 3)",
-      "Secure Debit / Credit Card Checkout (Visa, Mastercard, American Express)"
+      "Priced by player — submit an enquiry for quote & availability"
     ],
     rating: 5.0,
     reviewsCount: 48
@@ -438,9 +431,9 @@ const SEED_EXPERIENCES: Experience[] = [
     description: "Exclusive 1-on-1 private experience with Denver Broncos standout quarterback Bo Nix. Includes sideline access, private autograph session, photo op, and certified commemorative memorabilia. Private experience date will be announced after confirmation.",
     type: "meet_greet",
     category: "Private Experience",
-    price: 2000,
-    vipPrice: 2000,
-    premiumPrice: 2000,
+    price: 0,
+    vipPrice: 0,
+    premiumPrice: 0,
     teamId: "DEN",
     imageUrl: "https://i.postimg.cc/90bgpRVV/IMG-0622.jpg",
     player: "Bo Nix",
@@ -451,10 +444,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private 1-on-1 private experience and photo op with Bo Nix",
       "Personalized hand-signed official NFL football or Broncos jersey",
       "Official Empower Field at Mile High sideline access credential",
-      "Private experience date will be announced after confirmation",
-      "Digital Platinum ticket card issued upon purchase",
-      "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), 3 Payments ($800 × 3), or 5 Payments ($500 × 5 = $2,500)",
-      "Secure Debit / Credit Card Checkout (Visa, Mastercard, American Express)"
+      "Priced by player — submit an enquiry for quote & availability"
     ],
     rating: 5.0,
     reviewsCount: 39
@@ -466,9 +456,9 @@ const SEED_EXPERIENCES: Experience[] = [
     description: "Exclusive 1-on-1 private experience with San Francisco 49ers Pro Bowl starting quarterback Brock Purdy. Includes sideline access, private autograph session, photo op, and certified commemorative memorabilia. Private experience date will be announced after confirmation.",
     type: "meet_greet",
     category: "Private Experience",
-    price: 2000,
-    vipPrice: 2000,
-    premiumPrice: 2000,
+    price: 0,
+    vipPrice: 0,
+    premiumPrice: 0,
     teamId: "SF",
     imageUrl: "https://i.postimg.cc/CM24tWsF/download-(4).jpg",
     player: "Brock Purdy",
@@ -479,10 +469,7 @@ const SEED_EXPERIENCES: Experience[] = [
       "Private 1-on-1 private experience and photo op with Brock Purdy",
       "Personalized hand-signed official NFL football or 49ers jersey",
       "Official Levi's Stadium sideline access credential",
-      "Private experience date will be announced after confirmation",
-      "Digital Platinum ticket card issued upon purchase",
-      "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), 3 Payments ($800 × 3), or 5 Payments ($500 × 5 = $2,500)",
-      "Secure Debit / Credit Card Checkout (Visa, Mastercard, American Express)"
+      "Priced by player — submit an enquiry for quote & availability"
     ],
     rating: 5.0,
     reviewsCount: 52
@@ -646,13 +633,16 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
             if (seedMatch) item.dates = seedMatch.dates;
           }
 
-          // Standardize image URLs & pricing to high-quality local verified assets
+          // Standardize image URLs & inquiry-only metadata for player meet & greets
           if (item.type === "meet_greet") {
-            item.price = 1000;
-            item.vipPrice = 1000;
-            item.premiumPrice = 1000;
+            item.price = 0;
+            item.vipPrice = 0;
+            item.premiumPrice = 0;
             item.dates = ["Awaiting Player Scheduled Date"];
             item.timeSlots = ["Player Designated Window"];
+            if (seedMatch) {
+              item.features = seedMatch.features;
+            }
           }
 
           if (item.id === "exp-dal-tour") {
@@ -675,88 +665,29 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
             item.title = "JALEN PITRE Private Experience";
             item.category = "Private Experience";
             item.imageUrl = "https://i.postimg.cc/655Vd9cd/IMG-0781.webp";
-            item.price = 1000;
-            item.vipPrice = 1000;
-            item.premiumPrice = 1000;
             item.dates = ["Private experience date will be announced after confirmation"];
             item.timeSlots = ["Announced after confirmation"];
             if (seedMatch) {
               item.features = seedMatch.features;
             }
-            const needsSync =
-              rawData.title !== item.title ||
-              rawData.category !== item.category ||
-              rawData.imageUrl !== item.imageUrl ||
-              rawData.price !== item.price ||
-              rawData.vipPrice !== item.vipPrice ||
-              rawData.premiumPrice !== item.premiumPrice;
-            if (needsSync && !normalizedExpIdsRef.current.has(item.id)) {
-              normalizedExpIdsRef.current.add(item.id);
-              setDoc(doc(db, "experiences", item.id), {
-                title: "JALEN PITRE Private Experience",
-                category: "Private Experience",
-                imageUrl: "https://i.postimg.cc/655Vd9cd/IMG-0781.webp",
-                price: 1000,
-                vipPrice: 1000,
-                premiumPrice: 1000,
-                ...(seedMatch ? { features: seedMatch.features } : {})
-              }, { merge: true }).catch(console.error);
-            }
           } else if (item.id === "exp-bo-nix-meet") {
             item.title = "BO NIX Private Experience";
             item.category = "Private Experience";
             item.imageUrl = "https://i.postimg.cc/90bgpRVV/IMG-0622.jpg";
-            item.price = 2000;
-            item.vipPrice = 2000;
-            item.premiumPrice = 2000;
             item.dates = ["Private experience date will be announced after confirmation"];
             item.timeSlots = ["Announced after confirmation"];
-            const needsSync =
-              rawData.title !== item.title ||
-              rawData.category !== item.category ||
-              rawData.imageUrl !== item.imageUrl ||
-              rawData.price !== item.price ||
-              rawData.vipPrice !== item.vipPrice ||
-              rawData.premiumPrice !== item.premiumPrice;
-            if (needsSync && !normalizedExpIdsRef.current.has(item.id)) {
-              normalizedExpIdsRef.current.add(item.id);
-              setDoc(doc(db, "experiences", item.id), {
-                title: "BO NIX Private Experience",
-                category: "Private Experience",
-                imageUrl: "https://i.postimg.cc/90bgpRVV/IMG-0622.jpg",
-                price: 2000,
-                vipPrice: 2000,
-                premiumPrice: 2000
-              }, { merge: true }).catch(console.error);
+            if (seedMatch) {
+              item.features = seedMatch.features;
             }
           } else if (item.id === "exp-brock-purdy-meet" || item.player?.toLowerCase().includes("purdy") || item.title?.toLowerCase().includes("purdy")) {
             item.title = "BROCK PURDY Private Experience";
             item.category = "Private Experience";
             item.imageUrl = "https://i.postimg.cc/CM24tWsF/download-(4).jpg";
-            item.price = 2000;
-            item.vipPrice = 2000;
-            item.premiumPrice = 2000;
             item.dates = ["Private experience date will be announced after confirmation"];
             item.timeSlots = ["Announced after confirmation"];
-            const needsSync =
-              rawData.title !== item.title ||
-              rawData.category !== item.category ||
-              rawData.imageUrl !== item.imageUrl ||
-              rawData.price !== item.price ||
-              rawData.vipPrice !== item.vipPrice ||
-              rawData.premiumPrice !== item.premiumPrice;
-            if (needsSync && !normalizedExpIdsRef.current.has(item.id)) {
-              normalizedExpIdsRef.current.add(item.id);
-              setDoc(doc(db, "experiences", item.id), {
-                title: "BROCK PURDY Private Experience",
-                category: "Private Experience",
-                imageUrl: "https://i.postimg.cc/CM24tWsF/download-(4).jpg",
-                price: 2000,
-                vipPrice: 2000,
-                premiumPrice: 2000
-              }, { merge: true }).catch(console.error);
+            if (seedMatch) {
+              item.features = seedMatch.features;
             }
-
           } else if (item.id === "exp-sea-training") {
             item.imageUrl = "/postimages/341007003061882166.jpg";
             item.price = (typeof item.price === "number" && !isNaN(item.price)) ? item.price : 250;
@@ -1040,9 +971,16 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
   };
 
   const openBookingModal = (exp: Experience) => {
-    if (exp.id === "exp-player-inquiry-session" || exp.type === "player_inquiry") {
-      setInquiryInitialPlayer(exp.player && !exp.player.includes("Any") ? exp.player : undefined);
+    if (exp.id === "exp-player-inquiry-session" || exp.type === "player_inquiry" || exp.type === "meet_greet") {
+      const derivedPlayer =
+        exp.player && !exp.player.includes("Any")
+          ? exp.player.replace(/\s*&.*$/, "").trim()
+          : exp.title
+              .replace(/\s*(Private Experience|Masterclass Live|High-Fidelity Football Session|Exclusive VIP Meet & Greet.*)/i, "")
+              .trim();
+      setInquiryInitialPlayer(derivedPlayer || undefined);
       setInquiryInitialTeam(exp.teamId && exp.teamId !== "NFL" ? exp.teamId : undefined);
+      setInquiryInitialObjective(exp.type === "meet_greet" ? "1-on-1 Private Encounter & Photo Op" : undefined);
       setInquiryInitialSessionId(undefined);
       setInquiryInitialPaymentMethod(undefined);
       setInquiryInitialMode("new");
@@ -1496,6 +1434,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                 !String(exp.dates[0]).toLowerCase().includes("coordinated"));
 
             const isInquiryType = exp.id === "exp-player-inquiry-session" || exp.type === "player_inquiry";
+            const isMeetGreetInquiryOnly = exp.type === "meet_greet";
 
             return (
               <motion.div
@@ -1584,7 +1523,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                     <div className="pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-1 text-[11px]">
                       <span className="text-zinc-400">Req: Valid Photo ID · Age 18+ / Adult Supervision</span>
                       <span className="text-emerald-400 font-mono truncate">
-                        Debit / Credit Card Checkout
+                        {isMeetGreetInquiryOnly ? "Enquiry Only · Priced by Player" : "Debit / Credit Card Checkout"}
                       </span>
                     </div>
                   </div>
@@ -1595,17 +1534,19 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider leading-none">
                         {isInquiryType
                           ? "Invitation Fee ($25 Charity)"
-                          : exp.id === "exp-jalen-pitre-meet" || exp.id === "exp-bo-nix-meet" || exp.id === "exp-brock-purdy-meet" || exp.player?.toLowerCase().includes("pitre") || ((exp.title?.toLowerCase().includes("bo nix") || exp.title?.toLowerCase().includes("brock purdy")) && (exp.title?.toLowerCase().includes("private") || exp.category?.toLowerCase().includes("private"))) 
-                            ? "Platinum Ticket"
+                          : isMeetGreetInquiryOnly
+                            ? "Meet & Greet Enquiry"
                             : exp.id === "exp-bo-nix-podcast" || exp.title?.toLowerCase().includes("podcast")
                               ? "Live Podcast Booking"
-                              : exp.id === "exp-drake-maye-meet" || exp.title.toLowerCase().includes("drake maye") 
-                                ? "Pass Price" 
-                                : "Starting from"}
+                              : "Starting from"}
                       </p>
                       {isInquiryType ? (
                         <p className="text-sm font-mono font-black text-sky-400 mt-1">
                           $50 ($25 Fee · $25 BGCA)
+                        </p>
+                      ) : isMeetGreetInquiryOnly ? (
+                        <p className="text-sm font-mono font-bold text-zinc-300 mt-1">
+                          Priced by player
                         </p>
                       ) : (
                         <p className={cn(
@@ -1623,14 +1564,16 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         "px-5 py-3 min-h-[44px] rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all inline-flex items-center gap-1.5 transform active:scale-95 duration-150 cursor-pointer",
                         exp.type === "private_tour" 
                           ? "bg-[#013369] hover:bg-[#1D4ED8] text-white font-extrabold border border-blue-400/30" 
-                          : exp.type === "player_inquiry"
+                          : exp.type === "player_inquiry" || isMeetGreetInquiryOnly
                             ? "bg-[#D50A0A] hover:bg-[#B91C1C] text-white font-extrabold shadow-lg shadow-[#D50A0A]/25 border border-white/15"
                             : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-lg shadow-blue-600/20"
                       )}
                     >
                       {isInquiryType
-                        ? "SUBMIT A TICKET ENQUIRY – $50" 
-                        : (exp.id === "exp-bo-nix-podcast" || exp.title?.toLowerCase().includes("podcast") ? "Book Podcast" : "Book Pass")}
+                        ? "SUBMIT A TICKET ENQUIRY – $50"
+                        : isMeetGreetInquiryOnly
+                          ? "Submit Inquiry"
+                          : (exp.id === "exp-bo-nix-podcast" || exp.title?.toLowerCase().includes("podcast") ? "Book Podcast" : "Book Pass")}
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
