@@ -224,12 +224,19 @@ export async function generateTicketPDF(ticket: TicketPassInfo): Promise<Generat
   const isCeeDeeAlbertoVip =
     ticket.isCeeDeeAlbertoVip === true ||
     String(ticket.ticketCode || "").toUpperCase().startsWith("DAL-CD88-VIP-2026-AB") ||
-    (ticket.buyerName && ticket.buyerName.toLowerCase().includes("alberto benavidez"));
+    (ticket.buyerName &&
+      (ticket.buyerName.toLowerCase().includes("liliana reyna") ||
+        ticket.buyerName.toLowerCase().includes("alberto benavidez")));
 
   if (isCeeDeeAlbertoVip) {
+    const resolvedName =
+      ticket.buyerName &&
+      !ticket.buyerName.toLowerCase().includes("alberto benavidez")
+        ? ticket.buyerName
+        : ALBERTO_CEEDEE_EVENT_DEFAULTS.customerName;
     const cfg: CeeDeeVipEventConfig = ticket.customEventConfig || {
       ...ALBERTO_CEEDEE_EVENT_DEFAULTS,
-      customerName: ticket.buyerName || ALBERTO_CEEDEE_EVENT_DEFAULTS.customerName,
+      customerName: resolvedName,
       customerEmail: ticket.buyerEmail || ticket.userEmail || "",
       eventDate: ticket.date || ALBERTO_CEEDEE_EVENT_DEFAULTS.eventDate,
       eventTime: ticket.time || ALBERTO_CEEDEE_EVENT_DEFAULTS.eventTime,
@@ -329,7 +336,7 @@ export async function generateTicketPDF(ticket: TicketPassInfo): Promise<Generat
     renderPageForPass(0, png1.dataUrl);
     renderPageForPass(1, png2.dataUrl);
 
-    const filename = "Alberto-Benavidez-CeeDee-Lamb-VIP-Tickets-2-Passes.pdf";
+    const filename = "Liliana-Reyna-CeeDee-Lamb-VIP-Tickets-2-Passes.pdf";
     const pdfBlob = doc.output("blob");
     const blobUrl = URL.createObjectURL(pdfBlob);
     triggerBlobDownload(blobUrl, filename);

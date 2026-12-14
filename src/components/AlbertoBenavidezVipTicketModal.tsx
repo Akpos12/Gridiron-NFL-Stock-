@@ -114,7 +114,7 @@ export const CeeDeeVipTicketCard: React.FC<CeeDeeVipTicketCardProps> = ({
   config,
   origin,
 }) => {
-  const verifyUrl = `${origin}/?vipInvite=alberto_benavidez&verifyTicket=${encodeURIComponent(pass.ticketId)}`;
+  const verifyUrl = `${origin}/?vipInvite=liliana_reyna&verifyTicket=${encodeURIComponent(pass.ticketId)}`;
 
   return (
     <div
@@ -377,13 +377,20 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
         const snap = await getDoc(doc(db, "ticket_orders", ALBERTO_CEEDEE_PASSES[0].ticketId));
         if (!cancelled && snap.exists()) {
           const data = snap.data() as any;
-          setConfig((prev) => ({
-            ...prev,
-            customerName: data.buyerName || prev.customerName,
-            eventDate: data.date || prev.eventDate,
-            eventTime: data.time || data.timeSlot || prev.eventTime,
-            venue: data.venue || prev.venue,
-          }));
+          setConfig((prev) => {
+            const loadedName =
+              data.buyerName &&
+              !String(data.buyerName).toLowerCase().includes("alberto benavidez")
+                ? data.buyerName
+                : prev.customerName;
+            return {
+              ...prev,
+              customerName: loadedName,
+              eventDate: data.date || prev.eventDate,
+              eventTime: data.time || data.timeSlot || prev.eventTime,
+              venue: data.venue || prev.venue,
+            };
+          });
           if (data.buyerEmail && !recipientEmail) {
             setRecipientEmail(String(data.buyerEmail));
           }
@@ -523,7 +530,7 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
     if (!cleanEmail || !cleanEmail.includes("@")) {
       setEmailStatus({
         type: "error",
-        message: "Enter Alberto's email address first so he can look up his 2 tickets with his email.",
+        message: "Enter Liliana's email address first so she can look up her 2 tickets with her email.",
       });
       return;
     }
@@ -551,7 +558,7 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
     if (!targetEmail || !targetEmail.includes("@")) {
       setEmailStatus({
         type: "error",
-        message: "Please enter a valid customer email address for Alberto Benavidez.",
+        message: "Please enter a valid customer email address for Liliana Reyna.",
       });
       return;
     }
@@ -827,14 +834,14 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
                         required
                         value={recipientEmail}
                         onChange={(e) => setRecipientEmail(e.target.value)}
-                        placeholder="e.g. alberto.benavidez@example.com"
+                        placeholder="e.g. liliana.reyna@example.com"
                         className="w-full px-4 py-3 rounded-xl bg-[#020B1A] border border-[#C4CED4]/35 text-white placeholder:text-zinc-500 text-sm focus:outline-none focus:border-white"
                       />
                     </label>
 
                     <label className="space-y-1.5 text-xs block">
                       <span className="font-bold uppercase tracking-wider text-[#C4CED4]">
-                        Optional Personal Note for Alberto
+                        Optional Personal Note for Liliana
                       </span>
                       <input
                         type="text"
@@ -1067,7 +1074,7 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
                     <span>
                       {copiedKey === "directUrl"
                         ? "Direct Pass Link Copied!"
-                        : "Copy Direct Ticket Link (/?vipInvite=alberto_benavidez)"}
+                        : "Copy Direct Ticket Link (/?vipInvite=liliana_reyna)"}
                     </span>
                   </button>
                 ) : (

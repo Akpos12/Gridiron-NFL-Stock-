@@ -1243,7 +1243,7 @@ export const ExperienceAdmin: React.FC = () => {
             className="px-4 py-2.5 rounded-xl bg-[#041E42] hover:bg-[#0A2B5E] border border-[#C4CED4]/50 text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer shadow-lg"
           >
             <Ticket className="w-3.5 h-3.5 text-[#C4CED4]" />
-            <span>Alberto VIP (2 Passes)</span>
+            <span>Liliana VIP (2 Passes)</span>
           </button>
 
           <div className="flex bg-zinc-900/40 border border-white/5 p-1 rounded-2xl overflow-x-auto no-scrollbar">

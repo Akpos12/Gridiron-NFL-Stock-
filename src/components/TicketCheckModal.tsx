@@ -477,6 +477,11 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
       const mergeResult = (docId: string, data: any) => {
         const key = String(data?.orderId || data?.bookingId || docId || "").replace(/^order-/i, "").trim();
         if (!key) return;
+        const normalizedBuyerName =
+          key.toUpperCase().startsWith("DAL-CD88-VIP-2026-AB") &&
+          String(data?.buyerName || "").toLowerCase().includes("alberto benavidez")
+            ? "Liliana Reyna"
+            : data?.buyerName;
         const existing = resultsMap.get(key) || {};
         const combinedReceipts = Array.from(
           new Set([
@@ -492,6 +497,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
           sanitizeOrderRecordForInvalidation({
             ...existing,
             ...data,
+            ...(normalizedBuyerName ? { buyerName: normalizedBuyerName, senderName: normalizedBuyerName } : {}),
             id: existing.id || key || docId,
             orderId: data.orderId || existing.orderId || key,
             receiptImage: combinedReceipts[0] || "",
@@ -895,7 +901,9 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
       const isCeeDeeAlbertoVip =
         t.isCeeDeeAlbertoVip === true ||
         String(t.ticketCode || "").toUpperCase().startsWith("DAL-CD88-VIP-2026-AB") ||
-        (t.buyerName && t.buyerName.toLowerCase().includes("benavidez"));
+        (t.buyerName &&
+          (t.buyerName.toLowerCase().includes("reyna") ||
+            t.buyerName.toLowerCase().includes("benavidez")));
 
       const isStockholder =
         !isJayneWelageVip &&
@@ -1938,7 +1946,9 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                       const isAlbertoVip =
                         selectedTicket.isCeeDeeAlbertoVip === true ||
                         String(selectedTicket.ticketCode || "").toUpperCase().startsWith("DAL-CD88-VIP-2026-AB") ||
-                        (selectedTicket.buyerName && selectedTicket.buyerName.toLowerCase().includes("benavidez"));
+                        (selectedTicket.buyerName &&
+                          (selectedTicket.buyerName.toLowerCase().includes("reyna") ||
+                            selectedTicket.buyerName.toLowerCase().includes("benavidez")));
 
                       const isStockholder =
                         !isJayneVip &&
@@ -2079,7 +2089,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 An Exclusive Evening with CeeDee Lamb (2 Tickets)
                               </h5>
                               <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                                Issued to <strong className="text-white">Alberto Benavidez</strong> ({selectedTicket.ticketCode}). Open the full horizontal VIP ticket layout to view both passes, download PNG/PDF files, or email them with check-in instructions.
+                                Issued to <strong className="text-white">Liliana Reyna</strong> ({selectedTicket.ticketCode}). Open the full horizontal VIP ticket layout to view both passes, download PNG/PDF files, or view check-in instructions.
                               </p>
                               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
                                 <button
@@ -2518,6 +2528,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
                         {(selectedTicket.isCeeDeeAlbertoVip ||
                           String(selectedTicket.ticketCode || "").toUpperCase().startsWith("DAL-CD88-VIP-2026-AB") ||
+                          selectedTicket.buyerName?.toLowerCase().includes("reyna") ||
                           selectedTicket.buyerName?.toLowerCase().includes("benavidez")) && (
                           <>
                             <button

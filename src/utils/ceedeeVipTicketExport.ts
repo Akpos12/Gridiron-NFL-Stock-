@@ -24,7 +24,7 @@ export interface CeeDeeVipSinglePass {
 }
 
 export const ALBERTO_CEEDEE_EVENT_DEFAULTS: CeeDeeVipEventConfig = {
-  customerName: "Alberto Benavidez",
+  customerName: "Liliana Reyna",
   customerEmail: "",
   eventTitle: "VIP MEET & GREET EXPERIENCE",
   eventName: "An Exclusive Evening with CeeDee Lamb",
@@ -55,7 +55,7 @@ export const ALBERTO_VIP_INSTRUCTIONS: Array<{ title: string; detail: string }> 
   {
     title: "2 Individual VIP Passes Included",
     detail:
-      "Your order includes two separate ADMIT ONE passes (DAL-CD88-VIP-2026-AB01 and DAL-CD88-VIP-2026-AB02). Both guests should present their individual QR pass at check-in or arrive together under Alberto Benavidez.",
+      "Your order includes two separate ADMIT ONE passes (DAL-CD88-VIP-2026-AB01 and DAL-CD88-VIP-2026-AB02). Both guests should present their individual QR pass at check-in or arrive together under Liliana Reyna.",
   },
   {
     title: "Arrival & VIP Check-In Window",
@@ -65,7 +65,7 @@ export const ALBERTO_VIP_INSTRUCTIONS: Array<{ title: string; detail: string }> 
   {
     title: "Photo ID & QR Code Verification",
     detail:
-      "Bring a valid government-issued photo ID matching Alberto Benavidez along with both scannable QR codes (on your phone screen or printed PDF/PNG).",
+      "Bring a valid government-issued photo ID matching Liliana Reyna along with both scannable QR codes (on your phone screen or printed PDF/PNG).",
   },
   {
     title: "Meet & Greet Format & Inclusions",
@@ -619,7 +619,7 @@ export async function renderCeeDeeVipTicketDataUrl(
   const qrImgs = await Promise.all(
     passesToDraw.map(async (p) => {
       try {
-        const verifyUrl = `${origin}/?vipInvite=alberto_benavidez&verifyTicket=${encodeURIComponent(p.ticketId)}`;
+        const verifyUrl = `${origin}/?vipInvite=liliana_reyna&verifyTicket=${encodeURIComponent(p.ticketId)}`;
         const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
           margin: 1,
           width: 480,
@@ -649,7 +649,7 @@ export async function renderCeeDeeVipTicketDataUrl(
     );
   });
 
-  const slug = config.customerName.trim().replace(/[^a-zA-Z0-9]+/g, "-") || "Alberto-Benavidez";
+  const slug = config.customerName.trim().replace(/[^a-zA-Z0-9]+/g, "-") || "Liliana-Reyna";
   const filename =
     mode === "ticket_1"
       ? `${slug}-CeeDee-Lamb-VIP-Ticket-1-of-2.png`
@@ -688,7 +688,7 @@ export function buildAlbertoEmailContent(
     (typeof window !== "undefined" && window.location.origin
       ? window.location.origin
       : "https://www.nflgridiron.company");
-  const directPassUrl = `${origin}/?vipInvite=alberto_benavidez`;
+  const directPassUrl = `${origin}/?vipInvite=liliana_reyna`;
   const subject = `Your 2 VIP Tickets & Instructions — ${config.eventName} (${config.customerName})`;
 
   const textBody = [
@@ -708,10 +708,10 @@ export function buildAlbertoEmailContent(
     `Admission:     ${config.admission}`,
     "",
     `Ticket 1 of 2: ${ALBERTO_CEEDEE_PASSES[0].ticketId} (ADMIT ONE · Pass 1 of 2)`,
-    `Verify Pass 1: ${origin}/?vipInvite=alberto_benavidez&verifyTicket=${encodeURIComponent(ALBERTO_CEEDEE_PASSES[0].ticketId)}`,
+    `Verify Pass 1: ${origin}/?vipInvite=liliana_reyna&verifyTicket=${encodeURIComponent(ALBERTO_CEEDEE_PASSES[0].ticketId)}`,
     "",
     `Ticket 2 of 2: ${ALBERTO_CEEDEE_PASSES[1].ticketId} (ADMIT ONE · Pass 2 of 2)`,
-    `Verify Pass 2: ${origin}/?vipInvite=alberto_benavidez&verifyTicket=${encodeURIComponent(ALBERTO_CEEDEE_PASSES[1].ticketId)}`,
+    `Verify Pass 2: ${origin}/?vipInvite=liliana_reyna&verifyTicket=${encodeURIComponent(ALBERTO_CEEDEE_PASSES[1].ticketId)}`,
     "",
     `View & Download Both Passes Online:`,
     directPassUrl,

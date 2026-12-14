@@ -4255,7 +4255,9 @@ export default function App() {
 
       if (
         (vipInviteParam &&
-          (vipInviteParam.toLowerCase().includes("alberto") ||
+          (vipInviteParam.toLowerCase().includes("liliana") ||
+            vipInviteParam.toLowerCase().includes("reyna") ||
+            vipInviteParam.toLowerCase().includes("alberto") ||
             vipInviteParam.toLowerCase().includes("ceedee"))) ||
         (verifyTicket && verifyTicket.toUpperCase().startsWith("DAL-CD88-VIP-2026-AB"))
       ) {
