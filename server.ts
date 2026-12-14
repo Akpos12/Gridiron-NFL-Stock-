@@ -396,6 +396,170 @@ async function startServer() {
     }
   });
 
+  // Send customer VIP digital ticket email with PNG attachments and full arrival instructions
+  app.post("/api/admin/send-vip-ticket-email", async (req, res) => {
+    try {
+      const {
+        toEmail = "",
+        subject = "Your VIP Meet & Greet Tickets (2 Passes) — An Exclusive Evening with CeeDee Lamb",
+        htmlBody = "",
+        textBody = "",
+        attachments = [],
+      } = req.body || {};
+
+      const cleanTo = String(toEmail || "").trim();
+      if (!cleanTo || !cleanTo.includes("@")) {
+        return res.status(400).json({
+          ok: false,
+          error: "Please enter a valid customer email address.",
+        });
+      }
+
+      const cfg = getEmailGatewayStatus();
+      if (!cfg.emailConfigured) {
+        return res.json({
+          ok: false,
+          emailConfigured: false,
+          code: "EMAIL_NOT_CONFIGURED",
+          provider: "none",
+          recipient: cleanTo,
+          message:
+            "External mail transport is not configured on the server yet. Add RESEND_API_KEY or SMTP credentials in Secrets, or use Copy Rich HTML / Open Email App.",
+        });
+      }
+
+      const normalizedAttachments = Array.isArray(attachments)
+        ? attachments
+            .filter(
+              (att: any) =>
+                att &&
+                typeof att.filename === "string" &&
+                typeof att.dataUrl === "string" &&
+                att.dataUrl.includes("base64,")
+            )
+            .slice(0, 4)
+            .map((att: any) => ({
+              filename: String(att.filename),
+              base64: String(att.dataUrl).split("base64,")[1] || "",
+            }))
+            .filter((att) => att.base64.length > 0)
+        : [];
+
+      if (cfg.hasResend) {
+        const sendCustomerViaResend = async (destEmail: string, extraNote = "") => {
+          const finalHtml = extraNote
+            ? `<div style="margin-bottom:14px;padding:12px 14px;border-radius:10px;background:#451A03;border:1px solid #F59E0B;color:#FDE68A;font-family:sans-serif;font-size:12px;">${extraNote}</div>${htmlBody}`
+            : htmlBody;
+          const r = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${cfg.resendKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              from: cfg.smtpFrom,
+              to: [destEmail],
+              subject: extraNote ? `${subject} [Intended for ${cleanTo}]` : subject,
+              text: extraNote ? `${extraNote}\n\n${textBody}` : textBody,
+              html: finalHtml,
+              reply_to: cfg.recipient,
+              ...(normalizedAttachments.length > 0
+                ? {
+                    attachments: normalizedAttachments.map((att) => ({
+                      filename: att.filename,
+                      content: att.base64,
+                    })),
+                  }
+                : {}),
+            }),
+          });
+          const data: any = await r.json().catch(() => ({}));
+          return { ok: r.ok, status: r.status, data };
+        };
+
+        const primaryRes = await sendCustomerViaResend(cleanTo);
+        if (!primaryRes.ok) {
+          const rawMsg = String(primaryRes.data?.message || "Resend email delivery failed.");
+          const sandboxMatch = rawMsg.match(/own email address\s*\(([^)\s]+@[^)\s]+)\)/i);
+          const fallbackEmail = sandboxMatch?.[1]?.trim();
+
+          if (fallbackEmail && fallbackEmail.toLowerCase() !== cleanTo.toLowerCase()) {
+            const fallbackNote = `Resend testing mode delivered this copy to ${fallbackEmail} because sending directly to ${cleanTo} requires domain verification at resend.com/domains.`;
+            const fallbackRes = await sendCustomerViaResend(fallbackEmail, fallbackNote);
+            if (fallbackRes.ok) {
+              return res.json({
+                ok: true,
+                emailConfigured: true,
+                provider: "resend",
+                recipient: fallbackEmail,
+                intendedRecipient: cleanTo,
+                deliveredViaFallback: true,
+                message: `Sent to ${fallbackEmail} in Resend sandbox mode (intended for ${cleanTo}). Verify your domain in Resend to send directly to customer addresses.`,
+                messageId: fallbackRes.data?.id || "",
+              });
+            }
+          }
+
+          return res.status(502).json({
+            ok: false,
+            emailConfigured: true,
+            provider: "resend",
+            recipient: cleanTo,
+            error: rawMsg,
+          });
+        }
+
+        return res.json({
+          ok: true,
+          emailConfigured: true,
+          provider: "resend",
+          recipient: cleanTo,
+          message: `VIP tickets & arrival instructions emailed directly to ${cleanTo}!`,
+          messageId: primaryRes.data?.id || "",
+        });
+      }
+
+      const transporter = nodemailer.createTransport({
+        host: cfg.smtpHost,
+        port: cfg.smtpPort,
+        secure: cfg.smtpPort === 465,
+        auth: {
+          user: cfg.smtpUser,
+          pass: cfg.smtpPass,
+        },
+      });
+
+      const info = await transporter.sendMail({
+        from: cfg.smtpFrom,
+        to: cleanTo,
+        replyTo: cfg.recipient,
+        subject,
+        text: textBody,
+        html: htmlBody,
+        attachments: normalizedAttachments.map((att) => ({
+          filename: att.filename,
+          content: Buffer.from(att.base64, "base64"),
+          contentType: "image/png",
+        })),
+      });
+
+      return res.json({
+        ok: true,
+        emailConfigured: true,
+        provider: "smtp",
+        recipient: cleanTo,
+        message: `VIP tickets & arrival instructions emailed directly to ${cleanTo}!`,
+        messageId: info.messageId || "",
+      });
+    } catch (err: any) {
+      console.error("[Send VIP Ticket Email Error]", err);
+      return res.status(500).json({
+        ok: false,
+        error: err?.message || "Failed to send VIP ticket email.",
+      });
+    }
+  });
+
   // Create real Stripe Hosted Checkout Session (server-side proxy, never handles raw PAN/CVV)
   app.post("/api/payments/create-checkout-session", async (req, res) => {
     try {

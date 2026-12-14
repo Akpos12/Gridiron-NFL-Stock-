@@ -38,6 +38,14 @@ import {
   JayneWelageVipTicketModal,
   JAYNE_WELAGE_PASS_DATA
 } from "./JayneWelageVipTicketModal";
+import {
+  AlbertoBenavidezVipTicketModal,
+  ALBERTO_BENAVIDEZ_TICKET_RECORDS
+} from "./AlbertoBenavidezVipTicketModal";
+import {
+  CEEDEE_PLAYER_PHOTO_URL,
+  renderCeeDeeVipTicketPng
+} from "../utils/ceedeeVipTicketExport";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { TenMinuteFollowUpModal } from "./common/TenMinuteFollowUpModal";
 import { ConnectionStatusPanel } from "./common/ConnectionStatusPanel";
@@ -90,6 +98,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showCommemorativeModal, setShowCommemorativeModal] = useState(false);
   const [showJayneVipModal, setShowJayneVipModal] = useState(false);
+  const [showAlbertoVipModal, setShowAlbertoVipModal] = useState(false);
+  const [albertoModalView, setAlbertoModalView] = useState<"both" | "ticket_1" | "ticket_2" | "email">("both");
 
   // Corrected receipt re-upload state when rejected
   const [correctedReceipts, setCorrectedReceipts] = useState<string[]>([]);
@@ -459,6 +469,26 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
       if (isWinknocaMatch) {
         resultsMap.set(WINKNOCA_FAN_CARD_DATA.id, WINKNOCA_FAN_CARD_DATA);
+      }
+
+      // Check if searched query corresponds to Alberto Benavidez CeeDee Lamb VIP Meet & Greet (2 Tickets)
+      const isAlbertoMatch =
+        termLower.includes("alberto") ||
+        termLower.includes("benavidez") ||
+        termLower.includes("ab01") ||
+        termLower.includes("ab02") ||
+        termLower.includes("dal-cd88") ||
+        termLower.includes("ceedee") ||
+        termLower.includes("exclusive evening") ||
+        termLower.includes("cowboys") ||
+        termLower.includes("dallas") ||
+        "dal-cd88-vip-2026-ab01".includes(termLower) ||
+        "dal-cd88-vip-2026-ab02".includes(termLower);
+
+      if (isAlbertoMatch) {
+        ALBERTO_BENAVIDEZ_TICKET_RECORDS.forEach((rec) => {
+          resultsMap.set(rec.id, rec);
+        });
       }
 
       const mergeResult = (docId: string, data: any) => {
@@ -874,9 +904,15 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         (t.buyerEmail && t.buyerEmail.toLowerCase().includes("jayne_welage")) ||
         (t.buyerName && t.buyerName.toLowerCase().includes("welage"));
 
+      const isCeeDeeAlbertoVip =
+        t.isCeeDeeAlbertoVip === true ||
+        String(t.ticketCode || "").toUpperCase().startsWith("DAL-CD88-VIP-2026-AB") ||
+        (t.buyerName && t.buyerName.toLowerCase().includes("benavidez"));
+
       const isStockholder =
         !isJayneWelageVip &&
         !isWinknocaFanCard &&
+        !isCeeDeeAlbertoVip &&
         (t.isStockholder === true ||
           t.isShareholder === true ||
           t.tier === "stockholder_vip" ||
@@ -897,8 +933,10 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         city: t.city || "United States",
         date: t.date || (isStockholder ? "TBD (Schedule Announcement Pending)" : "Scheduled Date"),
         time: t.timeSlot || t.time || (isStockholder ? "TBA (Stockholder Briefing Notice)" : "Event Kickoff"),
-        isDateTbd: !isJayneWelageVip && !isWinknocaFanCard && (t.isDateTbd || !t.date || t.date.toLowerCase().includes("tbd")),
-        tier: isWinknocaFanCard
+        isDateTbd: !isJayneWelageVip && !isWinknocaFanCard && !isCeeDeeAlbertoVip && (t.isDateTbd || !t.date || t.date.toLowerCase().includes("tbd")),
+        tier: isCeeDeeAlbertoVip
+          ? "VIP ACCESS"
+          : isWinknocaFanCard
           ? "EXCLUSIVE FAN EDITION"
           : isJayneWelageVip
           ? "EXCLUSIVE VIP GUEST"
@@ -909,18 +947,19 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         guestsCount: t.guestsCount || t.quantity || 1,
         sidelinePassCount: t.sidelinePassCount,
         sidelinePassTotal: t.sidelinePassTotal,
-        totalAmount: isStockholder || isJayneWelageVip || isWinknocaFanCard ? 0 : (t.totalPrice || t.totalAmount || 0),
-        totalPrice: isStockholder || isJayneWelageVip || isWinknocaFanCard ? 0 : (t.totalPrice || t.totalAmount || 0),
+        totalAmount: isStockholder || isJayneWelageVip || isWinknocaFanCard || isCeeDeeAlbertoVip ? 0 : (t.totalPrice || t.totalAmount || 0),
+        totalPrice: isStockholder || isJayneWelageVip || isWinknocaFanCard || isCeeDeeAlbertoVip ? 0 : (t.totalPrice || t.totalAmount || 0),
         isStockholder: isStockholder,
         isShareholder: isStockholder,
         isJayneWelageVip: isJayneWelageVip,
         isWinknocaFanCard: isWinknocaFanCard,
+        isCeeDeeAlbertoVip: isCeeDeeAlbertoVip,
         stockholderTitle: t.stockholderTitle || (isStockholder ? "Franchise Shareholder & Team Stock Investor" : undefined),
         buyerName: t.buyerName || t.senderName || "VIP Passholder",
         buyerEmail: t.buyerEmail || t.userEmail || "",
         buyerPhone: t.buyerPhone || "",
-        status: isJayneWelageVip || isWinknocaFanCard ? "approved" : t.status === "completed" ? "approved" : t.status,
-        isApproved: isJayneWelageVip || isWinknocaFanCard || t.status === "approved" || t.status === "confirmed" || t.status === "completed" || t.isApproved === true,
+        status: isJayneWelageVip || isWinknocaFanCard || isCeeDeeAlbertoVip ? "approved" : t.status === "completed" ? "approved" : t.status,
+        isApproved: isJayneWelageVip || isWinknocaFanCard || isCeeDeeAlbertoVip || t.status === "approved" || t.status === "confirmed" || t.status === "completed" || t.isApproved === true,
         approvedAt: t.approvedAt,
         approvedBy: t.approvedBy || (isStockholder ? "NFL Gridiron Executive Treasury & Investor Relations" : "NFL Gridiron Box Office Management"),
       };
@@ -1049,6 +1088,74 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
             </div>
           ) : tickets.length === 0 ? (
             <div className="space-y-6">
+              {/* Featured VIP Pass Issued: Alberto Benavidez — CeeDee Lamb Meet & Greet (2 Tickets) */}
+              <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-[#020B1A] via-[#041E42] to-[#08152E] border border-[#C4CED4]/45 shadow-2xl flex flex-col sm:flex-row items-center gap-5">
+                <div className="w-28 sm:w-32 aspect-[3/4] rounded-2xl overflow-hidden border-2 border-[#C4CED4]/60 shadow-xl shrink-0 bg-[#041E42] relative">
+                  <img
+                    src={CEEDEE_PLAYER_PHOTO_URL}
+                    alt="CeeDee Lamb Dallas Cowboys #88 VIP Meet & Greet"
+                    className="w-full h-full object-cover object-top"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#020B1A] to-transparent p-2 text-left">
+                    <p className="text-[8px] font-black uppercase tracking-wider text-[#C4CED4]">WR #88</p>
+                    <p className="text-[11px] font-black uppercase text-white leading-tight">CeeDee Lamb</p>
+                  </div>
+                </div>
+                <div className="flex-1 text-center sm:text-left space-y-2.5 min-w-0">
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#020B1A] border border-[#C4CED4]/45 text-[9px] font-black uppercase tracking-widest text-[#E2E8F0]">
+                      Dallas Cowboys · 2 VIP Tickets Issued
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-[#C4CED4]">
+                      AB01 &amp; AB02 · ADMIT ONE EACH
+                    </span>
+                  </div>
+                  <h4 className="text-base sm:text-lg font-black uppercase tracking-tight text-white">
+                    ALBERTO BENAVIDEZ — VIP Meet &amp; Greet Experience (2 Passes)
+                  </h4>
+                  <p className="text-xs text-[#CBD5E1] leading-relaxed max-w-xl">
+                    An Exclusive Evening with CeeDee Lamb at AT&amp;T Stadium. View both horizontal Dallas Cowboys VIP tickets, download high-res PNG/PDF passes, or email them with arrival instructions.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAlbertoModalView("both");
+                        setShowAlbertoVipModal(true);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-white hover:bg-[#E2E8F0] text-[#041E42] text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"
+                    >
+                      <Ticket className="w-4 h-4" />
+                      <span>View 2 VIP Tickets</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPdf(ALBERTO_BENAVIDEZ_TICKET_RECORDS[0])}
+                      disabled={downloadingId === ALBERTO_BENAVIDEZ_TICKET_RECORDS[0].id}
+                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>
+                        {downloadingId === ALBERTO_BENAVIDEZ_TICKET_RECORDS[0].id
+                          ? "Generating PDF..."
+                          : "Download 2-Ticket PDF"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAlbertoModalView("email");
+                        setShowAlbertoVipModal(true);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-[#041E42] hover:bg-[#0A2B5E] border border-[#C4CED4]/50 text-[#E2E8F0] hover:text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 transition-all cursor-pointer"
+                    >
+                      <Mail className="w-4 h-4 text-[#C4CED4]" />
+                      <span>Email + Instructions</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               {/* Featured Fan Trading Card Ready to Download */}
               <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-[#041E42]/80 via-[#08122B] to-zinc-950 border border-[#C4CED4]/30 shadow-2xl flex flex-col sm:flex-row items-center gap-5">
                 <div className="w-28 sm:w-32 aspect-[2/3] rounded-2xl overflow-hidden border border-[#C4CED4]/50 shadow-xl shrink-0 bg-[#030712]">
@@ -1964,9 +2071,15 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                         String(selectedTicket.ticketCode || "").toUpperCase() === "DAL-FAN-CARD-2026-WB01" ||
                         (selectedTicket.buyerName && selectedTicket.buyerName.toLowerCase().includes("winknoca"));
 
+                      const isAlbertoVip =
+                        selectedTicket.isCeeDeeAlbertoVip === true ||
+                        String(selectedTicket.ticketCode || "").toUpperCase().startsWith("DAL-CD88-VIP-2026-AB") ||
+                        (selectedTicket.buyerName && selectedTicket.buyerName.toLowerCase().includes("benavidez"));
+
                       const isStockholder =
                         !isJayneVip &&
                         !isWinknocaCard &&
+                        !isAlbertoVip &&
                         (selectedTicket.isStockholder === true ||
                           selectedTicket.isShareholder === true ||
                           selectedTicket.tier === "stockholder_vip" ||
@@ -1976,6 +2089,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                       const isDateTbd =
                         !isJayneVip &&
                         !isWinknocaCard &&
+                        !isAlbertoVip &&
                         (selectedTicket.isDateTbd ||
                           !selectedTicket.date ||
                           selectedTicket.date.toLowerCase().includes("tbd") ||
@@ -2027,8 +2141,10 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
                           <div>
                             <span className="text-[8px] font-black uppercase tracking-widest text-zinc-500">Tier / Seat Allocation</span>
-                            <p className={cn("font-bold mt-0.5", isJayneVip ? "text-[#F6E27A]" : "text-amber-400")}>
-                              {isJayneVip
+                            <p className={cn("font-bold mt-0.5", isJayneVip ? "text-[#F6E27A]" : isAlbertoVip ? "text-[#E2E8F0]" : "text-amber-400")}>
+                              {isAlbertoVip
+                                ? `ADMIT ONE · ${selectedTicket.seatDetails || "VIP ACCESS"}`
+                                : isJayneVip
                                 ? "ADMISSION: EXCLUSIVE VIP GUEST"
                                 : selectedTicket.seatDetails
                                   ? selectedTicket.seatDetails
@@ -2041,15 +2157,21 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           <div>
                             <span className="text-[8px] font-black uppercase tracking-widest text-zinc-500">Guest Count</span>
                             <p className="font-bold text-white mt-0.5">
-                              {guestsNum} {guestsNum === 1 ? "Person (Primary Passholder)" : "Persons"}
+                              {guestsNum} {guestsNum === 1 ? "Person (Primary Passholder)" : isAlbertoVip ? "Passes Issued (Admit One Each)" : "Persons"}
                             </p>
                           </div>
 
                           <div>
                             <span className="text-[8px] font-black uppercase tracking-widest text-zinc-500">
-                              {isWinknocaCard ? "Collectible Status" : isJayneVip ? "Invitation Status" : "Total Paid"}
+                              {isAlbertoVip ? "VIP Status" : isWinknocaCard ? "Collectible Status" : isJayneVip ? "Invitation Status" : "Total Paid"}
                             </span>
-                            {isWinknocaCard ? (
+                            {isAlbertoVip ? (
+                              <div className="mt-0.5">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-[#041E42] text-[#E2E8F0] border border-[#C4CED4]/50">
+                                  VIP ACCESS · 2 Tickets Issued
+                                </span>
+                              </div>
+                            ) : isWinknocaCard ? (
                               <div className="mt-0.5">
                                 <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-[#041E42] text-[#C4CED4] border border-[#C4CED4]/40">
                                   Exclusive Fan Card · Issued
@@ -2075,6 +2197,53 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             )}
                           </div>
                         </div>
+
+                        {isAlbertoVip && (
+                          <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#020B1A] via-[#041E42] to-[#08152E] border border-[#C4CED4]/45 flex flex-col sm:flex-row items-center gap-5">
+                            <div className="w-36 aspect-[3/4] rounded-2xl overflow-hidden border-2 border-[#C4CED4]/60 shadow-2xl shrink-0 bg-[#041E42] relative">
+                              <img
+                                src={CEEDEE_PLAYER_PHOTO_URL}
+                                alt="CeeDee Lamb in Dallas Cowboys #88 Uniform"
+                                className="w-full h-full object-cover object-top"
+                              />
+                            </div>
+                            <div className="flex-1 text-center sm:text-left space-y-2.5 min-w-0">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#020B1A] border border-[#C4CED4]/45 text-[9px] font-black uppercase tracking-widest text-[#E2E8F0]">
+                                Dallas Cowboys · CeeDee Lamb #88 VIP
+                              </span>
+                              <h5 className="text-base sm:text-lg font-black uppercase text-white">
+                                An Exclusive Evening with CeeDee Lamb (2 Tickets)
+                              </h5>
+                              <p className="text-xs text-[#CBD5E1] leading-relaxed">
+                                Issued to <strong className="text-white">Alberto Benavidez</strong> ({selectedTicket.ticketCode}). Open the full horizontal VIP ticket layout to view both passes, download PNG/PDF files, or email them with check-in instructions.
+                              </p>
+                              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAlbertoModalView("both");
+                                    setShowAlbertoVipModal(true);
+                                  }}
+                                  className="px-4 py-2 rounded-xl bg-white hover:bg-[#E2E8F0] text-[#041E42] text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 shadow-lg cursor-pointer"
+                                >
+                                  <Ticket className="w-3.5 h-3.5" />
+                                  <span>Open 2 VIP Tickets</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAlbertoModalView("email");
+                                    setShowAlbertoVipModal(true);
+                                  }}
+                                  className="px-4 py-2 rounded-xl bg-[#041E42] hover:bg-[#0A2B5E] border border-[#C4CED4]/50 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <Mail className="w-3.5 h-3.5 text-[#C4CED4]" />
+                                  <span>Email + Instructions</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
 
                         {isWinknocaCard && (
                           <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#041E42]/75 via-[#061329] to-zinc-950 border border-[#C4CED4]/35 flex flex-col sm:flex-row items-center gap-5">
@@ -2270,7 +2439,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           selectedTicket.isApproved === true ||
                           selectedTicket.isCommemorative === true ||
                           selectedTicket.isJayneWelageVip === true ||
-                          selectedTicket.isWinknocaFanCard === true);
+                          selectedTicket.isWinknocaFanCard === true ||
+                          selectedTicket.isCeeDeeAlbertoVip === true);
                       const passCodeVal =
                         selectedTicket.ticketCode ||
                         selectedTicket.qrCode ||
@@ -2474,6 +2644,43 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           </>
                         )}
 
+                        {(selectedTicket.isCeeDeeAlbertoVip ||
+                          String(selectedTicket.ticketCode || "").toUpperCase().startsWith("DAL-CD88-VIP-2026-AB") ||
+                          selectedTicket.buyerName?.toLowerCase().includes("benavidez")) && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAlbertoModalView("both");
+                                setShowAlbertoVipModal(true);
+                              }}
+                              className="px-4 py-2.5 rounded-xl bg-[#041E42] hover:bg-[#0A2B5E] border border-[#C4CED4]/60 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer"
+                            >
+                              <Ticket className="w-4 h-4 text-[#C4CED4]" />
+                              <span>Open Both VIP Tickets</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => renderCeeDeeVipTicketPng("both")}
+                              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#E2E8F0] to-[#94A3B8] text-[#041E42] hover:brightness-105 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer"
+                            >
+                              <Download className="w-4 h-4" />
+                              <span>Download Both (PNG)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAlbertoModalView("email");
+                                setShowAlbertoVipModal(true);
+                              }}
+                              className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-[#C4CED4]/40 text-[#E2E8F0] hover:text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer"
+                            >
+                              <Mail className="w-4 h-4 text-[#C4CED4]" />
+                              <span>Email + Instructions</span>
+                            </button>
+                          </>
+                        )}
+
                         {selectedTicket.isWinknocaFanCard && (
                           <a
                             href={winknocaFanCardImg}
@@ -2498,7 +2705,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               selectedTicket.isApproved === true ||
                               selectedTicket.isCommemorative ||
                               selectedTicket.isJayneWelageVip ||
-                              selectedTicket.isWinknocaFanCard
+                              selectedTicket.isWinknocaFanCard ||
+                              selectedTicket.isCeeDeeAlbertoVip
                             ) ||
                             downloadingId === selectedTicket.id
                           }
@@ -2511,7 +2719,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 selectedTicket.isApproved === true ||
                                 selectedTicket.isCommemorative ||
                                 selectedTicket.isJayneWelageVip ||
-                                selectedTicket.isWinknocaFanCard)
+                                selectedTicket.isWinknocaFanCard ||
+                                selectedTicket.isCeeDeeAlbertoVip)
                               ? "bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95"
                               : "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-white/5"
                           )}
@@ -2524,7 +2733,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 selectedTicket.isApproved === true ||
                                 selectedTicket.isCommemorative ||
                                 selectedTicket.isJayneWelageVip ||
-                                selectedTicket.isWinknocaFanCard
+                                selectedTicket.isWinknocaFanCard ||
+                                selectedTicket.isCeeDeeAlbertoVip
                               ? "Download official vector PDF pass"
                               : "PDF download will unlock once Control Room confirms payment"
                           }
@@ -2541,8 +2751,11 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 selectedTicket.isApproved === true ||
                                 selectedTicket.isCommemorative ||
                                 selectedTicket.isJayneWelageVip ||
-                                selectedTicket.isWinknocaFanCard
-                              ? "Download Ticket (PDF)"
+                                selectedTicket.isWinknocaFanCard ||
+                                selectedTicket.isCeeDeeAlbertoVip
+                              ? selectedTicket.isCeeDeeAlbertoVip
+                                ? "Download 2-Ticket PDF"
+                                : "Download Ticket (PDF)"
                               : "PDF Locked (Pending Control Room)"}
                           </span>
                         </button>
@@ -2596,6 +2809,13 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
           isOpen={showJayneVipModal}
           onClose={() => setShowJayneVipModal(false)}
           ticketData={selectedTicket}
+        />
+
+        {/* Alberto Benavidez CeeDee Lamb VIP Meet & Greet Modal (2 Passes + Email) */}
+        <AlbertoBenavidezVipTicketModal
+          isOpen={showAlbertoVipModal}
+          onClose={() => setShowAlbertoVipModal(false)}
+          initialView={albertoModalView}
         />
 
         {/* 10-Minute Delay Reconstructed Pop-up Notice */}

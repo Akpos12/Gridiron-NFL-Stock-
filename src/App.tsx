@@ -113,6 +113,7 @@ import {
   JayneWelageVipTicketModal,
   JAYNE_WELAGE_PASS_DATA
 } from "./components/JayneWelageVipTicketModal";
+import { AlbertoBenavidezVipTicketModal } from "./components/AlbertoBenavidezVipTicketModal";
 import { GuestMailNotifier } from "./components/common/GuestMailNotifier";
 import { CharityPage } from "./components/CharityPage";
 import { InquiryP2PPopupModal } from "./components/common/InquiryP2PPopupModal";
@@ -4222,6 +4223,8 @@ export default function App() {
   const adminSeenSessionStateRef = useRef<Map<string, string> | null>(null);
   const [showVipCommemorativeModal, setShowVipCommemorativeModal] = useState(false);
   const [showJayneVipModal, setShowJayneVipModal] = useState(false);
+  const [showAlbertoVipModal, setShowAlbertoVipModal] = useState(false);
+  const [albertoVipInitialView, setAlbertoVipInitialView] = useState<"both" | "ticket_1" | "ticket_2" | "email">("both");
   const [returningP2PInquiry, setReturningP2PInquiry] = useState<VisitorInquiryNoticeRecord | null>(null);
   const [showReturningP2PPopup, setShowReturningP2PPopup] = useState(false);
   const [checkedReturningP2PPopup, setCheckedReturningP2PPopup] = useState(false);
@@ -4238,17 +4241,35 @@ export default function App() {
         params.get("vipTicket") ||
         params.get("invitation");
 
-      if (vipInviteParam && vipInviteParam.toLowerCase().includes("jayne")) {
-        setShowJayneVipModal(true);
-        return;
-      }
-
       const verifyTicket =
         params.get("verifyTicket") ||
         params.get("ticketCode") ||
         params.get("passCode") ||
         params.get("orderId") ||
         params.get("checkTicket");
+
+      if (vipInviteParam && vipInviteParam.toLowerCase().includes("jayne")) {
+        setShowJayneVipModal(true);
+        return;
+      }
+
+      if (
+        (vipInviteParam &&
+          (vipInviteParam.toLowerCase().includes("alberto") ||
+            vipInviteParam.toLowerCase().includes("ceedee"))) ||
+        (verifyTicket && verifyTicket.toUpperCase().startsWith("DAL-CD88-VIP-2026-AB"))
+      ) {
+        const upperCode = (verifyTicket || "").toUpperCase();
+        if (upperCode.endsWith("AB01")) {
+          setAlbertoVipInitialView("ticket_1");
+        } else if (upperCode.endsWith("AB02")) {
+          setAlbertoVipInitialView("ticket_2");
+        } else {
+          setAlbertoVipInitialView("both");
+        }
+        setShowAlbertoVipModal(true);
+        return;
+      }
 
       if (verifyTicket) {
         setTicketCheckInitialQuery(verifyTicket);
@@ -7225,6 +7246,13 @@ export default function App() {
         isOpen={showJayneVipModal}
         onClose={() => setShowJayneVipModal(false)}
         ticketData={JAYNE_WELAGE_PASS_DATA}
+      />
+
+      {/* Alberto Benavidez CeeDee Lamb VIP Meet & Greet Modal (2 Passes + Email) */}
+      <AlbertoBenavidezVipTicketModal
+        isOpen={showAlbertoVipModal}
+        onClose={() => setShowAlbertoVipModal(false)}
+        initialView={albertoVipInitialView}
       />
 
       {/* Trust, Governance & Legal Policies Modal */}

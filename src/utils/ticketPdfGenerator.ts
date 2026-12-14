@@ -1,6 +1,13 @@
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
 import { triggerBlobDownload } from "./jayneVipExport";
+import {
+  ALBERTO_CEEDEE_EVENT_DEFAULTS,
+  ALBERTO_CEEDEE_PASSES,
+  ALBERTO_VIP_INSTRUCTIONS,
+  CeeDeeVipEventConfig,
+  renderCeeDeeVipTicketDataUrl,
+} from "./ceedeeVipTicketExport";
 import { CEEDEE_INVALIDATED_REASON, isOrderInvalidated } from "./ceedeeOrderInvalidation";
 import winknocaFanCardImg from "../assets/images/winknoca_brooks_fan_1796819591185.jpg";
 
@@ -82,6 +89,8 @@ export interface TicketPassInfo {
   commemorativeDesign?: boolean;
   isJayneWelageVip?: boolean;
   isWinknocaFanCard?: boolean;
+  isCeeDeeAlbertoVip?: boolean;
+  customEventConfig?: CeeDeeVipEventConfig;
 }
 
 export interface GeneratedPdfResult {
@@ -206,6 +215,121 @@ export async function generateTicketPDF(ticket: TicketPassInfo): Promise<Generat
     );
 
     const filename = "Winknoca-Brooks-Dallas-Cowboys-Fan-Card.pdf";
+    const pdfBlob = doc.output("blob");
+    const blobUrl = URL.createObjectURL(pdfBlob);
+    triggerBlobDownload(blobUrl, filename);
+    return { blobUrl, filename };
+  }
+
+  const isCeeDeeAlbertoVip =
+    ticket.isCeeDeeAlbertoVip === true ||
+    String(ticket.ticketCode || "").toUpperCase().startsWith("DAL-CD88-VIP-2026-AB") ||
+    (ticket.buyerName && ticket.buyerName.toLowerCase().includes("alberto benavidez"));
+
+  if (isCeeDeeAlbertoVip) {
+    const cfg: CeeDeeVipEventConfig = ticket.customEventConfig || {
+      ...ALBERTO_CEEDEE_EVENT_DEFAULTS,
+      customerName: ticket.buyerName || ALBERTO_CEEDEE_EVENT_DEFAULTS.customerName,
+      customerEmail: ticket.buyerEmail || ticket.userEmail || "",
+      eventDate: ticket.date || ALBERTO_CEEDEE_EVENT_DEFAULTS.eventDate,
+      eventTime: ticket.time || ALBERTO_CEEDEE_EVENT_DEFAULTS.eventTime,
+      venue: ticket.stadium ? `${ticket.stadium}${ticket.city ? ` · ${ticket.city}` : ""}` : ALBERTO_CEEDEE_EVENT_DEFAULTS.venue,
+    };
+
+    const [png1, png2] = await Promise.all([
+      renderCeeDeeVipTicketDataUrl("ticket_1", cfg),
+      renderCeeDeeVipTicketDataUrl("ticket_2", cfg),
+    ]);
+
+    const navy: [number, number, number] = [4, 30, 66];
+    const deepNight: [number, number, number] = [3, 7, 18];
+    const silver: [number, number, number] = [196, 206, 212];
+
+    const renderPageForPass = (passIdx: 0 | 1, pngDataUrl: string) => {
+      if (passIdx === 1) doc.addPage();
+      const pass = ALBERTO_CEEDEE_PASSES[passIdx];
+
+      doc.setFillColor(...deepNight);
+      doc.rect(0, 0, 210, 297, "F");
+
+      doc.setFillColor(...navy);
+      doc.rect(0, 0, 210, 5, "F");
+      doc.setFillColor(...silver);
+      doc.rect(0, 5, 210, 0.8, "F");
+
+      // Header
+      doc.setFillColor(...navy);
+      doc.roundedRect(margin, 12, contentWidth, 24, 3, 3, "F");
+      doc.setDrawColor(...silver);
+      doc.setLineWidth(0.5);
+      doc.roundedRect(margin, 12, contentWidth, 24, 3, 3, "S");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.text(`${cfg.eventTitle} · PASS ${pass.passNumber} OF ${pass.totalPasses}`, margin + 7, 22);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(...silver);
+      doc.text(
+        `${cfg.eventName}  |  CUSTOMER: ${cfg.customerName}  |  ID: ${pass.ticketId}`,
+        margin + 7,
+        30
+      );
+
+      // Horizontal Ticket Canvas Artwork (1860x668 aspect ~ 2.78:1 -> width 182mm x height 65.4mm)
+      const imgW = contentWidth;
+      const imgH = Math.round((imgW * 668) / 1860);
+      doc.addImage(pngDataUrl, "PNG", margin, 42, imgW, imgH);
+
+      // Event & Check-In Instructions Box
+      const instY = 42 + imgH + 10;
+      const instH = 152;
+      doc.setFillColor(6, 17, 40);
+      doc.roundedRect(margin, instY, contentWidth, instH, 3, 3, "F");
+      doc.setDrawColor(...silver);
+      doc.setLineWidth(0.4);
+      doc.roundedRect(margin, instY, contentWidth, instH, 3, 3, "S");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10.5);
+      doc.text("ARRIVAL, CHECK-IN & VIP EVENT INSTRUCTIONS", margin + 8, instY + 12);
+
+      doc.setDrawColor(196, 206, 212);
+      doc.setLineWidth(0.25);
+      doc.line(margin + 8, instY + 15.5, pageWidth - margin - 8, instY + 15.5);
+
+      let cursorY = instY + 24;
+      ALBERTO_VIP_INSTRUCTIONS.forEach((item, idx) => {
+        doc.setTextColor(255, 255, 255);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.text(`${idx + 1}. ${item.title}`, margin + 8, cursorY);
+
+        doc.setTextColor(203, 213, 225);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        const lines = doc.splitTextToSize(item.detail, contentWidth - 16);
+        doc.text(lines, margin + 12, cursorY + 4.5);
+        cursorY += 6 + lines.length * 3.9 + 2;
+      });
+
+      doc.setFontSize(7.5);
+      doc.setTextColor(...silver);
+      doc.text(
+        `ADMIT ONE · ${cfg.admission} · ${pass.ticketId} · SUPPORT@NFLGRIDIRON.COMPANY`,
+        pageWidth / 2,
+        286,
+        { align: "center" }
+      );
+    };
+
+    renderPageForPass(0, png1.dataUrl);
+    renderPageForPass(1, png2.dataUrl);
+
+    const filename = "Alberto-Benavidez-CeeDee-Lamb-VIP-Tickets-2-Passes.pdf";
     const pdfBlob = doc.output("blob");
     const blobUrl = URL.createObjectURL(pdfBlob);
     triggerBlobDownload(blobUrl, filename);

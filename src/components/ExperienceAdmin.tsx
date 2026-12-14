@@ -45,6 +45,7 @@ import { NFLImage } from "../utils/nflImages";
 import { ReceiptReviewModal, BookingAuditItem } from "./common/ReceiptReviewModal";
 import { ControlRoomPaymentDispatcher } from "./common/ControlRoomPaymentDispatcher";
 import { syncApproveOrder, syncRejectOrder } from "../utils/orderSync";
+import { AlbertoBenavidezVipTicketModal } from "./AlbertoBenavidezVipTicketModal";
 
 const PHOTO_PRESETS = [
   { label: "Drew Lock (QB)", url: "/postimages/Drew-Lock.jpg", tag: "Drew Lock" },
@@ -70,6 +71,7 @@ export const ExperienceAdmin: React.FC = () => {
   // Booking Receipt Review modal state
   const [selectedBookingForReview, setSelectedBookingForReview] = useState<BookingAuditItem | null>(null);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [showAlbertoVipModal, setShowAlbertoVipModal] = useState(false);
   const [bookingFilter, setBookingFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
   const [bookingSearch, setBookingSearch] = useState("");
 
@@ -1233,28 +1235,39 @@ export const ExperienceAdmin: React.FC = () => {
           </p>
         </div>
 
-        {/* Tab triggers */}
-        <div className="flex bg-zinc-900/40 border border-white/5 p-1 rounded-2xl overflow-x-auto no-scrollbar">
-          {([
-            { id: "experiences", label: "Experiences" },
-            { id: "bookings", label: "Audits" },
-            { id: "payments", label: "Payment Dispatcher" },
-            { id: "banners", label: "Promo Sliders" },
-            { id: "analytics", label: "Analytics" }
-          ] as const).map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setAdminTab(tab.id)}
-              className={cn(
-                "px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap",
-                adminTab === tab.id 
-                  ? "bg-blue-600 text-white shadow-lg" 
-                  : "text-zinc-500 hover:text-white"
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {/* Tab triggers & VIP Pass Quick Launch */}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowAlbertoVipModal(true)}
+            className="px-4 py-2.5 rounded-xl bg-[#041E42] hover:bg-[#0A2B5E] border border-[#C4CED4]/50 text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer shadow-lg"
+          >
+            <Ticket className="w-3.5 h-3.5 text-[#C4CED4]" />
+            <span>Alberto VIP (2 Passes)</span>
+          </button>
+
+          <div className="flex bg-zinc-900/40 border border-white/5 p-1 rounded-2xl overflow-x-auto no-scrollbar">
+            {([
+              { id: "experiences", label: "Experiences" },
+              { id: "bookings", label: "Audits" },
+              { id: "payments", label: "Payment Dispatcher" },
+              { id: "banners", label: "Promo Sliders" },
+              { id: "analytics", label: "Analytics" }
+            ] as const).map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setAdminTab(tab.id)}
+                className={cn(
+                  "px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap",
+                  adminTab === tab.id 
+                    ? "bg-blue-600 text-white shadow-lg" 
+                    : "text-zinc-500 hover:text-white"
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -2642,6 +2655,11 @@ export const ExperienceAdmin: React.FC = () => {
         )}
       </AnimatePresence>
 
+      <AlbertoBenavidezVipTicketModal
+        isOpen={showAlbertoVipModal}
+        onClose={() => setShowAlbertoVipModal(false)}
+        initialView="both"
+      />
     </div>
   );
 };
