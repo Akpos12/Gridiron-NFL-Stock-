@@ -31,6 +31,8 @@ import {
 } from "../utils/ceedeeVipTicketExport";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { cn } from "../lib/utils";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
 
 export const ALBERTO_BENAVIDEZ_TICKET_RECORDS = ALBERTO_CEEDEE_PASSES.map((pass) => ({
   id: pass.ticketId,
@@ -337,15 +339,19 @@ interface AlbertoBenavidezVipTicketModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialView?: "both" | "ticket_1" | "ticket_2" | "email";
+  allowAdminControls?: boolean;
 }
 
 export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketModalProps> = ({
   isOpen,
   onClose,
   initialView = "both",
+  allowAdminControls = false,
 }) => {
+  const safeInitialView =
+    !allowAdminControls && initialView === "email" ? "both" : initialView;
   const [activeView, setActiveView] = useState<"both" | "ticket_1" | "ticket_2" | "email">(
-    initialView
+    safeInitialView
   );
   const [config, setConfig] = useState<CeeDeeVipEventConfig>(ALBERTO_CEEDEE_EVENT_DEFAULTS);
   const [recipientEmail, setRecipientEmail] = useState("");
@@ -355,16 +361,41 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [isSavingRecord, setIsSavingRecord] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{
     type: "success" | "fallback" | "error";
     message: string;
   } | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setActiveView(initialView);
-    }
-  }, [isOpen, initialView]);
+    if (!isOpen) return;
+    setActiveView(!allowAdminControls && initialView === "email" ? "both" : initialView);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const snap = await getDoc(doc(db, "ticket_orders", ALBERTO_CEEDEE_PASSES[0].ticketId));
+        if (!cancelled && snap.exists()) {
+          const data = snap.data() as any;
+          setConfig((prev) => ({
+            ...prev,
+            customerName: data.buyerName || prev.customerName,
+            eventDate: data.date || prev.eventDate,
+            eventTime: data.time || data.timeSlot || prev.eventTime,
+            venue: data.venue || prev.venue,
+          }));
+          if (data.buyerEmail && !recipientEmail) {
+            setRecipientEmail(String(data.buyerEmail));
+          }
+        }
+      } catch {
+        // Offline / fallback to defaults
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, initialView, allowAdminControls]);
 
   if (!isOpen) return null;
 
@@ -442,6 +473,78 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
     }, 80);
   };
 
+  const persistAlbertoPassesToFirestore = async (targetEmail: string, cfg: CeeDeeVipEventConfig) => {
+    const cleanEmail = targetEmail.trim().toLowerCase();
+    await Promise.all(
+      ALBERTO_CEEDEE_PASSES.map((pass) =>
+        setDoc(
+          doc(db, "ticket_orders", pass.ticketId),
+          {
+            id: pass.ticketId,
+            orderId: pass.ticketId,
+            refCode: pass.ticketId,
+            ticketCode: pass.ticketId,
+            qrCode: pass.ticketId,
+            passCode: pass.ticketId,
+            passNumber: pass.passNumber,
+            totalPasses: pass.totalPasses,
+            buyerName: cfg.customerName,
+            senderName: cfg.customerName,
+            userEmail: cleanEmail,
+            buyerEmail: cleanEmail,
+            homeTeam: "Dallas Cowboys",
+            awayTeam: "CeeDee Lamb #88",
+            eventTitle: cfg.eventTitle,
+            experienceTitle: `${cfg.eventName} · VIP Access (${pass.seatLabel})`,
+            gameName: cfg.eventName,
+            date: cfg.eventDate,
+            time: cfg.eventTime,
+            timeSlot: cfg.eventTime,
+            stadium: "AT&T Stadium · Club Level",
+            city: "Arlington, TX",
+            venue: cfg.venue,
+            tier: cfg.admission,
+            seatDetails: pass.seatLabel,
+            quantity: 2,
+            guestsCount: 2,
+            status: "approved",
+            isApproved: true,
+            isCeeDeeAlbertoVip: true,
+            updatedAt: Date.now(),
+          },
+          { merge: true }
+        )
+      )
+    );
+  };
+
+  const handleSaveLookupEmail = async () => {
+    const cleanEmail = recipientEmail.trim();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      setEmailStatus({
+        type: "error",
+        message: "Enter Alberto's email address first so he can look up his 2 tickets with his email.",
+      });
+      return;
+    }
+    setIsSavingRecord(true);
+    setEmailStatus(null);
+    try {
+      await persistAlbertoPassesToFirestore(cleanEmail, effectiveConfig);
+      setEmailStatus({
+        type: "success",
+        message: `Saved! ${cleanEmail} and ticket IDs DAL-CD88-VIP-2026-AB01 / AB02 are now linked in Ticket Lookup.`,
+      });
+    } catch (err: any) {
+      setEmailStatus({
+        type: "error",
+        message: err?.message || "Failed to save email to ticket lookup.",
+      });
+    } finally {
+      setIsSavingRecord(false);
+    }
+  };
+
   const handleSendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     const targetEmail = recipientEmail.trim();
@@ -456,6 +559,12 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
     setIsSendingEmail(true);
     setEmailStatus(null);
     try {
+      try {
+        await persistAlbertoPassesToFirestore(targetEmail, effectiveConfig);
+      } catch {
+        // Non-fatal if offline; still attempt email send
+      }
+
       const [png1, png2] = await Promise.all([
         renderCeeDeeVipTicketDataUrl("ticket_1", effectiveConfig, origin),
         renderCeeDeeVipTicketDataUrl("ticket_2", effectiveConfig, origin),
@@ -564,11 +673,11 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
             <div className="hidden md:flex items-center p-1 bg-[#020B1A] border border-white/15 rounded-xl">
               {(
                 [
-                  { id: "both", label: "Both Passes (2)" },
-                  { id: "ticket_1", label: "Pass 1 · AB01" },
-                  { id: "ticket_2", label: "Pass 2 · AB02" },
-                  { id: "email", label: "Email & Instructions" },
-                ] as const
+                  { id: "both" as const, label: "Both Passes (2)" },
+                  { id: "ticket_1" as const, label: "Pass 1 · AB01" },
+                  { id: "ticket_2" as const, label: "Pass 2 · AB02" },
+                  ...(allowAdminControls ? [{ id: "email" as const, label: "Email & Instructions" }] : []),
+                ]
               ).map((tab) => (
                 <button
                   key={tab.id}
@@ -600,14 +709,19 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
         {/* Scrollable Content Canvas */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 space-y-6">
           {/* Mobile View Tabs */}
-          <div className="no-print md:hidden grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-[#020B1A] border border-white/15 rounded-xl">
+          <div
+            className={cn(
+              "no-print md:hidden grid gap-1 p-1 bg-[#020B1A] border border-white/15 rounded-xl",
+              allowAdminControls ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
+            )}
+          >
             {(
               [
-                { id: "both", label: "Both (2)" },
-                { id: "ticket_1", label: "Pass 1" },
-                { id: "ticket_2", label: "Pass 2" },
-                { id: "email", label: "Send Email" },
-              ] as const
+                { id: "both" as const, label: "Both (2)" },
+                { id: "ticket_1" as const, label: "Pass 1" },
+                { id: "ticket_2" as const, label: "Pass 2" },
+                ...(allowAdminControls ? [{ id: "email" as const, label: "Send Email" }] : []),
+              ]
             ).map((tab) => (
               <button
                 key={tab.id}
@@ -625,7 +739,7 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
             ))}
           </div>
 
-          {activeView === "email" ? (
+          {allowAdminControls && activeView === "email" ? (
             /* EMAIL DISPATCH & INSTRUCTIONS COMPOSER */
             <div className="space-y-6">
               <div className="rounded-2xl bg-[#041E42]/45 border border-[#C4CED4]/35 p-5 sm:p-6 space-y-5">
@@ -766,6 +880,18 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
                       </span>
                     </button>
 
+                    <button
+                      type="button"
+                      onClick={handleSaveLookupEmail}
+                      disabled={isSavingRecord}
+                      className="min-h-[46px] px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold uppercase text-xs tracking-wider flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>
+                        {isSavingRecord ? "Saving..." : "Save Email for Ticket Lookup"}
+                      </span>
+                    </button>
+
                     <a
                       href={emailBundle.mailtoUrl}
                       className="min-h-[46px] px-5 py-3 rounded-xl bg-[#041E42] hover:bg-[#072A5E] border border-[#C4CED4]/45 text-white font-bold uppercase text-xs tracking-wider inline-flex items-center gap-2 transition-all"
@@ -866,7 +992,12 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
               </div>
 
               {/* Action Toolbar */}
-              <div className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
+              <div
+                className={cn(
+                  "no-print grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1",
+                  allowAdminControls ? "lg:grid-cols-5" : "lg:grid-cols-4"
+                )}
+              >
                 <button
                   type="button"
                   onClick={() => handleDownloadPng("both")}
@@ -909,33 +1040,41 @@ export const AlbertoBenavidezVipTicketModal: React.FC<AlbertoBenavidezVipTicketM
                   <span>{isExportingPdf ? "Building..." : "2-Ticket PDF"}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveView("email")}
-                  className="min-h-[44px] py-3 px-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-lg"
-                >
-                  <Mail className="w-4 h-4" />
-                  <span>Email + Instructions</span>
-                </button>
+                {allowAdminControls && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveView("email")}
+                    className="min-h-[44px] py-3 px-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold uppercase text-xs tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-lg"
+                  >
+                    <Mail className="w-4 h-4" />
+                    <span>Email + Instructions</span>
+                  </button>
+                )}
               </div>
 
               <div className="no-print flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-zinc-400">
-                <button
-                  type="button"
-                  onClick={() => handleCopy(emailBundle.directPassUrl, "directUrl")}
-                  className="inline-flex items-center gap-1.5 text-[#C4CED4] hover:text-white font-semibold cursor-pointer"
-                >
-                  {copiedKey === "directUrl" ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {copiedKey === "directUrl"
-                      ? "Direct Pass Link Copied!"
-                      : "Copy Direct Ticket Link (/?vipInvite=alberto_benavidez)"}
+                {allowAdminControls ? (
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(emailBundle.directPassUrl, "directUrl")}
+                    className="inline-flex items-center gap-1.5 text-[#C4CED4] hover:text-white font-semibold cursor-pointer"
+                  >
+                    {copiedKey === "directUrl" ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {copiedKey === "directUrl"
+                        ? "Direct Pass Link Copied!"
+                        : "Copy Direct Ticket Link (/?vipInvite=alberto_benavidez)"}
+                    </span>
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-[#94A3B8]">
+                    Present your QR pass &amp; matching photo ID at AT&amp;T Stadium VIP Check-In.
                   </span>
-                </button>
+                )}
 
                 <button
                   type="button"

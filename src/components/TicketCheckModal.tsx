@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { collection, query, where, getDocs, onSnapshot, doc, getDoc } from "firebase/firestore";
-import { db } from "../lib/firebase";
+import { auth, db } from "../lib/firebase";
 import { generateTicketPDF, TicketPassInfo } from "../utils/ticketPdfGenerator";
 import { renderJayneWelagePng } from "../utils/jayneVipExport";
 import { cn } from "../lib/utils";
@@ -100,6 +100,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
   const [showJayneVipModal, setShowJayneVipModal] = useState(false);
   const [showAlbertoVipModal, setShowAlbertoVipModal] = useState(false);
   const [albertoModalView, setAlbertoModalView] = useState<"both" | "ticket_1" | "ticket_2" | "email">("both");
+  const isAdminViewer = auth.currentUser?.email === "alexwtchmn@gmail.com";
 
   // Corrected receipt re-upload state when rejected
   const [correctedReceipts, setCorrectedReceipts] = useState<string[]>([]);
@@ -417,78 +418,60 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
     const term = queryText.trim();
     if (!term) return;
 
+    const termLower = term.toLowerCase();
+    const termNoPrefix = termLower.replace(/^order-/i, "").trim();
+
+    if (term.length < 4) {
+      setTickets([]);
+      setSelectedTicket(null);
+      setHasSearched(true);
+      return;
+    }
+
     setIsLoading(true);
     setHasSearched(true);
     setSelectedTicket(null);
 
     try {
       const resultsMap = new Map<string, any>();
-      const termLower = term.toLowerCase();
+      const matchesCustomerIdentifier = (candidates: Array<unknown>) =>
+        candidates.some((val) => {
+          if (typeof val !== "string" && typeof val !== "number") return false;
+          const normalized = String(val).trim().toLowerCase();
+          if (!normalized) return false;
+          return (
+            normalized === termLower ||
+            normalized === termNoPrefix ||
+            normalized.replace(/^order-/i, "") === termNoPrefix
+          );
+        });
 
-      // Check if searched query corresponds to Dena Johnston commemorative pass
-      const isDenaMatch =
-        termLower.includes("dena") ||
-        termLower.includes("johnston") ||
-        termLower === "dj" ||
-        termLower.includes("dj08") ||
-        termLower.includes("sea-card") ||
-        "dena.johnston@gmail.com".includes(termLower) ||
-        "sea-card-vip-2026-dj08".includes(termLower);
-
-      if (isDenaMatch) {
+      // Exact email or exact ticket number match only (never expose on names or generic team keywords)
+      if (
+        termLower === "dena.johnston@gmail.com" ||
+        termLower === "sea-card-vip-2026-dj08"
+      ) {
         resultsMap.set(COMMEMORATIVE_VIP_TICKET.id, COMMEMORATIVE_VIP_TICKET);
       }
 
-      // Check if searched query corresponds to Jayne Welage Minnesota Vikings VIP Experience
-      const isJayneMatch =
-        termLower.includes("jayne") ||
-        termLower.includes("welage") ||
-        termLower.includes("jw01") ||
-        termLower.includes("mv-vip") ||
-        termLower.includes("vikings vip") ||
-        termLower.includes("ultimate vip") ||
-        termLower.includes("march 14") ||
-        "jayne_welage@gridiron.exchange".includes(termLower) ||
-        "mv-vip-2027-jw01".includes(termLower);
-
-      if (isJayneMatch) {
+      if (
+        termLower === "jayne_welage@gridiron.exchange" ||
+        termLower === "mv-vip-2027-jw01"
+      ) {
         resultsMap.set(JAYNE_WELAGE_PASS_DATA.id, JAYNE_WELAGE_PASS_DATA);
       }
 
-      // Check if searched query corresponds to Winknoca Brooks Dallas Cowboys Fan Card
-      const isWinknocaMatch =
-        termLower.includes("winknoca") ||
-        termLower.includes("brooks") ||
-        termLower.includes("wb01") ||
-        termLower.includes("dal-fan") ||
-        termLower.includes("fan card") ||
-        termLower.includes("cowboys") ||
-        termLower.includes("dallas") ||
-        "winknoca.brooks@nflgridiron.company".includes(termLower) ||
-        "dal-fan-card-2026-wb01".includes(termLower);
-
-      if (isWinknocaMatch) {
+      if (
+        termLower === "winknoca.brooks@nflgridiron.company" ||
+        termLower === "dal-fan-card-2026-wb01"
+      ) {
         resultsMap.set(WINKNOCA_FAN_CARD_DATA.id, WINKNOCA_FAN_CARD_DATA);
       }
 
-      // Check if searched query corresponds to Alberto Benavidez CeeDee Lamb VIP Meet & Greet (2 Tickets)
-      const isAlbertoMatch =
-        termLower.includes("alberto") ||
-        termLower.includes("benavidez") ||
-        termLower.includes("ab01") ||
-        termLower.includes("ab02") ||
-        termLower.includes("dal-cd88") ||
-        termLower.includes("ceedee") ||
-        termLower.includes("exclusive evening") ||
-        termLower.includes("cowboys") ||
-        termLower.includes("dallas") ||
-        "dal-cd88-vip-2026-ab01".includes(termLower) ||
-        "dal-cd88-vip-2026-ab02".includes(termLower);
-
-      if (isAlbertoMatch) {
-        ALBERTO_BENAVIDEZ_TICKET_RECORDS.forEach((rec) => {
-          resultsMap.set(rec.id, rec);
-        });
+      if (termLower === "dal-cd88-vip-2026-ab01") {
+        resultsMap.set(ALBERTO_BENAVIDEZ_TICKET_RECORDS[0].id, ALBERTO_BENAVIDEZ_TICKET_RECORDS[0]);
+      } else if (termLower === "dal-cd88-vip-2026-ab02") {
+        resultsMap.set(ALBERTO_BENAVIDEZ_TICKET_RECORDS[1].id, ALBERTO_BENAVIDEZ_TICKET_RECORDS[1]);
       }
 
       const mergeResult = (docId: string, data: any) => {
@@ -519,34 +502,44 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
       };
 
       // 1. Direct ID lookup across bookings, ticket_orders, customer_inquiries & store_orders
+      const docLookupIds = Array.from(new Set([term, term.toUpperCase()]));
       for (const colName of ["bookings", "ticket_orders", "customer_inquiries", "store_orders"] as const) {
+        for (const candidateId of docLookupIds) {
+          try {
+            const snap = await getDoc(doc(db, colName, candidateId));
+            if (snap.exists()) {
+              mergeResult(snap.id, snap.data());
+            }
+          } catch {}
+        }
+      }
+
+      // 2. Query bookings by email
+      const emailCandidates = term.includes("@")
+        ? Array.from(new Set([term, termLower]))
+        : [term];
+      for (const emailVal of emailCandidates) {
         try {
-          const snap = await getDoc(doc(db, colName, term));
-          if (snap.exists()) {
-            mergeResult(snap.id, snap.data());
-          }
+          const emailSnap = await getDocs(query(collection(db, "bookings"), where("userEmail", "==", emailVal)));
+          emailSnap.forEach(d => mergeResult(d.id, d.data()));
+
+          const buyerEmailSnap = await getDocs(query(collection(db, "bookings"), where("buyerEmail", "==", emailVal)));
+          buyerEmailSnap.forEach(d => mergeResult(d.id, d.data()));
         } catch {}
       }
 
-      // 2. Query bookings by email & orderId
-      try {
-        const emailSnap = await getDocs(query(collection(db, "bookings"), where("userEmail", "==", term)));
-        emailSnap.forEach(d => mergeResult(d.id, d.data()));
-
-        const buyerEmailSnap = await getDocs(query(collection(db, "bookings"), where("buyerEmail", "==", term)));
-        buyerEmailSnap.forEach(d => mergeResult(d.id, d.data()));
-      } catch {}
-
       // 3. Query ticket_orders, customer_inquiries & store_orders by email or orderId
       for (const colName of ["ticket_orders", "customer_inquiries", "store_orders"] as const) {
-        try {
-          const toEmailSnap = await getDocs(query(collection(db, colName), where("buyerEmail", "==", term)));
-          toEmailSnap.forEach(d => mergeResult(d.id, d.data()));
-        } catch {}
-        try {
-          const uEmailSnap = await getDocs(query(collection(db, colName), where("userEmail", "==", term)));
-          uEmailSnap.forEach(d => mergeResult(d.id, d.data()));
-        } catch {}
+        for (const emailVal of emailCandidates) {
+          try {
+            const toEmailSnap = await getDocs(query(collection(db, colName), where("buyerEmail", "==", emailVal)));
+            toEmailSnap.forEach(d => mergeResult(d.id, d.data()));
+          } catch {}
+          try {
+            const uEmailSnap = await getDocs(query(collection(db, colName), where("userEmail", "==", emailVal)));
+            uEmailSnap.forEach(d => mergeResult(d.id, d.data()));
+          } catch {}
+        }
         try {
           const oIdSnap = await getDocs(query(collection(db, colName), where("orderId", "==", term)));
           oIdSnap.forEach(d => mergeResult(d.id, d.data()));
@@ -554,48 +547,45 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
       }
 
       // 4. Query by qrCode or ticketCode
-      try {
-        const codeSnap = await getDocs(query(collection(db, "bookings"), where("qrCode", "==", term)));
-        codeSnap.forEach(d => mergeResult(d.id, d.data()));
+      for (const codeVal of docLookupIds) {
+        try {
+          const codeSnap = await getDocs(query(collection(db, "bookings"), where("qrCode", "==", codeVal)));
+          codeSnap.forEach(d => mergeResult(d.id, d.data()));
 
-        const tCodeSnap = await getDocs(query(collection(db, "bookings"), where("ticketCode", "==", term)));
-        tCodeSnap.forEach(d => mergeResult(d.id, d.data()));
-      } catch {}
+          const tCodeSnap = await getDocs(query(collection(db, "bookings"), where("ticketCode", "==", codeVal)));
+          tCodeSnap.forEach(d => mergeResult(d.id, d.data()));
+        } catch {}
+      }
 
-      // 5. Broad text search across bookings, ticket_orders, customer_inquiries, and store_orders
+      // 5. Case-insensitive EXACT email or ticket/reference ID check across bookings, ticket_orders, customer_inquiries, and store_orders
       for (const colName of ["bookings", "ticket_orders", "customer_inquiries", "store_orders"] as const) {
         try {
           const allSnap = await getDocs(collection(db, colName));
           allSnap.forEach(d => {
             const data = d.data();
-            const searchable = [
-              d.id,
-              data.orderId,
-              data.ticketCode,
-              data.qrCode,
-              data.userEmail,
-              data.buyerEmail,
-              data.buyerName,
-              data.senderName,
-              data.userName,
-              data.favoritePlayer,
-              data.experienceTitle,
-              data.gameName,
-              data.itemName,
-              data.messagingDetails,
-              data.paymentRef
-            ]
-              .filter(Boolean)
-              .join(" ")
-              .toLowerCase();
-            if (searchable.includes(termLower)) {
+            if (
+              matchesCustomerIdentifier([
+                d.id,
+                data.orderId,
+                data.bookingId,
+                data.ticketCode,
+                data.qrCode,
+                data.passCode,
+                data.refCode,
+                data.userEmail,
+                data.buyerEmail,
+                data.customerEmail,
+                data.paymentRef,
+                data.cardCode
+              ])
+            ) {
               mergeResult(d.id, data);
             }
           });
         } catch {}
       }
 
-      // 6. Also check live payment_sessions so customers waiting for vendor credentials can check back anytime
+      // 6. Also check live payment_sessions using exact email or session/reference ID
       try {
         const existingSessionKeys = new Set<string>();
         resultsMap.forEach((v) => {
@@ -647,20 +637,18 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
           const psAllSnap = await getDocs(collection(db, "payment_sessions"));
           psAllSnap.forEach((d) => {
             const data = d.data();
-            const psSearchable = [
-              d.id,
-              data.id,
-              data.orderId,
-              data.customerName,
-              data.customerEmail,
-              data.itemTitle,
-              data.paymentMethod,
-              data.referenceTag
-            ]
-              .filter(Boolean)
-              .join(" ")
-              .toLowerCase();
-            if (psSearchable.includes(termLower)) {
+            if (
+              matchesCustomerIdentifier([
+                d.id,
+                data.id,
+                data.orderId,
+                data.customerEmail,
+                data.buyerEmail,
+                data.userEmail,
+                data.referenceTag,
+                data.cardCode
+              ])
+            ) {
               addPaymentSession(d.id, data);
             }
           });
@@ -1022,7 +1010,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by Passholder Name (e.g. Dena Johnston), Email, or Reference ID..."
+                placeholder="Enter your Email Address or Ticket Number / Reference ID..."
                 className="w-full bg-zinc-900 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
               />
             </div>
@@ -1047,7 +1035,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
           {/* Search Helper */}
           <div className="flex items-center gap-2 mt-2 px-1 text-[10px] text-zinc-500">
-            <span>Enter your name, email address, ticket code, or payment session Reference ID to check status or view assigned vendor details.</span>
+            <span>For your privacy, passes only appear when you enter your exact email address or ticket / reference number.</span>
           </div>
 
           {/* Saved Payment Requests on this browser */}
@@ -1088,142 +1076,18 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
             </div>
           ) : tickets.length === 0 ? (
             <div className="space-y-6">
-              {/* Featured VIP Pass Issued: Alberto Benavidez — CeeDee Lamb Meet & Greet (2 Tickets) */}
-              <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-[#020B1A] via-[#041E42] to-[#08152E] border border-[#C4CED4]/45 shadow-2xl flex flex-col sm:flex-row items-center gap-5">
-                <div className="w-28 sm:w-32 aspect-[3/4] rounded-2xl overflow-hidden border-2 border-[#C4CED4]/60 shadow-xl shrink-0 bg-[#041E42] relative">
-                  <img
-                    src={CEEDEE_PLAYER_PHOTO_URL}
-                    alt="CeeDee Lamb Dallas Cowboys #88 VIP Meet & Greet"
-                    className="w-full h-full object-cover object-top"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#020B1A] to-transparent p-2 text-left">
-                    <p className="text-[8px] font-black uppercase tracking-wider text-[#C4CED4]">WR #88</p>
-                    <p className="text-[11px] font-black uppercase text-white leading-tight">CeeDee Lamb</p>
-                  </div>
-                </div>
-                <div className="flex-1 text-center sm:text-left space-y-2.5 min-w-0">
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#020B1A] border border-[#C4CED4]/45 text-[9px] font-black uppercase tracking-widest text-[#E2E8F0]">
-                      Dallas Cowboys · 2 VIP Tickets Issued
-                    </span>
-                    <span className="text-[10px] font-mono font-bold text-[#C4CED4]">
-                      AB01 &amp; AB02 · ADMIT ONE EACH
-                    </span>
-                  </div>
-                  <h4 className="text-base sm:text-lg font-black uppercase tracking-tight text-white">
-                    ALBERTO BENAVIDEZ — VIP Meet &amp; Greet Experience (2 Passes)
-                  </h4>
-                  <p className="text-xs text-[#CBD5E1] leading-relaxed max-w-xl">
-                    An Exclusive Evening with CeeDee Lamb at AT&amp;T Stadium. View both horizontal Dallas Cowboys VIP tickets, download high-res PNG/PDF passes, or email them with arrival instructions.
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAlbertoModalView("both");
-                        setShowAlbertoVipModal(true);
-                      }}
-                      className="px-4 py-2.5 rounded-xl bg-white hover:bg-[#E2E8F0] text-[#041E42] text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"
-                    >
-                      <Ticket className="w-4 h-4" />
-                      <span>View 2 VIP Tickets</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadPdf(ALBERTO_BENAVIDEZ_TICKET_RECORDS[0])}
-                      disabled={downloadingId === ALBERTO_BENAVIDEZ_TICKET_RECORDS[0].id}
-                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>
-                        {downloadingId === ALBERTO_BENAVIDEZ_TICKET_RECORDS[0].id
-                          ? "Generating PDF..."
-                          : "Download 2-Ticket PDF"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAlbertoModalView("email");
-                        setShowAlbertoVipModal(true);
-                      }}
-                      className="px-4 py-2.5 rounded-xl bg-[#041E42] hover:bg-[#0A2B5E] border border-[#C4CED4]/50 text-[#E2E8F0] hover:text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 transition-all cursor-pointer"
-                    >
-                      <Mail className="w-4 h-4 text-[#C4CED4]" />
-                      <span>Email + Instructions</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Featured Fan Trading Card Ready to Download */}
-              <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-[#041E42]/80 via-[#08122B] to-zinc-950 border border-[#C4CED4]/30 shadow-2xl flex flex-col sm:flex-row items-center gap-5">
-                <div className="w-28 sm:w-32 aspect-[2/3] rounded-2xl overflow-hidden border border-[#C4CED4]/50 shadow-xl shrink-0 bg-[#030712]">
-                  <img
-                    src={winknocaFanCardImg}
-                    alt="Winknoca Brooks Dallas Cowboys Exclusive Fan Trading Card"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="flex-1 text-center sm:text-left space-y-2.5 min-w-0">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#041E42] border border-[#C4CED4]/40 text-[9px] font-black uppercase tracking-widest text-[#C4CED4]">
-                    <Sparkles className="w-3 h-3 text-sky-400" />
-                    Dallas Cowboys · Exclusive Fan Card Ready
-                  </span>
-                  <h4 className="text-base sm:text-lg font-black uppercase tracking-tight text-white">
-                    WINKNOCA BROOKS — Fan Trading Card
-                  </h4>
-                  <p className="text-xs text-zinc-300 leading-relaxed max-w-xl">
-                    Your custom Dallas Cowboys collectible fan card is ready. View it with your verified QR pass or download it immediately in JPG or PDF format.
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1">
-                    <a
-                      href={winknocaFanCardImg}
-                      download="Winknoca-Brooks-Dallas-Cowboys-Fan-Card.jpg"
-                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition-all"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>Download Fan Card (JPG)</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadPdf(WINKNOCA_FAN_CARD_DATA)}
-                      disabled={downloadingId === WINKNOCA_FAN_CARD_DATA.id}
-                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>
-                        {downloadingId === WINKNOCA_FAN_CARD_DATA.id ? "Generating PDF..." : "Download Pass (PDF)"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTickets([WINKNOCA_FAN_CARD_DATA]);
-                        setSelectedTicket(WINKNOCA_FAN_CARD_DATA);
-                        setHasSearched(true);
-                      }}
-                      className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-200 hover:text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
-                    >
-                      <Eye className="w-4 h-4 text-sky-400" />
-                      <span>Preview Pass</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="py-6 text-center max-w-md mx-auto space-y-3">
+              <div className="py-8 text-center max-w-md mx-auto space-y-3">
                 <div className="w-12 h-12 rounded-2xl bg-zinc-900 border border-white/5 flex items-center justify-center mx-auto text-zinc-500">
                   <Ticket className="w-6 h-6" />
                 </div>
                 <div>
                   <h4 className="text-sm font-black uppercase text-white">
-                    {hasSearched ? "No Matching Order Records Found" : "Search Orders & Payment Requests"}
+                    {hasSearched ? "No Matching Ticket or Order Found" : "Look Up Your Ticket or Order"}
                   </h4>
                   <p className="text-xs text-zinc-400 mt-1">
                     {hasSearched
-                      ? "We couldn't locate any orders or payment requests matching that email, name, or reference ID. Please double-check your spelling or contact Support."
-                      : "Enter the email address, name, or Reference ID you used during checkout to check approval status, view assigned vendor payment credentials, or download your pass."}
+                      ? "We couldn't locate any pass matching that email address or ticket number. Please verify the exact email or ticket ID from your confirmation, or contact Support."
+                      : "Enter your confirmation email address or exact ticket number above to access, view, and download your pass."}
                   </p>
                 </div>
 
@@ -2221,7 +2085,13 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setAlbertoModalView("both");
+                                    setAlbertoModalView(
+                                      String(selectedTicket.ticketCode || "").toUpperCase().endsWith("AB01")
+                                        ? "ticket_1"
+                                        : String(selectedTicket.ticketCode || "").toUpperCase().endsWith("AB02")
+                                        ? "ticket_2"
+                                        : "both"
+                                    );
                                     setShowAlbertoVipModal(true);
                                   }}
                                   className="px-4 py-2 rounded-xl bg-white hover:bg-[#E2E8F0] text-[#041E42] text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 shadow-lg cursor-pointer"
@@ -2229,17 +2099,19 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   <Ticket className="w-3.5 h-3.5" />
                                   <span>Open 2 VIP Tickets</span>
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setAlbertoModalView("email");
-                                    setShowAlbertoVipModal(true);
-                                  }}
-                                  className="px-4 py-2 rounded-xl bg-[#041E42] hover:bg-[#0A2B5E] border border-[#C4CED4]/50 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                                >
-                                  <Mail className="w-3.5 h-3.5 text-[#C4CED4]" />
-                                  <span>Email + Instructions</span>
-                                </button>
+                                {isAdminViewer && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setAlbertoModalView("email");
+                                      setShowAlbertoVipModal(true);
+                                    }}
+                                    className="px-4 py-2 rounded-xl bg-[#041E42] hover:bg-[#0A2B5E] border border-[#C4CED4]/50 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                                  >
+                                    <Mail className="w-3.5 h-3.5 text-[#C4CED4]" />
+                                    <span>Email + Instructions</span>
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -2667,17 +2539,19 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               <Download className="w-4 h-4" />
                               <span>Download Both (PNG)</span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAlbertoModalView("email");
-                                setShowAlbertoVipModal(true);
-                              }}
-                              className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-[#C4CED4]/40 text-[#E2E8F0] hover:text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer"
-                            >
-                              <Mail className="w-4 h-4 text-[#C4CED4]" />
-                              <span>Email + Instructions</span>
-                            </button>
+                            {isAdminViewer && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAlbertoModalView("email");
+                                  setShowAlbertoVipModal(true);
+                                }}
+                                className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-[#C4CED4]/40 text-[#E2E8F0] hover:text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer"
+                              >
+                                <Mail className="w-4 h-4 text-[#C4CED4]" />
+                                <span>Email + Instructions</span>
+                              </button>
+                            )}
                           </>
                         )}
 
@@ -2816,6 +2690,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
           isOpen={showAlbertoVipModal}
           onClose={() => setShowAlbertoVipModal(false)}
           initialView={albertoModalView}
+          allowAdminControls={isAdminViewer}
         />
 
         {/* 10-Minute Delay Reconstructed Pop-up Notice */}

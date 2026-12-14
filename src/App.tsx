@@ -7253,6 +7253,7 @@ export default function App() {
         isOpen={showAlbertoVipModal}
         onClose={() => setShowAlbertoVipModal(false)}
         initialView={albertoVipInitialView}
+        allowAdminControls={user?.email === "alexwtchmn@gmail.com"}
       />
 
       {/* Trust, Governance & Legal Policies Modal */}

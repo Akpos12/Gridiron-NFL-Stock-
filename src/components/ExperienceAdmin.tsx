@@ -2659,6 +2659,7 @@ export const ExperienceAdmin: React.FC = () => {
         isOpen={showAlbertoVipModal}
         onClose={() => setShowAlbertoVipModal(false)}
         initialView="both"
+        allowAdminControls={true}
       />
     </div>
   );
