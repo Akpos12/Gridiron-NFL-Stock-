@@ -46,7 +46,7 @@ const CUSTOM_INQUIRY_QUICK_STARS: Array<{ name: string; teamId: string }> = [
 
 // TODO: Manual stock counter — decrement HELD_BACK_RELEASE_LEFT by hand as tickets sell;
 // keep this value in sync with Whop stock for early-bird-ceedee-lamb-meet-greet-5-only.
-const HELD_BACK_RELEASE_LEFT = 3;
+const HELD_BACK_RELEASE_LEFT = 1;
 
 const CUSTOM_INQUIRY_OBJECTIVES = [
   "Public Meet & Greet — December 26th ($200)",
