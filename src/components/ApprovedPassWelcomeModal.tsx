@@ -22,7 +22,7 @@ import {
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { isCeeDeeMeetGreetRecord } from "../utils/ceedeeOrderInvalidation";
 import { cn } from "../lib/utils";
-import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
+import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
 
 interface ApprovedPassWelcomeModalProps {
@@ -397,13 +397,19 @@ export const ApprovedPassWelcomeModal: React.FC<ApprovedPassWelcomeModalProps> =
 
                       {jerseyYesSelected ? (
                         <div className="space-y-2.5 pt-1 text-left">
-                          <PaymentsUnavailableNotice compact />
+                          <CeeDeeCardPaymentBox
+                            compact
+                            amountUsd={350}
+                            includeJersey={true}
+                            label="Pay with Card — $350 (Signed Jersey Option)"
+                            subtitle="Debit / Credit Card · CeeDee Lamb Public Meet & Greet + Signed #88 Jersey"
+                          />
                           <button
                             type="button"
                             onClick={() => setJerseyYesSelected(false)}
                             className="text-xs font-bold text-zinc-400 hover:text-white underline cursor-pointer"
                           >
-                            Close notice
+                            Hide card payment
                           </button>
                         </div>
                       ) : (

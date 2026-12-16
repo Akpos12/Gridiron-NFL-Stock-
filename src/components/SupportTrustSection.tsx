@@ -20,7 +20,7 @@ const SUPPORT_FAQS: FAQItem[] = [
   },
   {
     q: "Are payments currently available?",
-    a: "Payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience."
+    a: "Card payments are available for the CeeDee Lamb Public Meet & Greet experience ($100 general or $350 signed jersey option). For other experiences, merchandise, and custom player enquiries, payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later."
   },
   {
     q: "Does my ticket include a game?",

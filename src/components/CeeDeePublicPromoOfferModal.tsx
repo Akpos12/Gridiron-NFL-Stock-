@@ -6,18 +6,14 @@ import {
   Sparkles,
   Calendar,
   MapPin,
-  ArrowRight,
   User,
   Mail,
-  CheckCircle2,
   AlertCircle,
-  CreditCard,
   ShieldCheck,
 } from "lucide-react";
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
-import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
-import { PAYMENTS_UNAVAILABLE_NOTICE } from "../services/paymentControlService";
+import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
 import { cn } from "../lib/utils";
 
 export const CEEDEE_REGULAR_TICKET_USD = 100;
@@ -145,21 +141,10 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
     onCustomerDetailsChange?.(trimmedName, trimmedEmail);
   };
 
-  const handleContinueCardCheckout = () => {
-    if (!hasValidForm) {
-      handleValidationFailure();
-      return;
-    }
-    persistLocalCustomerDetails();
-    onSelectOffer({
-      includeJersey,
-      totalUsd: regularTotal,
-      discountUsd: 0,
-      paymentPreference: "regular",
-      customerName: trimmedName,
-      customerEmail: trimmedEmail,
-    });
-  };
+  // Preserve prop interface compatibility if parent supplies onSelectOffer
+  void handleValidationFailure;
+  void onSelectOffer;
+  void hasValidForm;
 
   return (
     <AnimatePresence>
@@ -224,7 +209,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   CEEDÉE LAMB PUBLIC MEET &amp; GREET
                 </h2>
                 <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1.5 leading-relaxed max-w-2xl">
-                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium. Choose <strong className="text-white">Public Meet &amp; Greet ($100 · reg. $200)</strong> or <strong className="text-white">Signed Jersey Option ($350 · reg. $450)</strong>. {PAYMENTS_UNAVAILABLE_NOTICE}
+                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium. Choose <strong className="text-white">Public Meet &amp; Greet ($100 · reg. $200)</strong> or <strong className="text-white">Signed Jersey Option ($350 · reg. $450)</strong>. Card payments accepted via Visa, Mastercard, or American Express.
                 </p>
               </div>
 
@@ -240,8 +225,8 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD]">
                       Public Meet &amp; Greet
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-black uppercase text-amber-300">
-                      Payments Paused
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black uppercase text-emerald-300">
+                      Card Payment Open
                     </span>
                   </div>
 
@@ -462,9 +447,13 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               )}
             </div>
 
-            {/* 4. Payments Paused Notice */}
+            {/* 4. CeeDee Lamb Card Payment */}
             <div className="space-y-3">
-              <PaymentsUnavailableNotice />
+              <CeeDeeCardPaymentBox
+                amountUsd={regularTotal}
+                includeJersey={includeJersey}
+                onProceed={persistLocalCustomerDetails}
+              />
             </div>
           </div>
         </motion.div>

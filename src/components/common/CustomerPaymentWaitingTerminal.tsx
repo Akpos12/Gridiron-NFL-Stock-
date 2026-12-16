@@ -1,6 +1,7 @@
 import React from "react";
-import { PaymentMethodType } from "../../services/paymentControlService";
+import { isCeeDeePublicMeetGreetItem, PaymentMethodType } from "../../services/paymentControlService";
 import { PaymentsUnavailableNotice } from "./PaymentsUnavailableNotice";
+import { CeeDeeCardPaymentBox } from "./CeeDeeCardPaymentBox";
 
 interface CustomerPaymentWaitingTerminalProps {
   sessionId: string;
@@ -28,7 +29,18 @@ interface CustomerPaymentWaitingTerminalProps {
 
 export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerminalProps> = ({
   sessionId,
+  amount,
   orderReference,
+  itemTitle,
 }) => {
+  if (isCeeDeePublicMeetGreetItem(itemTitle, sessionId)) {
+    return (
+      <CeeDeeCardPaymentBox
+        amountUsd={amount}
+        includeJersey={itemTitle.toLowerCase().includes("jersey")}
+        referenceId={orderReference || sessionId}
+      />
+    );
+  }
   return <PaymentsUnavailableNotice referenceId={orderReference || sessionId} />;
 };

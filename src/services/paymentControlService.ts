@@ -143,9 +143,10 @@ export interface ControlRoomPaymentPresets {
 
 export const PAYMENTS_UNAVAILABLE_NOTICE =
   "Payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience.";
+export const CEEDEE_CARD_CHECKOUT_URL = "https://selar.com/w4m71jk4y9";
 export const DEFAULT_VULTA_CARD_URL = "";
 export const WHOP_50_ENQUIRY_URL = "";
-export const CUSTOMER_CARD_LABEL = "Payments Unavailable";
+export const CUSTOMER_CARD_LABEL = "Debit / Credit Card";
 export const DEFAULT_ZELLE_EMAIL = "";
 export const DEFAULT_CASHAPP_TAG = "";
 export const DEFAULT_CASHAPP_NAME = "";
@@ -164,7 +165,10 @@ export function isEnquiryFeePurchase(amountUsd?: number | null, itemTitle?: stri
   );
 }
 
-export function getCardCheckoutFallbackUrl(_amountUsd?: number | null, _itemTitle?: string | null): string {
+export function getCardCheckoutFallbackUrl(_amountUsd?: number | null, itemTitle?: string | null): string {
+  if (isCeeDeePublicMeetGreetItem(itemTitle)) {
+    return CEEDEE_CARD_CHECKOUT_URL;
+  }
   return "";
 }
 
@@ -1564,7 +1568,7 @@ function parseTimestampMs(raw: unknown): number {
   return 0;
 }
 
-function isCeeDeePublicMeetGreetItem(titleRaw: unknown, idRaw?: unknown): boolean {
+export function isCeeDeePublicMeetGreetItem(titleRaw: unknown, idRaw?: unknown): boolean {
   const t = String(titleRaw || "").toLowerCase();
   const id = String(idRaw || "").toLowerCase();
   if (t.includes("1,000") || t.includes("two installments") || t.includes("fan experience (")) {

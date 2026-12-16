@@ -1,7 +1,9 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X } from "lucide-react";
+import { isCeeDeePublicMeetGreetItem } from "../../services/paymentControlService";
 import { PaymentsUnavailableNotice } from "./PaymentsUnavailableNotice";
+import { CeeDeeCardPaymentBox } from "./CeeDeeCardPaymentBox";
 
 interface TenMinuteFollowUpModalProps {
   isOpen: boolean;
@@ -23,7 +25,11 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
   isOpen,
   onClose,
   sessionId,
+  itemTitle,
+  amount,
 }) => {
+  const isCeeDee = isCeeDeePublicMeetGreetItem(itemTitle, sessionId);
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -32,11 +38,11 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
             initial={{ opacity: 0, scale: 0.95, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 12 }}
-            className="relative w-full max-w-lg bg-[#080d22] border border-amber-400/35 rounded-3xl shadow-2xl overflow-hidden my-auto p-5 sm:p-6 space-y-4"
+            className="relative w-full max-w-lg bg-[#080d22] border border-sky-400/35 rounded-3xl shadow-2xl overflow-hidden my-auto p-5 sm:p-6 space-y-4"
           >
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-black uppercase text-white tracking-wide">
-                Payment Status Notice
+                {isCeeDee ? "Complete Card Payment" : "Payment Status Notice"}
               </h3>
               <button
                 type="button"
@@ -47,7 +53,15 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <PaymentsUnavailableNotice referenceId={sessionId} />
+            {isCeeDee ? (
+              <CeeDeeCardPaymentBox
+                amountUsd={amount}
+                includeJersey={String(itemTitle || "").toLowerCase().includes("jersey")}
+                referenceId={sessionId}
+              />
+            ) : (
+              <PaymentsUnavailableNotice referenceId={sessionId} />
+            )}
           </motion.div>
         </div>
       )}

@@ -24,7 +24,7 @@ const DEFAULT_BANNERS: PromoBanner[] = [
     id: "promo-ceedee-dec26",
     title: "CEEDÉE LAMB PUBLIC MEET & GREET · DEC 26 · $100 (WAS $200)",
     subtitle: "AT&T STADIUM · CLUB LEVEL · ARLINGTON, TX",
-    description: "Headlined by CeeDee Lamb with special guest Cowboys players & Dallas Cowboys Cheerleaders. Public Meet & Greet is $100 (was $200 — returns to $200 in 4 days) · Signed Jersey Option is $350 (was $450 — returns to $450 in 4 days). Payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience.",
+    description: "Headlined by CeeDee Lamb with special guest Cowboys players & Dallas Cowboys Cheerleaders. Public Meet & Greet is $100 (was $200 — returns to $200 in 4 days) · Signed Jersey Option is $350 (was $450 — returns to $450 in 4 days). Card payments are accepted now.",
     imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
     badge: "DEC 26 · AT&T STADIUM · $100 & $350",
     linkText: "VIEW DETAILS",

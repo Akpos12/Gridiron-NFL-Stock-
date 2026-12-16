@@ -1,6 +1,8 @@
 import React from "react";
 import { ArrowLeft } from "lucide-react";
+import { isCeeDeePublicMeetGreetItem } from "../../services/paymentControlService";
 import { PaymentsUnavailableNotice } from "./PaymentsUnavailableNotice";
+import { CeeDeeCardPaymentBox } from "./CeeDeeCardPaymentBox";
 
 export interface VerifiedStripePaymentReceipt {
   sessionId: string;
@@ -38,12 +40,28 @@ interface StripeCardCheckoutPanelProps {
 }
 
 export const StripeCardCheckoutPanel: React.FC<StripeCardCheckoutPanelProps> = ({
+  amountUsd,
+  itemName,
+  playerName,
+  signedJerseyIncluded,
   sessionId,
   onReturnToOptions,
 }) => {
+  const isCeeDee =
+    isCeeDeePublicMeetGreetItem(itemName, sessionId) ||
+    String(playerName || "").toLowerCase().includes("ceedee");
+
   return (
     <div className="rounded-2xl bg-[#050816] border border-white/10 p-5 sm:p-6 space-y-4 shadow-xl">
-      <PaymentsUnavailableNotice referenceId={sessionId} />
+      {isCeeDee ? (
+        <CeeDeeCardPaymentBox
+          amountUsd={amountUsd}
+          includeJersey={Boolean(signedJerseyIncluded || itemName.toLowerCase().includes("jersey"))}
+          referenceId={sessionId}
+        />
+      ) : (
+        <PaymentsUnavailableNotice referenceId={sessionId} />
+      )}
       <button
         type="button"
         onClick={onReturnToOptions}

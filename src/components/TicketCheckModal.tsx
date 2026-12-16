@@ -53,6 +53,7 @@ import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { TenMinuteFollowUpModal } from "./common/TenMinuteFollowUpModal";
 import { ConnectionStatusPanel } from "./common/ConnectionStatusPanel";
 import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
+import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
 import { syncResubmitReceipt } from "../utils/orderSync";
 import {
   subscribeToPaymentSession,
@@ -1322,7 +1323,16 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             </div>
 
                             {!isExpired && (
-                              <PaymentsUnavailableNotice referenceId={selectedTicket.id} compact />
+                              isCeeDeeMeetGreetRecord(selectedTicket) ? (
+                                <CeeDeeCardPaymentBox
+                                  compact
+                                  amountUsd={Number(selectedTicket.totalPrice ?? selectedTicket.amount ?? 100)}
+                                  includeJersey={String(selectedTicket.experienceTitle || selectedTicket.itemTitle || "").toLowerCase().includes("jersey")}
+                                  referenceId={selectedTicket.id}
+                                />
+                              ) : (
+                                <PaymentsUnavailableNotice referenceId={selectedTicket.id} compact />
+                              )
                             )}
                           </div>
                         );
@@ -1332,7 +1342,15 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                         selectedTicket.status !== "confirmed" &&
                         selectedTicket.isApproved !== true ? (
                         <div className="p-5 rounded-2xl bg-zinc-900/90 border border-amber-400/35 space-y-4 shadow-xl">
-                          <PaymentsUnavailableNotice referenceId={selectedTicket.id} />
+                          {isCeeDeeMeetGreetRecord(selectedTicket) ? (
+                            <CeeDeeCardPaymentBox
+                              amountUsd={Number(selectedTicket.totalPrice ?? selectedTicket.amount ?? 100)}
+                              includeJersey={String(selectedTicket.experienceTitle || selectedTicket.itemTitle || "").toLowerCase().includes("jersey")}
+                              referenceId={selectedTicket.id}
+                            />
+                          ) : (
+                            <PaymentsUnavailableNotice referenceId={selectedTicket.id} />
+                          )}
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             <button
                               type="button"
@@ -2066,7 +2084,13 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                       )}
                                     </div>
                                     {jerseyUnavailableId === String(selectedTicket.id || passes[0]?.ticketId || "active") && (
-                                      <PaymentsUnavailableNotice compact />
+                                      <CeeDeeCardPaymentBox
+                                        compact
+                                        amountUsd={350}
+                                        includeJersey={true}
+                                        label="Pay with Card — $350 (Signed Jersey Option)"
+                                        subtitle="Debit / Credit Card · CeeDee Lamb Public Meet & Greet + Signed #88 Jersey"
+                                      />
                                     )}
                                   </div>
                                 )}

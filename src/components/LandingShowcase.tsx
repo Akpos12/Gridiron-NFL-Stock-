@@ -14,11 +14,11 @@ import {
 } from "./common/KineticMotion";
 import type { LegalTabId } from "./LegalPoliciesModal";
 import {
+  CEEDEE_CARD_CHECKOUT_URL,
   findCustomerInquirySessions,
   getSavedGuestSessions,
   PaymentMethodType,
   PaymentSession,
-  PAYMENTS_UNAVAILABLE_NOTICE,
   SAVED_SESSIONS_EVENT,
 } from "../services/paymentControlService";
 
@@ -542,9 +542,14 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
         >
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 border-y border-white/[0.08] text-[15px] leading-[1.6] font-normal text-[#94A3B8]">
-            <span className="text-amber-300 font-semibold">
-              {PAYMENTS_UNAVAILABLE_NOTICE}
-            </span>
+            <a
+              href={CEEDEE_CARD_CHECKOUT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sky-300 hover:text-white font-semibold underline underline-offset-4 transition-colors"
+            >
+              Card payment open for CeeDee Lamb Experience ($100 · $350 Signed Jersey)
+            </a>
             <span>Off-field, club level. Game ticket not included.</span>
             <span>Full refund if the event does not happen.</span>
           </div>
@@ -1317,7 +1322,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#94A3B8] shrink-0 mt-1" />
-              <span>{PAYMENTS_UNAVAILABLE_NOTICE}</span>
+              <span>Card payments are accepted for the CeeDee Lamb Public Meet &amp; Greet; other store and enquiry checkouts remain temporarily paused.</span>
             </li>
           </ul>
 

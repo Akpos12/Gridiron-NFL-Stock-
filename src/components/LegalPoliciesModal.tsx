@@ -244,7 +244,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
                 <strong>1. Invitation Subjectivity:</strong> Every player meet-and-greet invitation request is subject to athlete availability, confirmed public or private hospitality events, venue security clearance, and authorized event arrangements. Submitting an initial request secures placement in our invitation coordination queue and triggers notifications when an upcoming invite becomes available.
               </p>
               <p>
-                <strong>2. Payment Availability Notice:</strong> Payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience.
+                <strong>2. Payment Availability Notice:</strong> Card payments are open for the CeeDee Lamb Public Meet &amp; Greet experience. For all other products and custom enquiries, payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience.
               </p>
               <p>
                 <strong>3. Conduct &amp; Credential Transferability:</strong> Issued passes are strictly non-transferable unless authorized by our concierge desk in advance.

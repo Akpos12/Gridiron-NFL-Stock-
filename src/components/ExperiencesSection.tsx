@@ -44,7 +44,8 @@ import { NFLImage } from "../utils/nflImages";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
-import { PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
+import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
+import { isCeeDeePublicMeetGreetItem, PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { PlayerInquiryModal } from "./PlayerInquiryModal";
@@ -2598,9 +2599,17 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         </div>
                       </div>
 
-                      {/* STEP 2: PAYMENTS UNAVAILABLE NOTICE */}
+                      {/* STEP 2: PAYMENT */}
                       <div className="space-y-4 pt-2">
-                        <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
+                        {isCeeDeePublicMeetGreetItem(selectedExp?.title, selectedExp?.id) ? (
+                          <CeeDeeCardPaymentBox
+                            amountUsd={finalInvoiceTotal}
+                            includeJersey={selectedExp?.title?.toLowerCase().includes("jersey")}
+                            referenceId={checkoutSessionId}
+                          />
+                        ) : (
+                          <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
+                        )}
                       </div>
 
                       <div className="pt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
@@ -2858,9 +2867,17 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       </div>
                     </div>
 
-                    {/* STEP 2: PAYMENTS UNAVAILABLE NOTICE */}
+                    {/* STEP 2: PAYMENT */}
                     <div className="space-y-4 pt-2">
-                      <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
+                      {isCeeDeePublicMeetGreetItem(selectedExp?.title, selectedExp?.id) ? (
+                        <CeeDeeCardPaymentBox
+                          amountUsd={finalInvoiceTotal}
+                          includeJersey={selectedExp?.title?.toLowerCase().includes("jersey")}
+                          referenceId={checkoutSessionId}
+                        />
+                      ) : (
+                        <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
+                      )}
                     </div>
 
                     <div className="pt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">

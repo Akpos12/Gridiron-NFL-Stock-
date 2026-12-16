@@ -34,6 +34,7 @@ import stadiumVipImg from "../assets/images/stadium_vip_hospitality_179482188468
 import { CHARITY_ALLOCATION } from "./common/GridironBrandMark";
 import { ConnectionStatusPanel } from "./common/ConnectionStatusPanel";
 import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
+import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import {
   findCustomerInquirySessions,
@@ -1251,13 +1252,13 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         <div className="min-w-0">
                           <span className="text-xs font-extrabold tracking-tight block">
                             {includeSignedJersey
-                              ? "All-In / Combined Package Selected ($450.00)"
-                              : "Upgrade to All-In / Combined Package ($450.00)"}
+                              ? `All-In / Combined Package Selected ($${CEEDEE_COMBINED_BUNDLE_USD.toFixed(2)})`
+                              : `Upgrade to All-In / Combined Package ($${CEEDEE_COMBINED_BUNDLE_USD.toFixed(2)})`}
                           </span>
                           <span className="text-[10px] text-zinc-400 block">
                             {includeSignedJersey
                               ? "Includes General Admission + CeeDee Lamb signed jersey + pro photo emailed after"
-                              : "Includes General Admission ($200) + CeeDee Lamb signed jersey + pro photo emailed after"}
+                              : `Includes General Admission ($${CEEDEE_REGULAR_TICKET_USD.toFixed(2)}) + CeeDee Lamb signed jersey + pro photo emailed after`}
                           </span>
                         </div>
                       </div>
@@ -1751,8 +1752,15 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 </>
               )}
 
-              {/* Payments Temporarily Unavailable Notice */}
-              <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
+              {isPublicCeeDeeMeetGreet ? (
+                <CeeDeeCardPaymentBox
+                  amountUsd={finalPrice}
+                  includeJersey={includeSignedJersey}
+                  referenceId={checkoutSessionId}
+                />
+              ) : (
+                <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
+              )}
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/5">
                 <button
