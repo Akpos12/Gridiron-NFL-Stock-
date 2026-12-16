@@ -11,6 +11,7 @@ import {
   SAVED_SESSIONS_EVENT,
   READ_MAIL_EVENT
 } from "../../services/paymentControlService";
+import { isOrderInvalidated } from "../../utils/ceedeeOrderInvalidation";
 
 interface GuestAlertItem {
   eventId: string;
@@ -125,7 +126,23 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
     const alerts: GuestAlertItem[] = [];
 
     (Object.values(liveSessions) as PaymentSession[]).forEach((session) => {
-      if (!session || session.status === "completed" || session.status === "cancelled") return;
+      if (!session || session.status === "cancelled" || isOrderInvalidated(session)) return;
+
+      if (session.status === "completed") {
+        const approvedId = `approved_ready:${session.id}:${session.updatedAt || session.createdAt || "done"}`;
+        if (!readSet.has(approvedId)) {
+          alerts.push({
+            eventId: approvedId,
+            sessionId: session.ticketCode || session.orderId || session.id,
+            kind: "details_ready",
+            title: "Pass Approved & Issued!",
+            preview: `Your pass for ${session.itemTitle || "CeeDee Lamb Meet & Greet"} has been approved. Click below to view and download your ticket.`,
+            method: session.paymentMethod,
+            createdAt: Number(session.updatedAt || session.createdAt || Date.now()),
+          });
+        }
+        return;
+      }
 
       if (Array.isArray(session.messages)) {
         session.messages
@@ -309,7 +326,11 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
                 onClick={() => handleOpen(activeToast)}
                 className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-md shrink-0"
               >
-                <span>Open Awaiting Details</span>
+                <span>
+                  {activeToast.eventId.startsWith("approved_ready:")
+                    ? "View Approved Pass"
+                    : "Open Awaiting Details"}
+                </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>

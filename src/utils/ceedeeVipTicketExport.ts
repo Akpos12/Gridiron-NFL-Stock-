@@ -18,9 +18,10 @@ export interface CeeDeeVipEventConfig {
 
 export interface CeeDeeVipSinglePass {
   ticketId: string;
-  passNumber: 1 | 2;
-  totalPasses: 2;
+  passNumber: number;
+  totalPasses: number;
   seatLabel: string;
+  verifyUrl?: string;
 }
 
 export const ALBERTO_CEEDEE_EVENT_DEFAULTS: CeeDeeVipEventConfig = {
@@ -51,38 +52,155 @@ export const ALBERTO_CEEDEE_PASSES: CeeDeeVipSinglePass[] = [
   },
 ];
 
-export const ALBERTO_VIP_INSTRUCTIONS: Array<{ title: string; detail: string }> = [
-  {
-    title: "2 Individual VIP Passes Included",
-    detail:
-      "Your order includes two separate ADMIT ONE passes (DAL-CD88-VIP-2026-AB01 and DAL-CD88-VIP-2026-AB02). Both guests should present their individual QR pass at check-in or arrive together under Liliana Reyna.",
-  },
-  {
-    title: "Arrival & VIP Check-In Window",
-    detail:
-      "Please arrive at AT&T Stadium — Club Level VIP Entrance (Arlington, TX) at 10:15 AM CST for priority credential check-in ahead of the 11:00 AM – 3:00 PM CST session.",
-  },
-  {
-    title: "Photo ID & QR Code Verification",
-    detail:
-      "Bring a valid government-issued photo ID matching Liliana Reyna along with both scannable QR codes (on your phone screen or printed PDF/PNG).",
-  },
-  {
-    title: "Meet & Greet Format & Inclusions",
-    detail:
-      "Each VIP Access pass grants priority queue entry for an in-person greeting with CeeDee Lamb (#88), an individual/duo photo opportunity, and an official signed 8×10 commemorative print.",
-  },
-  {
-    title: "AT&T Stadium Clear Bag Policy",
-    detail:
-      "NFL stadium security enforces the Clear Bag Policy (clear plastic bags no larger than 12\" × 6\" × 12\" or a small clutch up to 4.5\" × 6.5\").",
-  },
-  {
-    title: "VIP Concierge & Support",
-    detail:
-      "For gate updates or guest name adjustments prior to arrival, contact support@nflgridiron.company and reference Ticket ID DAL-CD88-VIP-2026-AB01 / AB02.",
-  },
-];
+export function buildCeeDeeVipInstructions(
+  config: CeeDeeVipEventConfig,
+  passes: CeeDeeVipSinglePass[]
+): Array<{ title: string; detail: string }> {
+  const holderName = config.customerName || "Valued Guest";
+  const idsText = passes.map((p) => p.ticketId).join(" and ");
+  const hasSignedJersey =
+    config.admission.toLowerCase().includes("jersey") ||
+    config.eventName.toLowerCase().includes("jersey");
+
+  return [
+    {
+      title:
+        passes.length > 1
+          ? `${passes.length} Individual VIP Passes Included`
+          : "Official Verified VIP Pass Included",
+      detail:
+        passes.length > 1
+          ? `Your order includes ${passes.length} separate ADMIT ONE passes (${idsText}). Both guests should present their individual QR pass at check-in or arrive together under ${holderName}.`
+          : `Your verified ADMIT ONE pass (${idsText}) is confirmed under ${holderName}. Present this digital pass or its printed PDF/PNG at the VIP check-in desk.`,
+    },
+    {
+      title: "Arrival & VIP Check-In Window",
+      detail: `Please arrive at ${config.venue} at 10:15 AM CST for priority credential check-in ahead of the ${config.eventTime.replace(/\s*\(VIP Check-In.*\)/i, "")} session.`,
+    },
+    {
+      title: "Photo ID & QR Code Verification",
+      detail: `Bring a valid government-issued photo ID matching ${holderName} along with your scannable QR code${passes.length > 1 ? "s" : ""} (on your phone screen or printed PDF/PNG).`,
+    },
+    {
+      title: "Meet & Greet Format & Inclusions",
+      detail: hasSignedJersey
+        ? "Your VIP Access pass grants priority entry for an in-person greeting with CeeDee Lamb (#88), a photo opportunity, an official signed 8×10 commemorative print, and your official autographed #88 Dallas Cowboys Jersey."
+        : "Your VIP Access pass grants priority entry for an in-person greeting with CeeDee Lamb (#88), an individual photo opportunity, and an official signed 8×10 commemorative print.",
+    },
+    {
+      title: "AT&T Stadium Clear Bag Policy",
+      detail:
+        'NFL stadium security enforces the Clear Bag Policy (clear plastic bags no larger than 12" × 6" × 12" or a small clutch up to 4.5" × 6.5").',
+    },
+    {
+      title: "VIP Concierge & Support",
+      detail: `For gate updates or guest details prior to arrival, contact support@nflgridiron.company and reference Ticket ID ${passes.map((p) => p.ticketId).join(" / ")}.`,
+    },
+  ];
+}
+
+export const ALBERTO_VIP_INSTRUCTIONS: Array<{ title: string; detail: string }> =
+  buildCeeDeeVipInstructions(ALBERTO_CEEDEE_EVENT_DEFAULTS, ALBERTO_CEEDEE_PASSES);
+
+export function buildCeeDeeVipConfigAndPassesFromOrder(
+  order: any,
+  originOverride?: string
+): {
+  config: CeeDeeVipEventConfig;
+  passes: CeeDeeVipSinglePass[];
+} {
+  const rawCode = String(
+    order?.ticketCode || order?.qrCode || order?.passCode || order?.orderId || order?.id || ""
+  ).trim();
+  const upperCode = rawCode.toUpperCase();
+  const rawName = String(
+    order?.buyerName || order?.passholderName || order?.senderName || order?.customerName || ""
+  ).trim();
+
+  const isLilianaLegacy =
+    order?.isCeeDeeAlbertoVip === true ||
+    upperCode.startsWith("DAL-CD88-VIP-2026-AB") ||
+    rawName.toLowerCase().includes("liliana reyna") ||
+    rawName.toLowerCase().includes("alberto benavidez");
+
+  if (isLilianaLegacy) {
+    const cleanName =
+      rawName && !rawName.toLowerCase().includes("alberto benavidez")
+        ? rawName
+        : ALBERTO_CEEDEE_EVENT_DEFAULTS.customerName;
+    return {
+      config: order?.customEventConfig || {
+        ...ALBERTO_CEEDEE_EVENT_DEFAULTS,
+        customerName: cleanName,
+        customerEmail: String(order?.buyerEmail || order?.userEmail || order?.customerEmail || ""),
+      },
+      passes: ALBERTO_CEEDEE_PASSES,
+    };
+  }
+
+  const origin =
+    originOverride ||
+    (typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : "https://www.nflgridiron.company");
+
+  const resolvedName =
+    rawName &&
+    !["customer", "guest", "vip guest", "valued fan"].includes(rawName.toLowerCase())
+      ? rawName
+      : "Verified VIP Guest";
+
+  const combinedTitle = [
+    order?.itemName,
+    order?.itemTitle,
+    order?.experienceTitle,
+    order?.gameName,
+    order?.inquiryObjective,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  const hasSignedJersey =
+    order?.signedJerseyIncluded === true ||
+    combinedTitle.includes("signed #88") ||
+    combinedTitle.includes("signed jersey") ||
+    Number(order?.amount || order?.totalAmount || order?.totalPrice || 0) >= 350;
+
+  const qty = Math.max(1, Math.min(4, Number(order?.quantity || order?.guestsCount || 1) || 1));
+  const primaryTicketId =
+    rawCode || `PASS-INQ-${String(order?.orderId || order?.id || "CD88VIP").slice(-8).toUpperCase()}`;
+
+  const config: CeeDeeVipEventConfig = order?.customEventConfig || {
+    customerName: resolvedName,
+    customerEmail: String(
+      order?.buyerEmail || order?.userEmail || order?.customerEmail || order?.messagingDetails || ""
+    ).trim(),
+    eventTitle: "VIP MEET & GREET EXPERIENCE",
+    eventName: hasSignedJersey
+      ? "An Exclusive Evening with CeeDee Lamb + Signed #88 Jersey"
+      : "An Exclusive Evening with CeeDee Lamb",
+    eventDate: ALBERTO_CEEDEE_EVENT_DEFAULTS.eventDate,
+    eventTime: ALBERTO_CEEDEE_EVENT_DEFAULTS.eventTime,
+    venue: ALBERTO_CEEDEE_EVENT_DEFAULTS.venue,
+    admission: hasSignedJersey ? "VIP ACCESS · #88 JERSEY" : "VIP ACCESS",
+    admitLabel: "ADMIT ONE",
+    customNote: "",
+  };
+
+  const passes: CeeDeeVipSinglePass[] = Array.from({ length: qty }, (_, idx) => {
+    const passCode = qty === 1 ? primaryTicketId : `${primaryTicketId}-${String(idx + 1).padStart(2, "0")}`;
+    return {
+      ticketId: passCode,
+      passNumber: idx + 1,
+      totalPasses: qty,
+      seatLabel: `AT&T Stadium · Pass ${idx + 1} of ${qty}`,
+      verifyUrl: `${origin}/?verifyTicket=${encodeURIComponent(passCode)}`,
+    };
+  });
+
+  return { config, passes };
+}
 
 export const CEEDEE_PLAYER_PHOTO_URL = "/assets/aistudio/IMG_1832_f33e4b9e.jpeg";
 export const NFL_SHIELD_LOGO_URL = "/nfl_logo.svg";
@@ -428,7 +546,13 @@ function drawSingleCeeDeeTicketOnCanvas(
   ctx.fillText("CUSTOMER NAME", bodyX + 24, boxY + 34);
 
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "700 34px 'Plus Jakarta Sans', Arial, sans-serif";
+  const maxNameWidth = Math.round(bodyMaxW * 0.56) - 42;
+  let nameFontPx = 34;
+  ctx.font = `700 ${nameFontPx}px 'Plus Jakarta Sans', Arial, sans-serif`;
+  while (ctx.measureText(config.customerName).width > maxNameWidth && nameFontPx > 20) {
+    nameFontPx -= 2;
+    ctx.font = `700 ${nameFontPx}px 'Plus Jakarta Sans', Arial, sans-serif`;
+  }
   ctx.fillText(config.customerName, bodyX + 24, boxY + 76);
 
   ctx.fillStyle = "#C4CED4";
@@ -571,7 +695,8 @@ function drawSingleCeeDeeTicketOnCanvas(
 export async function renderCeeDeeVipTicketDataUrl(
   mode: CeeDeeVipExportMode,
   config: CeeDeeVipEventConfig = ALBERTO_CEEDEE_EVENT_DEFAULTS,
-  originOverride?: string
+  originOverride?: string,
+  passesOverride?: CeeDeeVipSinglePass[]
 ): Promise<{ blob: Blob; blobUrl: string; dataUrl: string; filename: string }> {
   try {
     if (typeof document !== "undefined" && document.fonts?.ready) {
@@ -585,12 +710,14 @@ export async function renderCeeDeeVipTicketDataUrl(
       ? window.location.origin
       : "https://www.nflgridiron.company");
 
+  const activePasses = passesOverride && passesOverride.length > 0 ? passesOverride : ALBERTO_CEEDEE_PASSES;
+
   const passesToDraw =
     mode === "ticket_1"
-      ? [ALBERTO_CEEDEE_PASSES[0]]
-      : mode === "ticket_2"
-      ? [ALBERTO_CEEDEE_PASSES[1]]
-      : ALBERTO_CEEDEE_PASSES;
+      ? [activePasses[0]]
+      : mode === "ticket_2" && activePasses[1]
+      ? [activePasses[1]]
+      : activePasses;
 
   const width = 1860;
   const padding = 44;
@@ -600,7 +727,7 @@ export async function renderCeeDeeVipTicketDataUrl(
   const height =
     passesToDraw.length === 1
       ? padding * 2 + ticketH
-      : padding * 2 + ticketH * 2 + gap;
+      : padding * 2 + ticketH * passesToDraw.length + gap * (passesToDraw.length - 1);
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -619,7 +746,11 @@ export async function renderCeeDeeVipTicketDataUrl(
   const qrImgs = await Promise.all(
     passesToDraw.map(async (p) => {
       try {
-        const verifyUrl = `${origin}/?vipInvite=liliana_reyna&verifyTicket=${encodeURIComponent(p.ticketId)}`;
+        const verifyUrl =
+          p.verifyUrl ||
+          (p.ticketId.toUpperCase().startsWith("DAL-CD88-VIP-2026-AB")
+            ? `${origin}/?vipInvite=liliana_reyna&verifyTicket=${encodeURIComponent(p.ticketId)}`
+            : `${origin}/?verifyTicket=${encodeURIComponent(p.ticketId)}`);
         const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
           margin: 1,
           width: 480,
@@ -650,8 +781,11 @@ export async function renderCeeDeeVipTicketDataUrl(
   });
 
   const slug = config.customerName.trim().replace(/[^a-zA-Z0-9]+/g, "-") || "Liliana-Reyna";
+  const singleCode = passesToDraw[0]?.ticketId ? `-${passesToDraw[0].ticketId}` : "";
   const filename =
-    mode === "ticket_1"
+    passesToDraw.length === 1
+      ? `${slug}-CeeDee-Lamb-VIP-Ticket${singleCode}.png`
+      : mode === "ticket_1"
       ? `${slug}-CeeDee-Lamb-VIP-Ticket-1-of-2.png`
       : mode === "ticket_2"
       ? `${slug}-CeeDee-Lamb-VIP-Ticket-2-of-2.png`
@@ -672,9 +806,10 @@ export async function renderCeeDeeVipTicketDataUrl(
 
 export async function renderCeeDeeVipTicketPng(
   mode: CeeDeeVipExportMode,
-  config: CeeDeeVipEventConfig = ALBERTO_CEEDEE_EVENT_DEFAULTS
+  config: CeeDeeVipEventConfig = ALBERTO_CEEDEE_EVENT_DEFAULTS,
+  passesOverride?: CeeDeeVipSinglePass[]
 ) {
-  const result = await renderCeeDeeVipTicketDataUrl(mode, config);
+  const result = await renderCeeDeeVipTicketDataUrl(mode, config, undefined, passesOverride);
   triggerBlobDownload(result.blobUrl, result.filename);
   return result;
 }

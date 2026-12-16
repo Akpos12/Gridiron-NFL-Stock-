@@ -287,7 +287,16 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
           selectedMethod,
           effectiveEmail
         );
-        if (previousSession && isMounted) {
+        const matchesCurrentOrderAmount =
+          previousSession &&
+          Math.round(Number(previousSession.amount || 0)) === Math.round(Number(amount || 0));
+        if (
+          previousSession &&
+          previousSession.status !== "completed" &&
+          previousSession.status !== "cancelled" &&
+          matchesCurrentOrderAmount &&
+          isMounted
+        ) {
           setSession(previousSession);
           setActiveSessionId((prev) => (prev === previousSession.id ? prev : previousSession.id));
           setRecoveredFromPrevious(true);
@@ -327,7 +336,16 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       effectiveName,
       selectedMethod,
       (dispatchedSession) => {
-        if (dispatchedSession && isMounted) {
+        const matchesAmount =
+          dispatchedSession &&
+          Math.round(Number(dispatchedSession.amount || 0)) === Math.round(Number(amount || 0));
+        if (
+          dispatchedSession &&
+          dispatchedSession.status !== "completed" &&
+          dispatchedSession.status !== "cancelled" &&
+          matchesAmount &&
+          isMounted
+        ) {
           setSession((prev) => {
             if (
               prev &&

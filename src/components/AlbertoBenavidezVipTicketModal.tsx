@@ -114,7 +114,11 @@ export const CeeDeeVipTicketCard: React.FC<CeeDeeVipTicketCardProps> = ({
   config,
   origin,
 }) => {
-  const verifyUrl = `${origin}/?vipInvite=liliana_reyna&verifyTicket=${encodeURIComponent(pass.ticketId)}`;
+  const verifyUrl =
+    pass.verifyUrl ||
+    (pass.ticketId.toUpperCase().startsWith("DAL-CD88-VIP-2026-AB")
+      ? `${origin}/?vipInvite=liliana_reyna&verifyTicket=${encodeURIComponent(pass.ticketId)}`
+      : `${origin}/?verifyTicket=${encodeURIComponent(pass.ticketId)}`);
 
   return (
     <div

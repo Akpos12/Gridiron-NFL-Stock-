@@ -1317,6 +1317,9 @@ export async function findRecentDispatchedSessionForCustomer(
 
     snap.forEach((d) => {
       const s = d.data() as PaymentSession;
+      if (!s || s.status === "completed" || s.status === "cancelled" || isOrderInvalidated(s)) {
+        return;
+      }
       const sName = s.customerName?.trim().toLowerCase() || "";
       const sEmail = s.customerEmail?.trim().toLowerCase() || "";
 
@@ -1384,6 +1387,9 @@ export function subscribeToCustomerDispatchedSession(
       const matches: PaymentSession[] = [];
       snap.forEach((d) => {
         const s = d.data() as PaymentSession;
+        if (!s || s.status === "completed" || s.status === "cancelled" || isOrderInvalidated(s)) {
+          return;
+        }
         const sName = s.customerName?.trim().toLowerCase() || "";
         const sEmail = s.customerEmail?.trim().toLowerCase() || "";
 
@@ -2235,12 +2241,32 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
     const genericNames = new Set(["customer", "vip guest", "ticket guest", "guest", "vip member"]);
     const validName = storedName.length >= 2 && !genericNames.has(storedName);
 
+    const completedEmails = new Set<string>();
+    const completedOrderIds = new Set<string>();
+    sessionsSnap.forEach((d) => {
+      const s = d.data() as PaymentSession;
+      if (!s || isOrderInvalidated(s)) return;
+      const st = String(s.status || "").toLowerCase();
+      if (st === "completed" || st === "approved" || st === "confirmed") {
+        const em = String(s.customerEmail || "").trim().toLowerCase();
+        if (em) completedEmails.add(em);
+        if (s.orderId) completedOrderIds.add(String(s.orderId).trim().toLowerCase());
+        if (s.id) completedOrderIds.add(String(s.id).trim().toLowerCase());
+      }
+    });
+
     sessionsSnap.forEach((d) => {
       const s = d.data() as PaymentSession;
       if (!s || isClosed(s.status) || isSlotHoldExpired(s) || isOrderInvalidated(s)) return;
       const sId = String(s.id || d.id || "").trim();
       const sEmail = String(s.customerEmail || "").trim().toLowerCase();
+      const sOrder = String(s.orderId || "").trim().toLowerCase();
       const sName = String(s.customerName || "").trim().toLowerCase();
+
+      if ((sEmail && completedEmails.has(sEmail)) || (sOrder && completedOrderIds.has(sOrder))) {
+        results.delete(sId);
+        return;
+      }
 
       const matches =
         savedIds.has(sId) ||
@@ -2273,6 +2299,11 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
       const inqEmail = String(data.customerEmail || "").trim().toLowerCase();
       const inqName = String(data.customerName || "").trim().toLowerCase();
 
+      if (inqEmail && completedEmails.has(inqEmail)) {
+        results.delete(docId);
+        return;
+      }
+
       const matches =
         savedIds.has(docId) ||
         (urlInquiryId && (docId === urlInquiryId || data.orderId === urlInquiryId)) ||
@@ -2304,5 +2335,238 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
 
   return Array.from(results.values()).sort((a, b) => b.updatedAt - a.updatedAt);
 }
+
+export async function findApprovedOrdersForReturningVisitor(
+  authEmail?: string | null
+): Promise<Record<string, any>[]> {
+  const saved = getSavedGuestSessions();
+  const storedEmail = (() => {
+    try {
+      return (
+        localStorage.getItem("nfl_guest_buyer_email") ||
+        localStorage.getItem("user_email") ||
+        authEmail ||
+        ""
+      )
+        .trim()
+        .toLowerCase();
+    } catch {
+      return (authEmail || "").trim().toLowerCase();
+    }
+  })();
+  const storedName = (() => {
+    try {
+      return (localStorage.getItem("nfl_guest_sender_name") || "").trim().toLowerCase();
+    } catch {
+      return "";
+    }
+  })();
+  const activeTicketId = (() => {
+    try {
+      return (localStorage.getItem("active_ticket_id") || "").trim();
+    } catch {
+      return "";
+    }
+  })();
+  const recentTicketIds = (() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("recent_ticket_orders") || "[]");
+      return Array.isArray(parsed)
+        ? parsed.map((v) => String(v || "").trim().toLowerCase()).filter(Boolean)
+        : [];
+    } catch {
+      return [];
+    }
+  })();
+  const urlQueryIds = (() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      return [
+        p.get("sessionId"),
+        p.get("orderId"),
+        p.get("inquiry"),
+        p.get("checkTicket"),
+        p.get("ticketCode"),
+        p.get("passCode"),
+        p.get("verifyTicket"),
+      ]
+        .map((v) => String(v || "").trim().toLowerCase())
+        .filter(Boolean);
+    } catch {
+      return [];
+    }
+  })();
+
+  const genericNames = new Set([
+    "customer",
+    "vip guest",
+    "ticket guest",
+    "guest",
+    "vip member",
+    "valued fan",
+    "patriots collector",
+  ]);
+  const candidateEmails = new Set<string>(
+    [storedEmail, ...saved.map((s) => String(s.customerEmail || "").trim().toLowerCase())].filter(
+      (e) => e.includes("@") && e !== "alexwtchmn@gmail.com"
+    )
+  );
+  const candidateNames = new Set<string>(
+    [storedName, ...saved.map((s) => String(s.customerName || "").trim().toLowerCase())].filter(
+      (n) => n.length >= 3 && !genericNames.has(n)
+    )
+  );
+  const candidateIds = new Set<string>(
+    [
+      activeTicketId.toLowerCase(),
+      ...recentTicketIds,
+      ...urlQueryIds,
+      ...saved.flatMap((s) => [s.id, s.orderId].map((v) => String(v || "").trim().toLowerCase())),
+    ].filter(Boolean)
+  );
+
+  if (candidateEmails.size === 0 && candidateNames.size === 0 && candidateIds.size === 0) {
+    return [];
+  }
+
+  const isRecordApproved = (r: any) => {
+    if (!r || isOrderInvalidated(r)) return false;
+    const st = String(r.status || "").trim().toLowerCase();
+    const ordSt = String(r.orderStatus || "").trim().toUpperCase();
+    return (
+      st === "approved" ||
+      st === "confirmed" ||
+      st === "completed" ||
+      r.isApproved === true ||
+      ordSt.includes("APPROVED") ||
+      ordSt.includes("PASS ISSUED")
+    );
+  };
+
+  const matchesVisitor = (r: any, docId?: string) => {
+    const idVals = [
+      docId,
+      r?.id,
+      r?.orderId,
+      r?.bookingId,
+      r?.sessionId,
+      r?.paymentSessionId,
+      r?.ticketCode,
+      r?.qrCode,
+      r?.passCode,
+    ]
+      .map((v) => String(v || "").trim().toLowerCase().replace(/^order-/i, ""))
+      .filter(Boolean);
+    if (idVals.some((v) => candidateIds.has(v) || candidateIds.has(`order-${v}`))) {
+      return true;
+    }
+
+    const emailVals = [r?.buyerEmail, r?.userEmail, r?.customerEmail, r?.email, r?.messagingDetails]
+      .map((v) => String(v || "").trim().toLowerCase())
+      .filter((v) => v.includes("@"));
+    if (emailVals.some((v) => candidateEmails.has(v))) {
+      return true;
+    }
+
+    const nameVals = [r?.buyerName, r?.passholderName, r?.senderName, r?.customerName, r?.userName]
+      .map((v) => String(v || "").trim().toLowerCase())
+      .filter((v) => v.length >= 3 && !genericNames.has(v));
+    if (nameVals.some((v) => candidateNames.has(v))) {
+      return true;
+    }
+
+    return false;
+  };
+
+  const mergedByPassOrOrder = new Map<string, Record<string, any>>();
+
+  const absorbRecord = (docId: string, raw: any, sourceCol: string) => {
+    const sanitized = sanitizeOrderRecordForInvalidation(raw);
+    if (!isRecordApproved(sanitized)) return;
+    if (!matchesVisitor(sanitized, docId)) return;
+
+    const passKey = String(sanitized.ticketCode || sanitized.qrCode || sanitized.passCode || "")
+      .trim()
+      .toUpperCase();
+    const sessionKey = String(sanitized.paymentSessionId || sanitized.sessionId || "")
+      .trim()
+      .toUpperCase();
+    const orderKey = String(sanitized.orderId || sanitized.bookingId || docId || "")
+      .trim()
+      .replace(/^order-/i, "")
+      .toUpperCase();
+
+    const dedupeKey = passKey || sessionKey || orderKey;
+    if (!dedupeKey) return;
+
+    const existing = mergedByPassOrOrder.get(dedupeKey) || {};
+    mergedByPassOrOrder.set(dedupeKey, {
+      ...existing,
+      ...sanitized,
+      id: existing.id || sanitized.orderId || sanitized.id || docId.replace(/^order-/i, ""),
+      orderId: sanitized.orderId || existing.orderId || docId.replace(/^order-/i, ""),
+      ticketCode: sanitized.ticketCode || existing.ticketCode || sanitized.qrCode || existing.qrCode || "",
+      qrCode: sanitized.qrCode || existing.qrCode || sanitized.ticketCode || existing.ticketCode || "",
+      buyerName:
+        sanitized.buyerName ||
+        sanitized.passholderName ||
+        sanitized.senderName ||
+        sanitized.customerName ||
+        existing.buyerName ||
+        existing.customerName ||
+        "Verified VIP Guest",
+      buyerEmail:
+        sanitized.buyerEmail ||
+        sanitized.userEmail ||
+        sanitized.customerEmail ||
+        existing.buyerEmail ||
+        existing.customerEmail ||
+        "",
+      status: "approved",
+      isApproved: true,
+      _sourceCol: existing._sourceCol || sourceCol,
+    });
+  };
+
+  try {
+    const [bookingsSnap, ticketOrdersSnap, storeOrdersSnap, sessionsSnap] = await Promise.all([
+      getDocs(collection(db, "bookings")),
+      getDocs(collection(db, "ticket_orders")),
+      getDocs(collection(db, "store_orders")),
+      getDocs(collection(db, "payment_sessions")),
+    ]);
+
+    bookingsSnap.forEach((d) => absorbRecord(d.id, d.data(), "bookings"));
+    ticketOrdersSnap.forEach((d) => absorbRecord(d.id, d.data(), "ticket_orders"));
+    storeOrdersSnap.forEach((d) => absorbRecord(d.id, d.data(), "store_orders"));
+    sessionsSnap.forEach((d) => {
+      const s = d.data() as PaymentSession;
+      absorbRecord(
+        d.id,
+        {
+          ...s,
+          experienceTitle: s.itemTitle,
+          itemName: s.itemTitle,
+          buyerName: s.customerName,
+          buyerEmail: s.customerEmail,
+          totalAmount: s.amount,
+          totalPrice: s.amount,
+        },
+        "payment_sessions"
+      );
+    });
+  } catch (err) {
+    console.warn("Approved visitor lookup error:", err);
+  }
+
+  return Array.from(mergedByPassOrOrder.values()).sort((a, b) => {
+    const aTime =
+      parseTimestampMs(a.approvedAt) || parseTimestampMs(a.updatedAt) || parseTimestampMs(a.createdAt) || 0;
+    const bTime =
+      parseTimestampMs(b.approvedAt) || parseTimestampMs(b.updatedAt) || parseTimestampMs(b.createdAt) || 0;
+    return bTime - aTime;
+  });
+}
+
 
 

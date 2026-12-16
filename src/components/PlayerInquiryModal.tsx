@@ -297,7 +297,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         .then((matches) => {
           const openMatches = matches.filter((m) => m.status !== "completed");
           setMatchedExistingSessions(openMatches);
-          if (canStartOnPayment && openMatches.length > 0) {
+          if (canStartOnPayment && openMatches.length > 0 && !wantsJerseyTier) {
             const top = openMatches[0];
             if (
               top.status === "details_provided" ||

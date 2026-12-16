@@ -117,11 +117,13 @@ import { AlbertoBenavidezVipTicketModal } from "./components/AlbertoBenavidezVip
 import { GuestMailNotifier } from "./components/common/GuestMailNotifier";
 import { CharityPage } from "./components/CharityPage";
 import { InquiryP2PPopupModal } from "./components/common/InquiryP2PPopupModal";
+import { ApprovedPassWelcomeModal } from "./components/ApprovedPassWelcomeModal";
 import {
   getSavedGuestSessions,
   subscribeToAwaitingPaymentSessions,
   playGuestNotificationChime,
   findVisitorInquiriesForP2PPopup,
+  findApprovedOrdersForReturningVisitor,
   VisitorInquiryNoticeRecord,
   PaymentSession,
   PaymentMethodType,
@@ -4230,6 +4232,8 @@ export default function App() {
   const [returningP2PInquiry, setReturningP2PInquiry] = useState<VisitorInquiryNoticeRecord | null>(null);
   const [showReturningP2PPopup, setShowReturningP2PPopup] = useState(false);
   const [checkedReturningP2PPopup, setCheckedReturningP2PPopup] = useState(false);
+  const [approvedVisitorOrders, setApprovedVisitorOrders] = useState<Record<string, any>[]>([]);
+  const [showApprovedPassModal, setShowApprovedPassModal] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const portfolioRef = useRef<any[]>([]);
 
@@ -4284,23 +4288,74 @@ export default function App() {
     }
   }, []);
 
-  // Show returning-inquiry P2P popup once per session when someone with an open inquiry visits the site
+  // Show approved pass + upgraded ticket immediately whenever a returning customer with an approved order opens the site again
   useEffect(() => {
     let cancelled = false;
-    let seenAlready = false;
-    try {
-      seenAlready = sessionStorage.getItem("nfl_p2p_inquiry_popup_seen_v1") === "1";
-    } catch {
-      seenAlready = false;
-    }
-
-    if (seenAlready) {
+    if (user?.email === "alexwtchmn@gmail.com") {
+      setShowApprovedPassModal(false);
+      setApprovedVisitorOrders([]);
       setCheckedReturningP2PPopup(true);
       return;
     }
 
-    findVisitorInquiriesForP2PPopup(user?.email)
-      .then((list) => {
+    const params = (() => {
+      try {
+        return new URLSearchParams(window.location.search);
+      } catch {
+        return new URLSearchParams();
+      }
+    })();
+    const vipInviteParam = (
+      params.get("vipInvite") ||
+      params.get("vipTicket") ||
+      params.get("invitation") ||
+      ""
+    ).toLowerCase();
+    const verifyCodeParam = (
+      params.get("verifyTicket") ||
+      params.get("ticketCode") ||
+      params.get("passCode") ||
+      ""
+    ).toUpperCase();
+    const hasExplicitUrlModal =
+      vipInviteParam.includes("jayne") ||
+      vipInviteParam.includes("liliana") ||
+      vipInviteParam.includes("reyna") ||
+      vipInviteParam.includes("alberto") ||
+      vipInviteParam.includes("ceedee") ||
+      verifyCodeParam.length > 0;
+
+    const runReturningCheck = async () => {
+      try {
+        const approved = await findApprovedOrdersForReturningVisitor(user?.email);
+        if (cancelled) return;
+        if (approved.length > 0 && !hasExplicitUrlModal) {
+          setApprovedVisitorOrders(approved);
+          setShowApprovedPassModal(true);
+          setShowReturningP2PPopup(false);
+          setCheckedReturningP2PPopup(true);
+          return;
+        }
+      } catch {
+        // Fallback cleanly to standard open inquiry check
+      }
+
+      if (cancelled) return;
+
+      let seenAlready = false;
+      try {
+        seenAlready = sessionStorage.getItem("nfl_p2p_inquiry_popup_seen_v1") === "1";
+      } catch {
+        seenAlready = false;
+      }
+
+      if (seenAlready) {
+        setCheckedReturningP2PPopup(true);
+        return;
+      }
+
+      try {
+        const list = await findVisitorInquiriesForP2PPopup(user?.email);
         if (cancelled) return;
         if (list.length > 0) {
           setReturningP2PInquiry(list[0]);
@@ -4310,15 +4365,59 @@ export default function App() {
           } catch {}
         }
         setCheckedReturningP2PPopup(true);
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setCheckedReturningP2PPopup(true);
-      });
+      }
+    };
+
+    runReturningCheck();
 
     return () => {
       cancelled = true;
     };
   }, [user?.email]);
+
+  const handleRequestSignedJerseyP2P = (order: Record<string, any>) => {
+    const holderName = String(
+      order?.buyerName ||
+        order?.passholderName ||
+        order?.senderName ||
+        order?.customerName ||
+        ""
+    ).trim();
+    const holderEmail = String(
+      order?.buyerEmail || order?.userEmail || order?.customerEmail || ""
+    ).trim();
+    if (holderName) {
+      try {
+        localStorage.setItem("nfl_guest_sender_name", holderName);
+      } catch {}
+    }
+    if (holderEmail.includes("@")) {
+      try {
+        localStorage.setItem("nfl_guest_buyer_email", holderEmail);
+      } catch {}
+    }
+    setShowApprovedPassModal(false);
+    setShowTicketCheckModal(false);
+    setDeepLinkExp({
+      id: "promo-player-inquiry",
+      prefill: {
+        playerName: "CeeDee Lamb",
+        teamId: "DAL",
+        objective: "Public Meet & Greet + Signed Jersey — December 26th ($350 · reg. $450)",
+        fullName: holderName || undefined,
+        email: holderEmail.includes("@") ? holderEmail : undefined,
+        skipToPayment: Boolean(holderName && holderEmail.includes("@")),
+      },
+      nonce: Date.now(),
+    });
+    if (currentPath === "/charity") {
+      navigateToPath("/");
+    }
+    setActiveTab("experiences");
+    setDismissedHero(true);
+  };
   
   const socketRef = useRef<WebSocket | null>(null);
 
@@ -7221,6 +7320,7 @@ export default function App() {
         isOpen={showTicketCheckModal}
         onClose={() => setShowTicketCheckModal(false)}
         initialSearchQuery={ticketCheckInitialQuery}
+        onRequestSignedJerseyP2P={handleRequestSignedJerseyP2P}
         onOpenLiveChat={(emailOrOrderId) => {
           setTrackedInquiry(null);
           setEmailInquiries(null);
@@ -7314,7 +7414,19 @@ export default function App() {
         </div>
       )}
 
-      {/* Returning-Inquiry Notice Pop-Up (Directs prior inquirers to Card Checkout) */}
+      {/* Immediate Returning-Buyer Approved Pass Welcome + Ticket + Signed Jersey P2P Upsell */}
+      <ApprovedPassWelcomeModal
+        isOpen={showApprovedPassModal && approvedVisitorOrders.length > 0}
+        orders={approvedVisitorOrders}
+        onClose={() => setShowApprovedPassModal(false)}
+        onOpenTicketPortal={(q) => {
+          setTicketCheckInitialQuery(q);
+          setShowTicketCheckModal(true);
+        }}
+        onRequestSignedJerseyP2P={handleRequestSignedJerseyP2P}
+      />
+
+      {/* Returning-Inquiry Notice Pop-Up (Directs prior inquirers to P2P Payment) */}
       <InquiryP2PPopupModal
         isOpen={showReturningP2PPopup && Boolean(returningP2PInquiry)}
         inquiry={returningP2PInquiry}

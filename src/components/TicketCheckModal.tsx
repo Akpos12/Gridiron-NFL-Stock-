@@ -40,11 +40,14 @@ import {
 } from "./JayneWelageVipTicketModal";
 import {
   AlbertoBenavidezVipTicketModal,
-  ALBERTO_BENAVIDEZ_TICKET_RECORDS
+  ALBERTO_BENAVIDEZ_TICKET_RECORDS,
+  CeeDeeVipTicketCard
 } from "./AlbertoBenavidezVipTicketModal";
 import {
   CEEDEE_PLAYER_PHOTO_URL,
-  renderCeeDeeVipTicketPng
+  renderCeeDeeVipTicketPng,
+  buildCeeDeeVipConfigAndPassesFromOrder,
+  buildCeeDeeVipInstructions
 } from "../utils/ceedeeVipTicketExport";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { TenMinuteFollowUpModal } from "./common/TenMinuteFollowUpModal";
@@ -71,6 +74,7 @@ import {
 import {
   buildInvalidatedDeletedOrderMatch,
   CEEDEE_INVALIDATED_REASON,
+  isCeeDeeMeetGreetRecord,
   isOrderInvalidated,
   sanitizeOrderRecordForInvalidation,
 } from "../utils/ceedeeOrderInvalidation";
@@ -82,6 +86,7 @@ interface TicketCheckModalProps {
   onClose: () => void;
   initialSearchQuery?: string;
   onOpenLiveChat?: (contextId?: string) => void;
+  onRequestSignedJerseyP2P?: (order: Record<string, any>) => void;
 }
 
 export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
@@ -89,6 +94,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
   onClose,
   initialSearchQuery = "",
   onOpenLiveChat,
+  onRequestSignedJerseyP2P,
 }) => {
   const paymentAvail = usePaymentAvailability();
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
@@ -650,6 +656,9 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                 d.id,
                 data.id,
                 data.orderId,
+                data.ticketCode,
+                data.qrCode,
+                data.passCode,
                 data.customerEmail,
                 data.buyerEmail,
                 data.userEmail,
@@ -670,11 +679,41 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         }
       }
 
-      const items = Array.from(resultsMap.values())
-        .map((item) => sanitizeOrderRecordForInvalidation(item))
-        .sort(
-          (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-        );
+      // Collapse duplicate order documents that share the exact same issued ticketCode / qrCode (e.g. Michael Kast)
+      const dedupedByPass = new Map<string, any>();
+      Array.from(resultsMap.values()).forEach((rawItem) => {
+        const sanitized = sanitizeOrderRecordForInvalidation(rawItem);
+        const passKey = String(sanitized.ticketCode || sanitized.qrCode || sanitized.passCode || "")
+          .trim()
+          .toUpperCase();
+        const mapKey = passKey || String(sanitized.orderId || sanitized.id || Math.random());
+        const existing = dedupedByPass.get(mapKey);
+        if (!existing) {
+          dedupedByPass.set(mapKey, sanitized);
+        } else {
+          const mergedImgs = Array.from(
+            new Set([
+              ...(Array.isArray(existing.receiptImages) ? existing.receiptImages : []),
+              ...(Array.isArray(sanitized.receiptImages) ? sanitized.receiptImages : []),
+              ...(existing.receiptImage ? [existing.receiptImage] : []),
+              ...(sanitized.receiptImage ? [sanitized.receiptImage] : []),
+            ].filter(Boolean))
+          );
+          dedupedByPass.set(mapKey, {
+            ...existing,
+            ...sanitized,
+            id: existing.id || sanitized.id,
+            orderId: existing.orderId || sanitized.orderId,
+            receiptImage: mergedImgs[0] || "",
+            receiptImageUrl: mergedImgs[0] || "",
+            receiptImages: mergedImgs,
+          });
+        }
+      });
+
+      const items = Array.from(dedupedByPass.values()).sort(
+        (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      );
 
       setTickets(items);
       if (items.length > 0) {
@@ -2158,6 +2197,89 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           </div>
                         )}
 
+                        {!isAlbertoVip &&
+                          !isOrderInvalidated(selectedTicket) &&
+                          selectedTicket.status !== "invalidated" &&
+                          isCeeDeeMeetGreetRecord(selectedTicket) &&
+                          (selectedTicket.status === "approved" ||
+                            selectedTicket.status === "confirmed" ||
+                            selectedTicket.status === "completed" ||
+                            selectedTicket.isApproved === true) && (() => {
+                            const originStr =
+                              typeof window !== "undefined" && window.location.origin
+                                ? window.location.origin
+                                : "https://www.nflgridiron.company";
+                            const { config, passes } = buildCeeDeeVipConfigAndPassesFromOrder(selectedTicket, originStr);
+                            const instructions = buildCeeDeeVipInstructions(config, passes);
+                            const hasSignedJerseyAlready = /signed jersey/i.test(
+                              `${selectedTicket.itemName || ""} ${selectedTicket.experienceTitle || ""} ${selectedTicket.tier || ""}`
+                            );
+                            return (
+                              <div className="mt-5 space-y-4">
+                                <div className="space-y-4">
+                                  {passes.map((singlePass) => (
+                                    <CeeDeeVipTicketCard
+                                      key={singlePass.ticketId}
+                                      pass={singlePass}
+                                      config={config}
+                                      origin={originStr}
+                                    />
+                                  ))}
+                                </div>
+
+                                <div className="rounded-2xl bg-[#041E42]/35 border border-[#C4CED4]/30 p-4 space-y-3">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+                                      <Ticket className="w-3.5 h-3.5 text-[#C4CED4]" />
+                                      Event Check-In &amp; Arrival Instructions
+                                    </span>
+                                    <span className="text-[11px] font-mono text-[#C4CED4]">
+                                      {passes[0]?.ticketId}
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    {instructions.map((inst, idx) => (
+                                      <div
+                                        key={inst.title}
+                                        className="p-3 rounded-xl bg-[#020B1A]/85 border border-white/10 space-y-1"
+                                      >
+                                        <p className="text-[11px] font-bold uppercase tracking-wide text-white">
+                                          {idx + 1}. {inst.title}
+                                        </p>
+                                        <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
+                                          {inst.detail}
+                                        </p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                {!hasSignedJerseyAlready && onRequestSignedJerseyP2P && (
+                                  <div className="rounded-2xl bg-gradient-to-r from-[#06183A] via-[#041E42] to-[#08152E] border border-sky-400/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div className="space-y-1">
+                                      <p className="text-xs font-black uppercase tracking-wider text-white">
+                                        Would you love a CeeDee Lamb #88 Signed Jersey ($350)?
+                                      </p>
+                                      <p className="text-[11px] text-[#CBD5E1]">
+                                        Card payments are temporarily unavailable — choose Yes to add the signed jersey and complete payment directly via P2P (Cash App: $janvel123 · Janelle Velenchenko).
+                                      </p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onClose();
+                                        onRequestSignedJerseyP2P(selectedTicket);
+                                      }}
+                                      className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold uppercase text-[11px] tracking-wider shrink-0 cursor-pointer shadow-lg"
+                                    >
+                                      Yes — Add Signed Jersey (Pay via P2P)
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
+
                         {isWinknocaCard && (
                           <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#041E42]/75 via-[#061329] to-zinc-950 border border-[#C4CED4]/35 flex flex-col sm:flex-row items-center gap-5">
                             <div className="w-40 sm:w-44 aspect-[2/3] rounded-2xl overflow-hidden border-2 border-[#C4CED4]/60 shadow-2xl shrink-0 bg-[#030712]">
@@ -2607,6 +2729,39 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             <span>Download Card (JPG)</span>
                           </a>
                         )}
+
+                        {!(
+                          selectedTicket.isCeeDeeAlbertoVip ||
+                          String(selectedTicket.ticketCode || "").toUpperCase().startsWith("DAL-CD88-VIP-2026-AB") ||
+                          selectedTicket.buyerName?.toLowerCase().includes("reyna") ||
+                          selectedTicket.buyerName?.toLowerCase().includes("benavidez")
+                        ) &&
+                          !isOrderInvalidated(selectedTicket) &&
+                          selectedTicket.status !== "invalidated" &&
+                          isCeeDeeMeetGreetRecord(selectedTicket) &&
+                          (selectedTicket.status === "approved" ||
+                            selectedTicket.status === "confirmed" ||
+                            selectedTicket.status === "completed" ||
+                            selectedTicket.isApproved === true) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const originStr =
+                                  typeof window !== "undefined" && window.location.origin
+                                    ? window.location.origin
+                                    : "https://www.nflgridiron.company";
+                                const { config, passes } = buildCeeDeeVipConfigAndPassesFromOrder(
+                                  selectedTicket,
+                                  originStr
+                                );
+                                renderCeeDeeVipTicketPng("both", config, passes);
+                              }}
+                              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#E2E8F0] to-[#94A3B8] text-[#041E42] hover:brightness-105 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer"
+                            >
+                              <Download className="w-4 h-4" />
+                              <span>Download Ticket (PNG)</span>
+                            </button>
+                          )}
 
                         <button
                           type="button"
