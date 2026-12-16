@@ -84,8 +84,8 @@ interface TicketCheckoutModalProps {
 }
 
 export const OFFICIAL_PAYMENT_CHANNELS = {
-  card: {
-    label: "Debit / Credit Card",
+  cashapp: {
+    label: "Cash App ($janvel123)",
     discountPercent: 0
   }
 };
@@ -109,16 +109,9 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
   const [selectedTier, setSelectedTier] = useState<"general" | "lower_bowl" | "club" | "vip" | "season_pass" | "sideline_pass">(initialTier);
   const [quantity, setQuantity] = useState(1);
   const [sidelinePassCount, setSidelinePassCount] = useState<number>(0);
-  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("onramp");
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("cashapp");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (paymentTab !== "onramp") {
-      setPaymentTab("onramp");
-    }
-  }, [isOpen, paymentTab]);
   
   // Split Price / Payment Plan States
   const [splitMode, setSplitMode] = useState<"full" | "split_2" | "split_4" | "group">("full");
@@ -501,7 +494,7 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
       const resolvedRef =
         overrideProof?.ref?.trim() ||
         paymentRef ||
-        (splitMode !== "full" ? `Split Payment (1 of ${currentSplit.installmentsCount})` : "CARD_PAYMENT_SUBMITTED");
+        (splitMode !== "full" ? `Split Payment (1 of ${currentSplit.installmentsCount})` : `${paymentTab.toUpperCase()}_PAYMENT_SUBMITTED`);
       await persistTicketOrderRecord(paymentTab, resolvedRef, activeReceipts, false);
     } catch (err: any) {
       console.error("Ticket/Pass purchase dispatch error:", err);
@@ -1608,10 +1601,10 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                   </div>
 
                   <div>
-                    <span className="block text-[8px] font-black uppercase text-zinc-500 mb-1">PAYMENT REF / CONFIRMATION ID</span>
+                    <span className="block text-[8px] font-black uppercase text-zinc-500 mb-1">CASH APP SENDER TAG / CONFIRMATION ID</span>
                     <input
                       type="text"
-                      placeholder="e.g. Card Confirmation # or Receipt ID"
+                      placeholder="e.g. Your $Cashtag or Cash App Confirmation ID"
                       value={paymentRef}
                       onChange={(e) => setPaymentRef(e.target.value)}
                       className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono font-bold text-white focus:outline-none focus:border-blue-500 uppercase"
@@ -1620,33 +1613,22 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                 </div>
               </div>
 
-              {/* Step 4: Payment Rail (Disguised Card Checkout) */}
+              {/* Step 4: Verified Vendor Cash App Only */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <label className="block text-[10px] font-black uppercase tracking-widest text-zinc-300">
-                    4. PAYMENT METHOD
+                    4. VENDOR CASH APP ONLY (CARDS TEMPORARILY DOWN)
                   </label>
                   <span className="text-[9px] font-black uppercase text-emerald-400 flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" /> CONCIERGE VERIFIED
+                    <ShieldCheck className="w-3 h-3" /> VERIFIED VENDOR CASH APP
                   </span>
                 </div>
 
-                {/* Single Debit / Credit Card Active Card */}
-                <div className="p-3.5 rounded-xl bg-white text-black border border-white shadow-md flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <CreditCard className="w-4 h-4 text-black shrink-0" />
-                    <div>
-                      <span className="text-[11px] font-black uppercase tracking-wider block">
-                        DEBIT / CREDIT CARD
-                      </span>
-                      <span className="text-[10px] text-zinc-600 font-semibold">
-                        Visa, Mastercard &amp; American Express
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-tighter bg-emerald-600 text-white shrink-0">
-                    ACTIVE
-                  </span>
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-zinc-200 leading-relaxed">
+                  <strong className="text-amber-300 uppercase tracking-wider text-[10px] block mb-0.5">
+                    High Purchase Demand Notice
+                  </strong>
+                  Card payments are temporarily down due to many people trying to make a purchase — only verified vendor Cash App (<strong className="text-white">$janvel123 · Janelle Velenchenko</strong>) is currently working. Drop your receipt screenshot below right after payment.
                 </div>
 
                 {/* Selected Payment Details Display */}
@@ -1664,14 +1646,15 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                       </div>
                     </div>
                     <span className="text-[9px] font-mono uppercase bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded font-bold">
-                      CARD CHECKOUT ACTIVE
+                      CASH APP ($janvel123) ACTIVE
                     </span>
                   </div>
 
                   <CustomerPaymentWaitingTerminal
-                    key={`${checkoutSessionId}-onramp`}
+                    key={`${checkoutSessionId}-cashapp`}
                     sessionId={checkoutSessionId}
-                    selectedMethod="onramp"
+                    selectedMethod="cashapp"
+                    onSwitchToMethod={() => setPaymentTab("cashapp")}
                     amount={currentSplit.dueToday}
                     orderReference={checkoutSessionId}
                     customerName={buyerName}
@@ -1720,31 +1703,29 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                 </div>
               )}
 
-              {/* Payment Receipt Uploader (Revealed when customer clicks I Have Made the Payment or already attached) */}
-              {(showReceiptPrompt || paymentReceiptUrls.length > 0 || Boolean(paymentReceiptUrl)) && (
-                <div className="space-y-3">
-                  <div className="pt-2">
-                    <PaymentReceiptUploader
-                      maxFiles={1}
-                      value={paymentReceiptUrl}
-                      values={paymentReceiptUrls}
-                      onChange={(dataUrl) => {
-                        setPaymentReceiptUrl(dataUrl);
-                        if (!dataUrl) setPaymentReceiptUrls([]);
-                        else setFormError(null);
+              {/* Payment Receipt Uploader (Always visible so customer can drop receipt after payment) */}
+              <div className="space-y-3">
+                <div className="pt-2">
+                  <PaymentReceiptUploader
+                    maxFiles={1}
+                    value={paymentReceiptUrl}
+                    values={paymentReceiptUrls}
+                    onChange={(dataUrl) => {
+                      setPaymentReceiptUrl(dataUrl);
+                      if (!dataUrl) setPaymentReceiptUrls([]);
+                      else setFormError(null);
+                    }}
+                    onValuesChange={(dataUrls) => {
+                      setPaymentReceiptUrls(dataUrls);
+                      setPaymentReceiptUrl(dataUrls[0] || "");
+                      if (dataUrls.length > 0) setFormError(null);
                       }}
-                      onValuesChange={(dataUrls) => {
-                        setPaymentReceiptUrls(dataUrls);
-                        setPaymentReceiptUrl(dataUrls[0] || "");
-                        if (dataUrls.length > 0) setFormError(null);
-                      }}
-                      label="ATTACH PAYMENT RECEIPT OR PROOF OF PAYMENT"
-                      description="Upload a screenshot or photo of your payment receipt or proof of payment."
+                      label="DROP YOUR PAYMENT RECEIPT HERE AFTER PAYMENT"
+                      description="Send to Cash App $janvel123 (Janelle Velenchenko), then upload a screenshot of your payment receipt below."
                       required={true}
                     />
                   </div>
                 </div>
-              )}
 
               {/* Order Total & Submit Bar */}
               <div className="p-5 bg-zinc-950 rounded-2xl border border-white/10 space-y-4">

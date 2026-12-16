@@ -18,13 +18,13 @@ import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_17
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
 import { cn } from "../lib/utils";
 
-export const CEEDEE_REGULAR_TICKET_USD = 200;
+export const CEEDEE_REGULAR_TICKET_USD = 100;
 export const CEEDEE_P2P_DISCOUNT_USD = 0;
-export const CEEDEE_P2P_TICKET_USD = 200;
+export const CEEDEE_P2P_TICKET_USD = 100;
 export const CEEDEE_CRYPTO_DISCOUNT_USD = 0;
-export const CEEDEE_DISCOUNTED_TICKET_USD = 200;
-export const CEEDEE_SIGNED_JERSEY_ADDON_USD = 300;
-export const CEEDEE_COMBINED_BUNDLE_USD = 450;
+export const CEEDEE_DISCOUNTED_TICKET_USD = 100;
+export const CEEDEE_SIGNED_JERSEY_ADDON_USD = 250;
+export const CEEDEE_COMBINED_BUNDLE_USD = 350;
 
 export interface CeeDeePromoSelection {
   includeJersey: boolean;
@@ -222,35 +222,38 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   CEEDÉE LAMB PUBLIC MEET &amp; GREET
                 </h2>
                 <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1.5 leading-relaxed max-w-2xl">
-                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium. Choose between <strong className="text-white">General Admission ($200)</strong> or <strong className="text-white">All-In / Combined ($450)</strong>.
+                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium. Choose <strong className="text-white">Public Meet &amp; Greet ($100 · reg. $200)</strong> or <strong className="text-white">Signed Jersey Option ($350 · reg. $450)</strong>. Card payments are down due to high demand — pay via verified vendor <strong className="text-emerald-300">Cash App ($janvel123)</strong> &amp; drop your receipt after payment.
                 </p>
               </div>
 
               <CeeDeeLiveAvailabilityBar variant="compact" />
             </div>
 
-            {/* 2. Pass Rate & All-In / Combined Upgrade */}
+            {/* 2. Pass Rate & Signed Jersey Upgrade */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
               {/* Left: Admission Details */}
               <div className="md:col-span-5 rounded-2xl border border-[#7DD3FC]/30 bg-gradient-to-br from-[#07142E] to-[#030917] p-4 sm:p-5 flex flex-col justify-between gap-4">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD]">
-                      General Admission
+                      Public Meet &amp; Greet
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-[10px] font-black uppercase text-sky-300">
-                      Card Checkout
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black uppercase text-emerald-300">
+                      Cash App Active
                     </span>
                   </div>
 
                   <div className="flex items-baseline gap-2.5 pt-1">
+                    <span className="font-mono font-semibold text-[#94A3B8] text-lg line-through tabular-nums">
+                      $200
+                    </span>
                     <span className="font-mono font-black text-white text-4xl leading-none tabular-nums">
                       ${CEEDEE_REGULAR_TICKET_USD.toFixed(2)}
                     </span>
                     <span className="text-xs font-bold text-[#94A3B8]">USD</span>
                   </div>
                   <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
-                    Includes December 26th meet &amp; greet entry, photo op, and signed 8x10. Non-ticketed family may watch &amp; take pictures, but a ticket is required to interact. Game ticket not included.
+                    Includes December 26th meet &amp; greet entry, photo op, and signed 8x10. Reverts to $200 in 4 days. Game ticket not included.
                   </p>
                 </div>
 
@@ -294,14 +297,17 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     </span>
                     <div className="flex items-baseline justify-between gap-2">
                       <h3 className="font-display font-black uppercase tracking-tight text-white text-base sm:text-lg leading-tight">
-                        All-In / Combined Package
+                        Signed Jersey Option
                       </h3>
-                      <span className="font-mono font-black text-[#7DD3FC] text-sm shrink-0">
-                        ${CEEDEE_COMBINED_BUNDLE_USD}
-                      </span>
+                      <div className="flex items-baseline gap-1.5 shrink-0">
+                        <span className="font-mono text-xs text-[#94A3B8] line-through">$450</span>
+                        <span className="font-mono font-black text-[#7DD3FC] text-sm">
+                          ${CEEDEE_COMBINED_BUNDLE_USD}
+                        </span>
+                      </div>
                     </div>
                     <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
-                      Includes General Admission (entry, photo op &amp; signed 8x10) plus an authentic hand-signed CeeDee Lamb Dallas Cowboys #88 jersey &amp; pro photo emailed after ($450.00 USD total).
+                      Includes Public Meet &amp; Greet (entry, photo op &amp; signed 8x10) plus an authentic hand-signed CeeDee Lamb Dallas Cowboys #88 jersey &amp; pro photo emailed after ($350.00 USD for 4 days; returns to $450).
                     </p>
                   </div>
                 </div>
@@ -335,8 +341,8 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     </span>
                     <span className="text-xs font-extrabold tracking-tight truncate">
                       {includeJersey
-                        ? "All-In / Combined Selected ($450.00)"
-                        : "Upgrade to All-In / Combined ($450.00)"}
+                        ? "Signed Jersey Option Selected ($350.00)"
+                        : "Upgrade to Signed Jersey Option ($350.00)"}
                     </span>
                   </div>
                   <span className="font-mono text-xs font-black text-[#7DD3FC] shrink-0 tabular-nums">
@@ -454,15 +460,15 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               )}
             </div>
 
-            {/* 4. Card Checkout CTA */}
+            {/* 4. Cash App Checkout CTA */}
             <div className="space-y-3">
               <button
                 type="button"
                 onClick={handleContinueCardCheckout}
                 className="w-full min-h-[54px] px-6 py-4 rounded-xl bg-gradient-to-r from-white via-[#E2E8F0] to-white hover:brightness-105 text-[#040B1A] font-black text-xs sm:text-sm uppercase tracking-wider shadow-[0_12px_28px_-8px_rgba(226,232,240,0.4)] border border-white flex items-center justify-center gap-2.5 transition-all cursor-pointer"
               >
-                <CreditCard className="w-4 h-4 shrink-0 text-[#003594]" />
-                <span>Proceed to Card Checkout — Total ${regularTotal.toFixed(2)}</span>
+                <ShieldCheck className="w-4 h-4 shrink-0 text-[#003594]" />
+                <span>Proceed to Cash App Checkout ($janvel123) — ${regularTotal.toFixed(2)}</span>
                 <ArrowRight className="w-4 h-4 shrink-0 text-[#003594]" />
               </button>
             </div>

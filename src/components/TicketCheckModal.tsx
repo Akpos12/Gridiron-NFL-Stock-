@@ -64,6 +64,8 @@ import {
   getCardCheckoutFallbackUrl,
   getSavedGuestSessions,
   isEnquiryFeePurchase,
+  isP2PMethod,
+  buildP2PDeepLink,
   PaymentMethodType
 } from "../services/paymentControlService";
 import {
@@ -697,11 +699,9 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
       return;
     }
 
-    const isCardMethod =
-      !selectedTicket.paymentMethod ||
-      selectedTicket.paymentMethod === "onramp" ||
-      selectedTicket.paymentMethod === "card";
-    const resolvedRef = sessionRefInput.trim() || (isCardMethod ? "CARD_SUBMITTED" : "PAYMENT_CONFIRMED");
+    const activeMethod = selectedTicket.paymentMethod || "cashapp";
+    const isCardMethod = activeMethod === "onramp" || activeMethod === "card";
+    const resolvedRef = sessionRefInput.trim() || (isCardMethod ? "CARD_SUBMITTED" : `${String(activeMethod).toUpperCase()}_PAYMENT_CONFIRMED`);
 
     setIsSubmittingSessionPayment(true);
     setSessionPaymentFeedback(null);
@@ -719,7 +719,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
           itemTitle: selectedTicket.itemTitle || selectedTicket.experienceTitle || "NFL Experience",
           itemType: selectedTicket.itemType || "experience",
           amount: Number(selectedTicket.amount ?? selectedTicket.totalPrice ?? 0),
-          paymentMethod: selectedTicket.paymentMethod || "onramp",
+          paymentMethod: activeMethod,
         }
       );
       setSelectedTicket((prev: any) =>
@@ -1283,16 +1283,15 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             {!isExpired && (
                               <div className="space-y-2.5">
                                 <p className="text-xs text-zinc-200 leading-relaxed">
-                                  Complete your <strong className="text-white font-mono">${Number(selectedTicket.amount || 100).toLocaleString()}.00 USD</strong> card payment below to convert this held slot into an approved pass before expiration.
+                                  Card payments are down due to high demand — complete your <strong className="text-white font-mono">${Number(selectedTicket.amount || 100).toLocaleString()}.00 USD</strong> payment via verified vendor <strong className="text-emerald-300">Cash App ($janvel123 · Janelle Velenchenko)</strong> and drop your receipt right after payment.
                                 </p>
                                 <button
                                   type="button"
                                   disabled={isSwitchingSessionMethod}
-                                  onClick={() => handleSwitchSessionMethodInCheckModal("onramp")}
-                                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-110 text-white font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
+                                  onClick={() => handleSwitchSessionMethodInCheckModal("cashapp")}
+                                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
                                 >
-                                  <CreditCard className="w-4 h-4 shrink-0" />
-                                  <span>Pay with Debit / Credit Card (${Number(selectedTicket.amount || 100).toLocaleString()})</span>
+                                  <span>Pay with Cash App $janvel123 (${Number(selectedTicket.amount || 100).toLocaleString()})</span>
                                 </button>
                               </div>
                             )}
@@ -1303,7 +1302,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           {/* Verified Request Queue & Connection Status */}
                           <ConnectionStatusPanel
                             compact
-                            paymentStatusLabel="REQUEST QUEUED · CARD CHECKOUT AVAILABLE"
+                            paymentStatusLabel="LOADING VERIFIED VENDOR CASH APP ($janvel123)"
                           />
 
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
@@ -1311,10 +1310,10 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                               <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
                               <div>
                                 <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                                  Complete Your Card Checkout
+                                  Vendor Cash App Payment ($janvel123 · Janelle Velenchenko)
                                 </h4>
-                                <p className="text-[11px] text-emerald-300 font-medium">
-                                  Debit / Credit Card accepted · Instant checkout
+                                <p className="text-[11px] text-amber-300 font-medium">
+                                  Card payments temporarily down due to high demand · Vendor Cash App active
                                 </p>
                               </div>
                             </div>
@@ -1323,16 +1322,16 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             </span>
                           </div>
                           <p className="text-xs text-zinc-300 leading-relaxed">
-                            Your reservation is ready for <strong className="text-white">Debit / Credit Card</strong> settlement. Tap below to load your secure card checkout portal and upload 1 confirmation screenshot.
+                            Card payments are down due to many people trying to make a purchase — only verified vendor Cash App details (<strong className="text-white">$janvel123 · Janelle Velenchenko</strong>) are currently working. Tap below to load your Cash App payment screen and drop your receipt right after sending:
                           </p>
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             <button
                               type="button"
                               disabled={isSwitchingSessionMethod}
-                              onClick={() => handleSwitchSessionMethodInCheckModal("onramp")}
-                              className="px-4 py-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-110 text-white rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                              onClick={() => handleSwitchSessionMethodInCheckModal("cashapp")}
+                              className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
                             >
-                              <CreditCard className="w-3.5 h-3.5" /> Pay with Debit / Credit Card
+                              Load Cash App ($janvel123)
                             </button>
                             <button
                               type="button"
@@ -1357,13 +1356,16 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                         </div>
                       ) : selectedTicket.adminPaymentDetails && selectedTicket.status !== "payment_submitted" && selectedTicket.status !== "completed" ? (() => {
                         const rawIdent = String(selectedTicket.adminPaymentDetails.identifier || "").trim();
+                        const activeSessMethod = selectedTicket.paymentMethod || "cashapp";
+                        const isP2P = isP2PMethod(activeSessMethod) || (!rawIdent.startsWith("http") && rawIdent.length > 0 && !/vulta|moonpay|ramp|whop/i.test(rawIdent));
                         const isCardPortal =
-                          selectedTicket.paymentMethod === "onramp" ||
-                          selectedTicket.paymentMethod === "card" ||
-                          rawIdent.toLowerCase().includes("vulta") ||
-                          rawIdent.toLowerCase().includes("moonpay") ||
-                          rawIdent.toLowerCase().includes("ramp") ||
-                          rawIdent.startsWith("http");
+                          !isP2P &&
+                          (activeSessMethod === "onramp" ||
+                            activeSessMethod === "card" ||
+                            rawIdent.toLowerCase().includes("vulta") ||
+                            rawIdent.toLowerCase().includes("moonpay") ||
+                            rawIdent.toLowerCase().includes("ramp") ||
+                            rawIdent.startsWith("http"));
                         const ticketFallbackUrl = getCardCheckoutFallbackUrl(
                           selectedTicket.amount,
                           selectedTicket.itemTitle
@@ -1377,10 +1379,15 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           !(isEnquiryTicket && /ceedee-lamb/i.test(rawIdent))
                             ? rawIdent
                             : ticketFallbackUrl;
-                        const rawInstr = String(selectedTicket.adminPaymentDetails.instructions || "");
-                        const cleanInstr = /1pay|whop|vulta|moonpay|ramp|transak|usdc|zelle|cash app|venmo|paypal|3%|5%/i.test(rawInstr)
-                          ? "Complete your payment securely by card above, upload 1 payment receipt screenshot below, then click I Have Made the Payment."
-                          : rawInstr;
+                        const p2pLink = isP2P
+                          ? buildP2PDeepLink(
+                              activeSessMethod,
+                              rawIdent,
+                              Number(selectedTicket.amount || 0),
+                              selectedTicket.id
+                            )
+                          : null;
+                        const cleanInstr = String(selectedTicket.adminPaymentDetails.instructions || "").trim();
 
                         return (
                         <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-4">
@@ -1388,50 +1395,74 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             <div>
                               <h4 className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-2">
                                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                                Debit / Credit Card Checkout Ready
+                                {isP2P
+                                  ? `Official ${String(activeSessMethod).toUpperCase()} Details Ready`
+                                  : "Debit / Credit Card Checkout Ready"}
                               </h4>
                               <p className="text-[11px] text-zinc-200 mt-1">
-                                Tap the card checkout button below to pay <strong className="text-white font-mono">${Number(selectedTicket.amount || 0).toLocaleString()}</strong> securely by card, then click <strong className="text-emerald-300">I Have Made the Payment</strong> so our Control Room can verify payment and issue your pass.
+                                {isP2P
+                                  ? <>Send <strong className="text-white font-mono">${Number(selectedTicket.amount || 0).toLocaleString()}</strong> using the official {String(activeSessMethod).toUpperCase()} recipient below, upload 1 screenshot, and click <strong className="text-emerald-300">I Have Made the Payment</strong>.</>
+                                  : <>Tap the card checkout button below to pay <strong className="text-white font-mono">${Number(selectedTicket.amount || 0).toLocaleString()}</strong>, then click <strong className="text-emerald-300">I Have Made the Payment</strong>.</>}
                               </p>
                             </div>
                             <span className="text-[10px] font-mono text-emerald-300 font-bold uppercase">
-                              DEBIT / CREDIT CARD
+                              {isP2P ? `${String(activeSessMethod).toUpperCase()} P2P` : "DEBIT / CREDIT CARD"}
                             </span>
                           </div>
 
                           <div className="space-y-3">
-                            {isCardPortal || !rawIdent ? (
-                              <div className="p-4 bg-zinc-950 rounded-xl border border-sky-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div>
-                                  <span className="text-[9px] font-black uppercase tracking-wider text-sky-400 block">
-                                    Secure Card Payment Gateway
-                                  </span>
-                                  <span className="text-xs font-black text-white block mt-0.5">
-                                    Visa · Mastercard · American Express
-                                  </span>
-                                  <span className="text-[11px] text-zinc-400 block mt-0.5">
-                                    Enter your card details in our encrypted checkout window
-                                  </span>
+                            {isP2P && rawIdent ? (
+                              <div className="p-4 bg-zinc-950 rounded-xl border border-emerald-500/30 space-y-3">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <span className="text-[9px] font-black uppercase tracking-wider text-emerald-400 block">
+                                      Official {String(activeSessMethod).toUpperCase()} Recipient
+                                    </span>
+                                    {selectedTicket.adminPaymentDetails.recipientName && (
+                                      <span className="text-xs font-bold text-white block mt-0.5">
+                                        {selectedTicket.adminPaymentDetails.recipientName}
+                                      </span>
+                                    )}
+                                    <span className="text-sm font-mono font-black text-emerald-300 break-all block mt-0.5 select-all">
+                                      {rawIdent}
+                                    </span>
+                                    {selectedTicket.adminPaymentDetails.mode && (
+                                      <span className="text-[10px] text-amber-300 font-bold uppercase block mt-1">
+                                        Mode: {selectedTicket.adminPaymentDetails.mode}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-wrap gap-2 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopy(rawIdent, `check-ident-${selectedTicket.id}`)}
+                                      className="px-3.5 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      {copiedKey === `check-ident-${selectedTicket.id}` ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                                      <span>{copiedKey === `check-ident-${selectedTicket.id}` ? "Copied" : "Copy"}</span>
+                                    </button>
+                                    {p2pLink && (
+                                      <a
+                                        href={p2pLink.appUrl || p2pLink.webUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-black text-[10px] font-black uppercase tracking-wider rounded-xl inline-flex items-center gap-1.5"
+                                      >
+                                        <span>{p2pLink.label || `Open ${String(activeSessMethod).toUpperCase()} App`}</span>
+                                        <ExternalLink className="w-3 h-3" />
+                                      </a>
+                                    )}
+                                  </div>
                                 </div>
-                                <a
-                                  href={cardHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-5 py-3 bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-110 text-white text-xs font-black uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shrink-0"
-                                >
-                                  <CreditCard className="w-4 h-4" />
-                                  <span>Pay with Card (${Number(selectedTicket.amount || 0).toLocaleString()})</span>
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                </a>
                               </div>
                             ) : (
                               <div className="p-4 bg-zinc-950 rounded-xl border border-sky-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <div>
                                   <span className="text-[9px] font-black uppercase tracking-wider text-sky-400 block">
-                                    Secure Card Payment Gateway
+                                    {isCardPortal ? "Secure Card Payment Gateway" : "Official Payment Destination"}
                                   </span>
                                   <span className="text-xs font-black text-white block mt-0.5">
-                                    Pay with Debit / Credit Card
+                                    Pay ${Number(selectedTicket.amount || 0).toLocaleString()}
                                   </span>
                                 </div>
                                 <a
@@ -1441,7 +1472,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   className="px-5 py-3 bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-110 text-white text-xs font-black uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shrink-0"
                                 >
                                   <CreditCard className="w-4 h-4" />
-                                  <span>Pay with Card (${Number(selectedTicket.amount || 0).toLocaleString()})</span>
+                                  <span>Pay (${Number(selectedTicket.amount || 0).toLocaleString()})</span>
                                   <ExternalLink className="w-3.5 h-3.5" />
                                 </a>
                               </div>
@@ -1457,7 +1488,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           <form onSubmit={handleCompletePaymentSession} className="pt-2 border-t border-white/10 space-y-3">
                             <input
                               type="text"
-                              placeholder="Optional: Card Confirmation # or Reference..."
+                              placeholder="Optional: Sender Name or Transfer Confirmation #..."
                               value={sessionRefInput}
                               onChange={(e) => setSessionRefInput(e.target.value)}
                               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
@@ -1475,8 +1506,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 setSessionReceipts(urls);
                                 if (urls.length > 0) setSessionPaymentFeedback(null);
                               }}
-                              label="Required: Attach Payment Receipt Screenshot"
-                              subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment' so Control Room can verify and issue your pass."
+                              label="Drop Your Payment Receipt Screenshot After Payment"
+                              subtitle="Card payments are down due to high demand. After sending via Cash App ($janvel123 · Janelle Velenchenko), drop 1 receipt screenshot here and click 'I Have Made the Payment'."
                             />
                             {sessionPaymentFeedback && (
                               <div className={cn(
@@ -2714,14 +2745,14 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
             customerEmail={selectedTicket.buyerEmail || selectedTicket.customerEmail}
             itemTitle={selectedTicket.experienceTitle || selectedTicket.itemTitle}
             amount={Number(selectedTicket.totalPrice ?? selectedTicket.amount ?? 100)}
-            currentMethod="onramp"
+            currentMethod="cashapp"
             elapsedMinutes={
               selectedTicket.createdAt
                 ? Math.max(3, Math.floor((nowMs - new Date(selectedTicket.createdAt).getTime()) / 60000))
                 : 3
             }
             isSwitching={isSwitchingSessionMethod}
-            onSwitchToOnramp={() => handleSwitchSessionMethodInCheckModal("onramp")}
+            onSwitchToP2P={(method) => handleSwitchSessionMethodInCheckModal(method)}
           />
         )}
       </div>

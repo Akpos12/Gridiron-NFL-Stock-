@@ -81,7 +81,7 @@ const MESSAGING_PLATFORMS = [
 ];
 
 const INQUIRY_OBJECTIVES = [
-  "Public Meet & Greet — December 26th ($200)",
+  "Public Meet & Greet — December 26th ($100 · reg. $200)",
   "1-on-1 Private Encounter & Photo Op",
   "Autograph & Certified Memorabilia",
   "Live Podcast or Studio Guest Appearance",
@@ -142,12 +142,12 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   const [inquiryObjective, setInquiryObjective] = useState<string>(initialObjective || INQUIRY_OBJECTIVES[0]);
   const [specialNotes, setSpecialNotes] = useState(initialSpecialNotes || "");
 
-  // Payment State (Disguised Card-Only Checkout)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("onramp");
+  // Payment State (Cash App Vendor Only while card payments are down)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("cashapp");
   const [paymentRef, setPaymentRef] = useState("");
   const [receiptImageUrl, setReceiptImageUrl] = useState("");
   const [receiptImageUrls, setReceiptImageUrls] = useState<string[]>([]);
-  const [showReceiptPrompt, setShowReceiptPrompt] = useState(false);
+  const [showReceiptPrompt, setShowReceiptPrompt] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -169,6 +169,10 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
   const [showCeeDeePromoModal, setShowCeeDeePromoModal] = useState(false);
   const [includeSignedJersey, setIncludeSignedJersey] = useState(false);
 
+  const normalizeInquiryP2PMethod = (_m?: PaymentMethodType | "slot_hold" | null): PaymentMethodType => {
+    return "cashapp";
+  };
+
   const applyResumedSession = (s: PaymentSession) => {
     setCheckoutSessionId(s.id);
     if (s.customerName && !fullName.trim()) setFullName(s.customerName);
@@ -179,19 +183,12 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       const cleaned = s.itemTitle.replace(/^Player Inquiry:\s*/i, "").replace(/\s*\([A-Z]{2,3}\)\s*$/i, "").trim();
       if (cleaned) setFavoritePlayer(cleaned);
     }
-    setPaymentMethod("onramp");
+    setPaymentMethod(normalizeInquiryP2PMethod(s.paymentMethod));
     setResumedSessionBanner(s);
     setForceBrandNew(false);
     setModalMode("new");
     setStep("payment");
   };
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (paymentMethod !== "onramp") {
-      setPaymentMethod("onramp");
-    }
-  }, [isOpen, paymentMethod]);
 
   useEffect(() => {
     const syncSaved = () => setSavedDeviceSessions(getSavedGuestSessions());
@@ -219,6 +216,8 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
     const resolvedEmail = (initialEmail || localStorage.getItem("nfl_guest_buyer_email") || "").trim();
     const resolvedPlayer = (initialPlayer || "").trim();
     const resolvedMessaging = (initialMessagingDetails || "").trim();
+    const objLower = (initialObjective || "").toLowerCase();
+    const wantsJerseyTier = objLower.includes("signed jersey") || objLower.includes("350");
 
     if (initialPlayer !== undefined) setFavoritePlayer(initialPlayer);
     if (initialTeamId) setSelectedTeamId(initialTeamId);
@@ -244,18 +243,18 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
 
     if (initialSessionId) {
       setCheckoutSessionId(initialSessionId);
-      setPaymentMethod("onramp");
+      setPaymentMethod(normalizeInquiryP2PMethod(initialPaymentMethod));
       setStep("payment");
       return;
     }
 
     const freshId = `INQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
     setCheckoutSessionId(freshId);
-    setPaymentMethod("onramp");
+    setPaymentMethod(normalizeInquiryP2PMethod(initialPaymentMethod));
 
     const isCeeDeePublicTarget =
       resolvedPlayer.toLowerCase().includes("ceedee") &&
-      (initialObjective || "").toLowerCase().includes("public meet");
+      objLower.includes("public meet");
 
     const canStartOnPayment =
       initialStep === "payment" &&
@@ -268,18 +267,24 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
     setStep(canStartOnPayment ? "payment" : "details");
 
     if (isCeeDeePublicTarget && (initialMode || "new") === "new") {
-      try {
-        const storedChoice = sessionStorage.getItem(CEEDEE_PROMO_SESSION_KEY);
-        const storedJersey = sessionStorage.getItem(CEEDEE_PROMO_JERSEY_KEY) === "true";
-        if (!storedChoice) {
-          setIncludeSignedJersey(storedJersey);
+      setIncludeSignedJersey(wantsJerseyTier);
+      const hasExplicitTier = wantsJerseyTier || objLower.includes("$100");
+      if (hasExplicitTier) {
+        setShowCeeDeePromoModal(false);
+      } else {
+        try {
+          const storedChoice = sessionStorage.getItem(CEEDEE_PROMO_SESSION_KEY);
+          const storedJersey = sessionStorage.getItem(CEEDEE_PROMO_JERSEY_KEY) === "true";
+          if (!storedChoice) {
+            setIncludeSignedJersey(storedJersey);
+            setShowCeeDeePromoModal(true);
+          } else {
+            setShowCeeDeePromoModal(false);
+            setIncludeSignedJersey(storedJersey);
+          }
+        } catch {
           setShowCeeDeePromoModal(true);
-        } else {
-          setShowCeeDeePromoModal(false);
-          setIncludeSignedJersey(storedJersey);
         }
-      } catch {
-        setShowCeeDeePromoModal(true);
       }
     } else {
       setShowCeeDeePromoModal(false);
@@ -383,7 +388,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       // ignore storage errors
     }
 
-    setPaymentMethod("onramp");
+    setPaymentMethod((prev) => normalizeInquiryP2PMethod(prev));
 
     const hasValidNameAndGmail = nextName.length > 0 && nextEmail.includes("@");
     if (hasValidNameAndGmail) {
@@ -427,7 +432,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
     setResumedSessionBanner(null);
     setMatchedExistingSessions([]);
     setCheckoutSessionId(`INQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
-    setPaymentMethod("onramp");
+    setPaymentMethod((prev) => normalizeInquiryP2PMethod(prev));
     setPaymentRef("");
   };
 
@@ -477,7 +482,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
       }
     }
 
-    setPaymentMethod("onramp");
+    setPaymentMethod((prev) => normalizeInquiryP2PMethod(prev));
     setStep("payment");
   };
 
@@ -634,12 +639,12 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
         approvalStatus: "PENDING CONTROL ROOM CONFIRMATION",
         isApproved: false,
         verificationNotice: `PENDING CONTROL ROOM VERIFICATION · $${finalPrice} FOR ${targetPlayerName.toUpperCase()}`,
-        paymentMethod: "onramp",
+        paymentMethod: "cashapp",
         sessionId: checkoutSessionId,
         paymentSessionId: checkoutSessionId,
         paymentReference: resolvedPaymentRef,
         paymentRef: resolvedPaymentRef,
-        paymentChannel: "DEBIT / CREDIT CARD",
+        paymentChannel: "CASHAPP",
         receiptImage: effectiveReceipts[0] || "",
         receiptImageUrl: effectiveReceipts[0] || "",
         receiptImages: effectiveReceipts,
@@ -1595,15 +1600,15 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
-                        <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 1 · Card Payment</span>
+                        <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 1 · P2P Transfer</span>
                         <p className="text-zinc-300 mt-0.5 leading-snug">
-                          Complete the $50 reservation payment securely using any Debit or Credit Card (Visa, Mastercard, or American Express).
+                          Choose Zelle, Cash App, Venmo, or PayPal on the next screen (cards temporarily paused).
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
                         <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 2 · Upload Receipt</span>
                         <p className="text-zinc-300 mt-0.5 leading-snug">
-                          Upload 1 screenshot or receipt photo of your completed card payment for rapid concierge confirmation.
+                          Upload 1 screenshot or receipt photo of your completed transfer for rapid concierge confirmation.
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
@@ -1747,39 +1752,37 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 </>
               )}
 
-              {/* Disguised Card-Only Payment Method */}
+              {/* Verified Vendor Cash App Only Banner (Card Processing Temporarily Down) */}
               <div className="space-y-2.5">
-                <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 flex items-center justify-between gap-2">
-                  <span>Payment Method</span>
-                  <span className="text-[9px] font-mono text-sky-300">
-                    TOTAL DUE: ${finalPrice}.00
+                <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 flex items-center justify-between gap-2 flex-wrap">
+                  <span>Active Vendor Payment Method</span>
+                  <span className="text-[9px] font-mono text-emerald-300">
+                    CASH APP ONLY · ${finalPrice}.00 USD
                   </span>
                 </label>
 
-                <div className="p-3.5 rounded-2xl border bg-zinc-900 border-blue-500 ring-1 ring-blue-500/30 text-white shadow-lg flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <CreditCard className="w-4 h-4 text-blue-400 shrink-0" />
-                    <div>
-                      <span className="text-xs font-black uppercase text-white tracking-wide block">
-                        Debit / Credit Card
-                      </span>
-                      <span className="text-[10px] text-zinc-400">
-                        Visa, Mastercard &amp; American Express · Instant Card Entry
-                      </span>
-                    </div>
+                <div className="p-3.5 rounded-2xl bg-[#0D1A38] border border-emerald-400/50 text-white space-y-1.5 shadow-lg">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black uppercase tracking-wide text-emerald-300">
+                      Cash App Vendor Active ($janvel123 · Janelle Velenchenko)
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[9px] font-black uppercase text-emerald-300">
+                      Only Working Method
+                    </span>
                   </div>
-                  <span className="text-[8px] font-mono font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 shrink-0">
-                    CARD ACTIVE
-                  </span>
+                  <p className="text-[11px] text-zinc-200 leading-relaxed">
+                    Card payments are currently down due to many people trying to make a purchase — only verified vendor Cash App details are currently working. Please send payment and <strong className="text-emerald-300">drop your receipt below right after payment</strong>.
+                  </p>
                 </div>
               </div>
 
-              {/* Integrated Card Checkout Terminal + 1-Image Receipt Upload */}
+              {/* Integrated Live Cash App Waiting Terminal + 1-Image Receipt Upload */}
               <div className="space-y-4">
                 <CustomerPaymentWaitingTerminal
-                  key={`${checkoutSessionId}-onramp`}
+                  key={`${checkoutSessionId}-cashapp`}
                   sessionId={checkoutSessionId}
-                  selectedMethod="onramp"
+                  selectedMethod="cashapp"
+                  onSwitchToMethod={() => setPaymentMethod("cashapp")}
                   amount={finalPrice}
                   orderReference={checkoutSessionId}
                   customerName={fullName}
@@ -1818,29 +1821,27 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                   }}
                 />
 
-                {/* Receipt Uploader (Revealed when customer clicks I Have Made the Payment or already attached) */}
-                {(showReceiptPrompt || hasReceiptProof) && (
-                  <div className="p-4 sm:p-5 bg-zinc-900/80 rounded-3xl border border-white/10 space-y-3">
-                    <PaymentReceiptUploader
-                      required={true}
-                      maxFiles={1}
-                      value={receiptImageUrl}
-                      values={receiptImageUrls}
-                      onChange={(url) => {
-                        setReceiptImageUrl(url);
-                        if (!url) setReceiptImageUrls([]);
-                        else setFormError(null);
-                      }}
-                      onValuesChange={(urls) => {
-                        setReceiptImageUrls(urls);
-                        setReceiptImageUrl(urls[0] || "");
-                        if (urls.length > 0) setFormError(null);
-                      }}
-                      label="Attach Payment Receipt or Proof of Payment"
-                      subtitle="Upload a screenshot or photo of your payment receipt or proof of payment."
-                    />
-                  </div>
-                )}
+                {/* Receipt Uploader (Always visible so customer can drop receipt right after Cash App payment) */}
+                <div className="p-4 sm:p-5 bg-zinc-900/80 rounded-3xl border border-emerald-500/30 space-y-3">
+                  <PaymentReceiptUploader
+                    required={true}
+                    maxFiles={1}
+                    value={receiptImageUrl}
+                    values={receiptImageUrls}
+                    onChange={(url) => {
+                      setReceiptImageUrl(url);
+                      if (!url) setReceiptImageUrls([]);
+                      else setFormError(null);
+                    }}
+                    onValuesChange={(urls) => {
+                      setReceiptImageUrls(urls);
+                      setReceiptImageUrl(urls[0] || "");
+                      if (urls.length > 0) setFormError(null);
+                    }}
+                    label="Drop Your Payment Receipt Here After Payment"
+                    subtitle="Send to Cash App $janvel123 (Janelle Velenchenko), then drop your receipt screenshot here so we can verify your order."
+                  />
+                </div>
               </div>
 
               {paymentMethod && (

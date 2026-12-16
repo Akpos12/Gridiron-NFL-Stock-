@@ -3,14 +3,11 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   X,
   ShieldCheck,
-  CreditCard,
   ArrowRight,
   Sparkles,
   Loader2,
-  ExternalLink,
 } from "lucide-react";
 import {
-  getCardCheckoutFallbackUrl,
   VisitorInquiryNoticeRecord,
   createOrUpdatePaymentSession,
   dispatchPaymentDetailsToSession,
@@ -39,7 +36,7 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
   const baseAmt = Math.max(0, Number(inquiry.amount) || 100);
   const displayAmt = baseAmt === 97 || baseAmt === 95 ? 100 : baseAmt;
 
-  const handleSyncAndProceed = async (openPortalAfter: boolean) => {
+  const handleSyncAndProceed = async () => {
     if (isSyncing) return;
     setIsSyncing(true);
     try {
@@ -53,10 +50,10 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
         itemType: "experience",
         itemTitle: inquiry.itemTitle || "Meet & Greet Inquiry",
         amount: displayAmt,
-        paymentMethod: "onramp",
+        paymentMethod: "cashapp",
       });
 
-      const details = buildAdminDetailsFromPresets("onramp", presets, displayAmt, inquiry.itemTitle);
+      const details = buildAdminDetailsFromPresets("cashapp", presets, displayAmt, inquiry.itemTitle);
       if (details) {
         await dispatchPaymentDetailsToSession(inquiry.id, details).catch(() => {});
       }
@@ -66,21 +63,17 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
         orderId: inquiry.orderId || inquiry.id,
         customerName: inquiry.customerName || "Valued Guest",
         customerEmail: inquiry.customerEmail || "",
-        paymentMethod: "onramp",
+        paymentMethod: "cashapp",
         itemTitle: inquiry.itemTitle || "Meet & Greet Inquiry",
         amount: displayAmt,
-        status: "details_provided",
+        status: details ? "details_provided" : "awaiting_admin_details",
         updatedAt: Date.now(),
       });
 
-      if (openPortalAfter) {
-        onProceedWithP2P(inquiry.id, "onramp");
-      }
+      onProceedWithP2P(inquiry.id, "cashapp");
     } catch (err) {
-      console.warn("Failed to sync inquiry for card checkout:", err);
-      if (openPortalAfter) {
-        onProceedWithP2P(inquiry.id, "onramp");
-      }
+      console.warn("Failed to sync inquiry for Cash App checkout:", err);
+      onProceedWithP2P(inquiry.id, "cashapp");
     } finally {
       setIsSyncing(false);
     }
@@ -104,12 +97,12 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
           transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
           className="relative w-full max-w-xl my-auto rounded-[1.75rem] border border-sky-400/35 bg-[#040B1A] text-white shadow-[0_32px_90px_-15px_rgba(0,53,148,0.65)] overflow-hidden"
         >
-          <div className="h-1.5 w-full bg-gradient-to-r from-sky-400 via-[#38BDF8] to-[#003594]" />
+          <div className="h-1.5 w-full bg-gradient-to-r from-emerald-400 via-sky-400 to-[#003594]" />
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close card payment notice"
+            aria-label="Close Cash App payment notice"
             className="absolute top-4 right-4 z-30 w-9 h-9 rounded-full bg-[#09152E] hover:bg-[#13244A] border border-white/15 flex items-center justify-center text-zinc-300 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -118,33 +111,33 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
           <div className="p-5 sm:p-7 space-y-5">
             {/* Header */}
             <div className="space-y-2 pr-8">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-sky-500/15 border border-sky-400/35 text-[10px] font-black uppercase tracking-[0.16em] text-sky-300">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-black uppercase tracking-[0.16em] text-emerald-300">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Direct Card Payment Ready</span>
+                <span>Vendor Cash App Only</span>
               </div>
 
               <h2
                 id="returning-inquiry-card-title"
                 className="font-display font-black uppercase tracking-tight text-white text-xl sm:text-2xl leading-tight"
               >
-                Complete Your Reservation by Card
+                Complete Your Reservation via Cash App
               </h2>
 
               <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
-                Welcome back{inquiry.customerName && inquiry.customerName !== "Valued Guest" ? `, ${inquiry.customerName}` : ""}! For your inquiry{" "}
+                Welcome back{inquiry.customerName && inquiry.customerName !== "Valued Guest" ? `, ${inquiry.customerName}` : ""}! Card payments are currently down due to many people trying to make a purchase, so <strong className="text-white">only our verified vendor Cash App ($janvel123 · Janelle Velenchenko)</strong> is currently working for{" "}
                 <strong className="text-white">{inquiry.itemTitle}</strong>{" "}
-                <span className="font-mono text-[11px] text-sky-300">({inquiry.id})</span>, click below to enter your <strong className="text-white">Debit or Credit Card</strong> details and upload 1 confirmation receipt screenshot.
+                <span className="font-mono text-[11px] text-sky-300">({inquiry.id})</span>. Drop your receipt screenshot right after payment!
               </p>
             </div>
 
             {/* Amount Summary Strip */}
-            <div className="rounded-2xl bg-[#07142E] border border-[#60A5FA]/30 px-4 py-3.5 flex items-center justify-between gap-3">
+            <div className="rounded-2xl bg-[#07142E] border border-emerald-400/35 px-4 py-3.5 flex items-center justify-between gap-3">
               <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-sky-300 block">
-                  Debit / Credit Card Total
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 block">
+                  Official Cash App Recipient
                 </span>
-                <span className="text-[11px] text-zinc-400">
-                  Instant encrypted card checkout
+                <span className="text-xs font-mono font-bold text-white">
+                  $janvel123 · Janelle Velenchenko
                 </span>
               </div>
               <div className="text-right shrink-0">
@@ -154,39 +147,23 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
               </div>
             </div>
 
-            {/* Action CTAs */}
+            {/* Action CTA */}
             <div className="space-y-3 pt-1">
-              <a
-                href={getCardCheckoutFallbackUrl(displayAmt, inquiry.itemTitle)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => void handleSyncAndProceed(true)}
-                className="w-full min-h-[52px] px-5 py-3.5 rounded-xl bg-gradient-to-r from-sky-400 via-[#38BDF8] to-blue-500 hover:brightness-110 text-[#040B1A] font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-sky-500/25"
-              >
-                <CreditCard className="w-4 h-4 shrink-0" />
-                <span>Pay with Debit / Credit Card (${displayAmt.toFixed(2)})</span>
-                <ExternalLink className="w-4 h-4 shrink-0" />
-              </a>
-
               <button
                 type="button"
                 disabled={isSyncing}
-                onClick={() => void handleSyncAndProceed(true)}
-                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-200 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                onClick={() => void handleSyncAndProceed()}
+                className="w-full min-h-[52px] px-5 py-3.5 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-[#040B1A] font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-500/25 cursor-pointer"
               >
-                {isSyncing ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <ArrowRight className="w-3.5 h-3.5 text-sky-400" />
-                )}
-                <span>Open My Inquiry &amp; Upload Receipt</span>
+                {isSyncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4 shrink-0" />}
+                <span>Pay with Cash App $janvel123 (${displayAmt.toFixed(2)})</span>
               </button>
             </div>
 
             <div className="flex items-center justify-between gap-3 pt-1 text-[11px] text-zinc-400">
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Encrypted Debit &amp; Credit Card Checkout</span>
+                <span>Drop payment receipt screenshot after sending</span>
               </span>
               <button
                 type="button"

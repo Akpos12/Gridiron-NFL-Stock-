@@ -124,6 +124,7 @@ import {
   findVisitorInquiriesForP2PPopup,
   VisitorInquiryNoticeRecord,
   PaymentSession,
+  PaymentMethodType,
 } from "./services/paymentControlService";
 import { generateTicketPDF } from "./utils/ticketPdfGenerator";
 import { NFLImage } from "./utils/nflImages";
@@ -199,7 +200,7 @@ const WalletModal = ({
   const [copied, setCopied] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"deposit" | "withdraw" | "history">("withdraw");
   const [withdrawTab, setWithdrawTab] = useState<"fiat" | "crypto">("crypto");
-  const [depositMethod, setDepositMethod] = useState<"onramp">("onramp");
+  const [depositMethod, setDepositMethod] = useState<PaymentMethodType>("cashapp");
   const [selectedCurrency, setSelectedCurrency] = useState("USDT");
   const [selectedDepositCrypto, setSelectedDepositCrypto] = useState<"btc" | "eth" | "usdt">("usdt");
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -254,7 +255,7 @@ const WalletModal = ({
       setDepositError("Please attach 1 screenshot or photo of your payment receipt above before confirming your deposit.");
       return;
     }
-    const resolvedRef = refOverride?.trim() || depositReference.trim() || "CARD_CONFIRMED";
+    const resolvedRef = refOverride?.trim() || depositReference.trim() || `${String(depositMethod).toUpperCase()}_CONFIRMED`;
     const resolvedNotes = receiptNote || depositNotes.trim();
 
     setIsDepositSubmitting(true);
@@ -417,18 +418,19 @@ const WalletModal = ({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2 border-b border-white/[0.08] pb-3">
-              <div className="px-3.5 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 bg-white text-black border border-white shadow-md">
-                <CreditCard className="w-3 h-3" />
-                Debit / Credit Card
-              </div>
+            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-400/35 text-[11px] text-zinc-200 leading-relaxed">
+              <strong className="text-amber-300 uppercase tracking-wider block mb-0.5">
+                Vendor Cash App Only ($janvel123 · Janelle Velenchenko)
+              </strong>
+              Card payments are temporarily down due to many people trying to make a purchase — only verified vendor Cash App details are currently working. Drop your receipt screenshot below right after payment.
             </div>
 
             {/* Dynamic Real-Time Payment Terminal for Deposits */}
             <CustomerPaymentWaitingTerminal
-              key={`${depositSessionId}-onramp`}
+              key={`${depositSessionId}-cashapp`}
               sessionId={depositSessionId}
-              selectedMethod="onramp"
+              selectedMethod="cashapp"
+              onSwitchToMethod={() => setDepositMethod("cashapp")}
               amount={parseFloat(depositAmount) || 100}
               orderReference={depositSessionId}
               customerName={auth.currentUser?.displayName || ""}
@@ -470,7 +472,7 @@ const WalletModal = ({
             <form onSubmit={handleInitiateDeposit} className="p-5 bg-zinc-950 rounded-2xl border border-white/10 space-y-4">
               <div className="flex items-center justify-between border-b border-white/5 pb-2">
                 <span className="text-xs font-black uppercase text-white flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Confirm Card Deposit
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Confirm Cash App Deposit
                 </span>
                 <span className={`text-[9px] font-mono px-2 py-0.5 rounded font-black uppercase ${
                   depositReceipts.length > 0

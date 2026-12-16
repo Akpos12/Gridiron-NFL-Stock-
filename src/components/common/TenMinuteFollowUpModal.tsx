@@ -4,12 +4,9 @@ import {
   Mail,
   ShieldCheck,
   Clock,
-  CreditCard,
   X,
   CheckCircle2,
-  ExternalLink,
 } from "lucide-react";
-import { getCardCheckoutFallbackUrl } from "../../services/paymentControlService";
 
 interface TenMinuteFollowUpModalProps {
   isOpen: boolean;
@@ -37,7 +34,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
   amount,
   elapsedMinutes = 3,
   isSwitching = false,
-  onSwitchToOnramp,
+  onSwitchToP2P,
 }) => {
   const displayName =
     customerName && !["customer", "vip guest", "ticket guest", "guest"].includes(customerName.trim().toLowerCase())
@@ -68,7 +65,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
-                      Debit / Credit Card Ready
+                      Cash App Vendor Active ($janvel123)
                     </span>
                     <span className="text-[10px] font-mono text-zinc-400">
                       · {Math.max(3, elapsedMinutes)}m elapsed
@@ -103,7 +100,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                   Subject:
                 </span>
                 <span className="font-bold text-white">
-                  Complete by Debit / Credit Card · {itemTitle || "NFL experience booking"} ({sessionId})
+                  Complete via Cash App ($janvel123) · {itemTitle || "NFL experience booking"} ({sessionId})
                 </span>
               </div>
             </div>
@@ -113,44 +110,41 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
               <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5 text-[11px] text-emerald-200">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>
-                  <strong className="text-white">$0.00 charged</strong> — no payment has been sent or lost. Your spot remains safely reserved.
+                  <strong className="text-white">$0.00 charged</strong> — Card payments are down due to many people trying to make purchases, so only our verified vendor Cash App (<strong className="text-white">$janvel123 · Janelle Velenchenko</strong>) is currently working.
                 </span>
               </div>
 
               <div className="space-y-3 text-xs sm:text-[13px] text-zinc-200 leading-relaxed">
                 <p className="font-bold text-white">Hi {displayName},</p>
                 <p>
-                  To complete your <strong className="text-white">{formattedAmount}</strong> reservation right away, click below to enter your <strong className="text-sky-300">Debit or Credit Card</strong> details securely and attach your confirmation screenshot.
+                  Complete your <strong className="text-white">{formattedAmount}</strong> payment directly via Cash App to <strong className="text-emerald-300">$janvel123 (Janelle Velenchenko)</strong> and drop a screenshot of your receipt on the payment screen right after paying.
                 </p>
               </div>
 
-              <div className="pt-2 space-y-2.5">
-                <a
-                  href={getCardCheckoutFallbackUrl(amount, itemTitle)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => onSwitchToOnramp?.()}
-                  className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-sky-500/20"
-                >
-                  <CreditCard className="w-4 h-4 shrink-0" />
-                  <span>Pay {formattedAmount} with Debit / Credit Card</span>
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                </a>
-
+              {onSwitchToP2P && (
                 <button
                   type="button"
                   disabled={isSwitching}
-                  onClick={onClose}
-                  className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 hover:text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  onClick={() => onSwitchToP2P("cashapp")}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/40 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Return to Receipt Upload Screen</span>
+                  <span>Complete via Cash App ($janvel123)</span>
                 </button>
-              </div>
+              )}
+
+              <button
+                type="button"
+                disabled={isSwitching}
+                onClick={onClose}
+                className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 hover:text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Return to Cash App Payment Screen</span>
+              </button>
 
               <div className="flex items-center justify-center gap-2 text-[10px] text-zinc-400 pt-1">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Verified Gridiron Billing Protection · Encrypted Card Payment</span>
+                <span>Verified Vendor Cash App · Upload Receipt After Payment</span>
               </div>
             </div>
           </motion.div>

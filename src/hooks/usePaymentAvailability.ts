@@ -68,13 +68,13 @@ export function usePaymentAvailability(options?: { hideCashApp?: boolean }): Pay
   const cardLinkConfigured = Boolean(presets?.cardPaymentLink?.trim());
   const cardAllowed = false;
 
-  const hasUsdcPreset = false;
-  const hasBtcpayPreset = false;
-  const hasCryptoPreset = false;
-  const hasOnrampReady = Boolean(buildOnrampCheckoutUrl(presets, 100));
+  const hasUsdcPreset = Boolean(presets?.usdcAddress?.trim());
+  const hasBtcpayPreset = Boolean(presets?.btcpayUrl?.trim());
+  const hasCryptoPreset = hasUsdcPreset || hasBtcpayPreset || Boolean(presets?.btcAddress?.trim());
+  const hasOnrampReady = false;
   const hasZellePreset = false;
   const hasPaypalPreset = false;
-  const hasCashAppPreset = false;
+  const hasCashAppPreset = true;
   const hasVenmoPreset = false;
   const hasBankPreset = false;
 
@@ -90,7 +90,7 @@ export function usePaymentAvailability(options?: { hideCashApp?: boolean }): Pay
       hideCashApp?: boolean;
       allowSlotHold?: boolean;
     }): PaymentMethodType | "slot_hold" => {
-      return "onramp";
+      return "cashapp";
     },
     []
   );

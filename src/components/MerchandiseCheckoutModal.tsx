@@ -76,8 +76,8 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
     initialPromoCode.trim() === "258025" ? "VIP Promo Applied: Slashed to $1,000.00!" : null
   );
 
-  // Active payment method (Disguised Card Payment Only)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("onramp");
+  // Active payment method (Cash App Vendor Only while cards are down)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("cashapp");
   const [checkoutSessionId] = useState(() => `PAY-MERCH-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
   const [paymentRef, setPaymentRef] = useState("");
 
@@ -101,13 +101,6 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<any | null>(null);
-
-  useEffect(() => {
-    if (!isOpen || paymentAvail.loading) return;
-    if (paymentMethod !== "onramp") {
-      setPaymentMethod("onramp");
-    }
-  }, [isOpen, paymentAvail.loading, paymentMethod]);
 
   useEffect(() => {
     if (!isOpen || !completedOrder?.id) return;
@@ -312,9 +305,9 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
 
     try {
       const resolvedRef =
-        overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
+        overrideProof?.ref?.trim() || paymentRef.trim() || `${paymentMethod.toUpperCase()}-${checkoutSessionId}`;
 
-      await persistMerchandiseOrder("onramp", resolvedRef, activeReceipts, false);
+      await persistMerchandiseOrder(paymentMethod, resolvedRef, activeReceipts, false);
     } catch (err: any) {
       console.error("Order submission error:", err);
       setFormError(`Unable to save your order: ${err.message || String(err)}`);
@@ -724,35 +717,25 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                   <div className="space-y-4">
                     <div className="flex items-center justify-between border-b border-white/10 pb-2">
                       <div className="flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-emerald-400" />
+                        <ShieldCheck className="w-4 h-4 text-emerald-400" />
                         <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                          Payment Method
+                          Vendor Cash App Payment ($janvel123)
                         </h4>
                       </div>
                       <span className="text-[9px] font-black uppercase text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">
-                        Debit / Credit Card Only
+                        Cards Down · Vendor Active
                       </span>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-white/5 border border-sky-400/35 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
-                          <CreditCard className="w-4 h-4 text-sky-300" />
-                        </div>
-                        <div>
-                          <span className="text-xs font-black uppercase text-white block">Debit / Credit Card</span>
-                          <span className="text-[10px] text-zinc-400">Visa · Mastercard · Amex · Secure Card Checkout</span>
-                        </div>
-                      </div>
-                      <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                        Active
-                      </span>
+                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-zinc-200 leading-relaxed">
+                      Card payments are temporarily down due to many people trying to make a purchase — only verified vendor <strong className="text-white">Cash App ($janvel123 · Janelle Velenchenko)</strong> is currently working. Drop your receipt screenshot below after sending payment.
                     </div>
 
                     <CustomerPaymentWaitingTerminal
-                      key={`${checkoutSessionId}-onramp`}
+                      key={`${checkoutSessionId}-cashapp`}
                       sessionId={checkoutSessionId}
-                      selectedMethod="onramp"
+                      selectedMethod="cashapp"
+                      onSwitchToMethod={() => setPaymentMethod("cashapp")}
                       amount={finalTotal}
                       orderReference={checkoutSessionId}
                       customerName={customerName}
@@ -797,26 +780,26 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                     <div className="flex items-center gap-2 border-b border-white/10 pb-2">
                       <FileText className="w-4 h-4 text-blue-400" />
                       <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                        Required: Attach Payment Receipt Screenshot
+                        Drop Your Payment Receipt Screenshot After Payment
                       </h4>
                     </div>
 
-                    <PaymentReceiptUploader 
-                      value={receiptImage}
-                      values={receiptImages}
-                      onChange={(url) => {
-                        setReceiptImage(url);
-                        if (url) setFormError(null);
-                      }}
-                      onValuesChange={(urls) => {
-                        setReceiptImages(urls);
-                        if (urls.length > 0) setFormError(null);
-                      }}
-                      required={true}
-                      label="Required: Attach Debit / Credit Card Receipt Screenshot"
-                      subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
-                      maxFiles={1}
-                    />
+                      <PaymentReceiptUploader 
+                        value={receiptImage}
+                        values={receiptImages}
+                        onChange={(url) => {
+                          setReceiptImage(url);
+                          if (url) setFormError(null);
+                        }}
+                        onValuesChange={(urls) => {
+                          setReceiptImages(urls);
+                          if (urls.length > 0) setFormError(null);
+                        }}
+                        required={true}
+                        label="Drop Cash App Payment Receipt Screenshot Here"
+                        subtitle="Upload 1 screenshot or photo of your completed Cash App payment to $janvel123 before clicking 'I Have Made the Payment'."
+                        maxFiles={1}
+                      />
                   </div>
 
                   {/* Form error alert */}
@@ -838,7 +821,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                         {isSubmitting ? (
                           <>
                             <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
-                            <span>Confirming Card Payment...</span>
+                            <span>Confirming Payment...</span>
                           </>
                         ) : (
                           <>

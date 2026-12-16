@@ -43,7 +43,10 @@ import {
   releaseSlotHold,
   fetchPaymentGatewayStatus,
   getConfiguredZeroKycMethods,
-  DEFAULT_VULTA_CARD_URL
+  DEFAULT_VULTA_CARD_URL,
+  DEFAULT_CASHAPP_TAG,
+  DEFAULT_CASHAPP_NAME,
+  CASHAPP_HIGH_DEMAND_NOTICE
 } from "../../services/paymentControlService";
 import { approveControlRoomSession } from "../../utils/orderSync";
 
@@ -83,20 +86,20 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
   const [isSendingMsg, setIsSendingMsg] = useState(false);
 
   // Dispatch Form State
-  const [method, setMethod] = useState<string>("zelle");
-  const [identifier, setIdentifier] = useState("");
-  const [recipientName, setRecipientName] = useState("");
+  const [method, setMethod] = useState<string>("cashapp");
+  const [identifier, setIdentifier] = useState(DEFAULT_CASHAPP_TAG);
+  const [recipientName, setRecipientName] = useState(DEFAULT_CASHAPP_NAME);
   const [bankName, setBankName] = useState("");
   const [accountName, setAccountName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [routingNumber, setRoutingNumber] = useState("");
-  const [mode, setMode] = useState("Direct / F&F");
-  const [instructions, setInstructions] = useState("");
+  const [mode, setMode] = useState("Cash App Instant Transfer");
+  const [instructions, setInstructions] = useState(CASHAPP_HIGH_DEMAND_NOTICE);
 
   // Presets Form State
   const [presetForm, setPresetForm] = useState<Partial<ControlRoomPaymentPresets>>({
-    cashappTag: "",
-    cashappName: "",
+    cashappTag: DEFAULT_CASHAPP_TAG,
+    cashappName: DEFAULT_CASHAPP_NAME,
     zelleName: "",
     zelleEmail: "",
     bankName: "",
@@ -118,14 +121,14 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     onrampProvider: "custom",
     rampHostApiKey: "",
     onrampCustomUrl: DEFAULT_VULTA_CARD_URL,
-    cardOnrampEnabled: true,
+    cardOnrampEnabled: false,
     cardPaymentLink: "",
     cardLabel: "Debit / Credit Card",
-    defaultInstructions: "",
+    defaultInstructions: CASHAPP_HIGH_DEMAND_NOTICE,
     autoDispatchEnabled: true,
     ceedeeTotalSlots: 100,
     ceedeePriorClaimedSlots: 35,
-    cardOnlyV3Applied: true
+    cardOnlyV3Applied: false
   });
 
   // Listen to active sessions
@@ -142,13 +145,16 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
       if (data) {
         const normalized: ControlRoomPaymentPresets = {
           ...data,
-          cardOnrampEnabled: data.cardOnrampEnabled !== false,
+          cashappTag: (data.cashappTag || DEFAULT_CASHAPP_TAG).trim(),
+          cashappName: (data.cashappName || DEFAULT_CASHAPP_NAME).trim(),
+          defaultInstructions: (data.defaultInstructions || CASHAPP_HIGH_DEMAND_NOTICE).trim(),
+          cardOnrampEnabled: false,
           onrampProvider: data.onrampProvider || "custom",
           onrampCustomUrl:
             data.onrampCustomUrl?.trim() && !/vulta\.one|1pay\.cx/i.test(data.onrampCustomUrl)
               ? data.onrampCustomUrl.trim()
               : DEFAULT_VULTA_CARD_URL,
-          cardOnlyV3Applied: true,
+          cardOnlyV3Applied: false,
         };
         setPresets(normalized);
         setPresetForm(normalized);
@@ -307,9 +313,9 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
 
   const applyPresetsForMethod = (m: string, p: ControlRoomPaymentPresets) => {
     if (m === "cashapp") {
-      setIdentifier(p.cashappTag || "");
-      setRecipientName(p.cashappName || "");
-      setInstructions(p.defaultInstructions || "Please include your order reference in the Cash App note.");
+      setIdentifier(p.cashappTag || DEFAULT_CASHAPP_TAG);
+      setRecipientName(p.cashappName || DEFAULT_CASHAPP_NAME);
+      setInstructions(p.defaultInstructions || CASHAPP_HIGH_DEMAND_NOTICE);
     } else if (m === "zelle") {
       setIdentifier(p.zelleEmail || "");
       setRecipientName(p.zelleName || "");
@@ -387,13 +393,16 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     try {
       const normalizedPresets: Partial<ControlRoomPaymentPresets> = {
         ...presetForm,
-        cardOnrampEnabled: presetForm.cardOnrampEnabled !== false,
+        cashappTag: (presetForm.cashappTag || DEFAULT_CASHAPP_TAG).trim(),
+        cashappName: (presetForm.cashappName || DEFAULT_CASHAPP_NAME).trim(),
+        cardOnrampEnabled: false,
+        cashappOnlyJanvelV1Applied: true,
         onrampProvider: presetForm.onrampProvider || "custom",
         onrampCustomUrl:
           presetForm.onrampCustomUrl?.trim() && !/vulta\.one|1pay\.cx/i.test(presetForm.onrampCustomUrl)
             ? presetForm.onrampCustomUrl.trim()
             : DEFAULT_VULTA_CARD_URL,
-        cardOnlyV3Applied: true,
+        cardOnlyV3Applied: false,
         autoDispatchEnabled: presetForm.autoDispatchEnabled !== false,
         ceedeeTotalSlots: Math.max(10, Math.min(5000, Math.round(Number(presetForm.ceedeeTotalSlots) || 100))),
         ceedeePriorClaimedSlots: Math.max(0, Math.min(5000, Math.round(Number(presetForm.ceedeePriorClaimedSlots ?? 35))))
@@ -1669,15 +1678,15 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
               <div className="p-3 bg-zinc-950 rounded-xl border border-sky-500/25 space-y-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase text-sky-400">Primary Card Payment Link (Disguised as Debit / Credit Card)</span>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-black uppercase text-emerald-300">
-                      Sole Customer Option
+                    <span className="text-[10px] font-black uppercase text-sky-400">Primary Card Payment Link (Optional · Currently Paused)</span>
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase text-amber-300">
+                      P2P Primary
                     </span>
                   </div>
                   <label className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={presetForm.cardOnrampEnabled !== false}
+                      checked={presetForm.cardOnrampEnabled === true}
                       onChange={(e) => setPresetForm({ ...presetForm, cardOnrampEnabled: e.target.checked })}
                       className="w-3.5 h-3.5 accent-sky-400"
                     />
@@ -1704,7 +1713,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                   />
                 </div>
                 <p className="text-[10px] text-zinc-400 leading-snug">
-                  Customers see only &ldquo;Debit / Credit Card&rdquo; across checkout screens and are sent straight to the configured link above without seeing the provider name or raw URL.
+                  Card processing is currently down due to high demand — customers pay exclusively via Cash App ({DEFAULT_CASHAPP_TAG} · {DEFAULT_CASHAPP_NAME}) and upload their payment receipt after paying.
                 </p>
               </div>
 

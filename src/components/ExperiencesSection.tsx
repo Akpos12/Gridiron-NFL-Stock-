@@ -537,8 +537,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
   const [bookingError, setBookingError] = useState("");
   const [completedBooking, setCompletedBooking] = useState<Booking | null>(null);
 
-  // Official Card Checkout State
-  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("onramp");
+  // Official Cash App Vendor Checkout State
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("cashapp");
   const [senderName, setSenderName] = useState(() => localStorage.getItem("nfl_guest_sender_name") || "");
   const [buyerEmail, setBuyerEmail] = useState(() => localStorage.getItem("nfl_guest_buyer_email") || "");
   const [buyerPhone, setBuyerPhone] = useState(() => localStorage.getItem("nfl_guest_buyer_phone") || "");
@@ -557,12 +557,6 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const normalizedExpIdsRef = useRef<Set<string>>(new Set());
   const lastHandledDeepLinkRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (paymentTab !== "onramp") {
-      setPaymentTab("onramp");
-    }
-  }, [paymentTab]);
 
   // Listen for live Control Room approval when displaying the booking confirmation screen
   useEffect(() => {
@@ -782,7 +776,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
       lastHandledDeepLinkRef.current = targetKey;
       setInquiryInitialPlayer("CeeDee Lamb");
       setInquiryInitialTeam("DAL");
-      setInquiryInitialObjective("Public Meet & Greet — December 26th ($200)");
+      setInquiryInitialObjective("Public Meet & Greet — December 26th ($100 · reg. $200)");
       setInquiryInitialFullName(undefined);
       setInquiryInitialEmail(undefined);
       setInquiryInitialMessagingPlatform(undefined);
@@ -1010,7 +1004,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
     setInstallmentPlan("1x");
     setBookingStep("details");
     setBookingError("");
-    setPaymentTab("onramp");
+    setPaymentTab("cashapp");
     setReceiptImageUrl("");
     setReceiptImageUrls([]);
     setPaymentRef("");
@@ -1254,7 +1248,7 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
 
     try {
       const resolvedRef =
-        overrideProof?.ref?.trim() || paymentRef.trim() || `CARD-${checkoutSessionId}`;
+        overrideProof?.ref?.trim() || paymentRef.trim() || `${paymentTab.toUpperCase()}-${checkoutSessionId}`;
 
       await persistExperienceBooking(paymentTab, resolvedRef, bookingReceipts, false);
     } catch (err: any) {
@@ -2603,41 +2597,29 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         </div>
                       </div>
 
-                      {/* STEP 2: OFFICIAL CARD PAYMENT OPTION */}
+                      {/* STEP 2: VENDOR CASH APP ONLY */}
                       <div className="space-y-4 pt-2">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
                           <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-300 flex items-center gap-1.5">
-                            <CreditCard className="w-4 h-4 text-blue-500" />
-                            2. Payment Method
+                            <Wallet className="w-4 h-4 text-emerald-400" />
+                            2. Vendor Cash App Payment ($janvel123)
                           </h4>
                           <span className="text-[9px] font-black uppercase text-emerald-400 flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3" /> Concierge Verified
+                            <ShieldCheck className="w-3 h-3" /> Cards Down · Vendor Active
                           </span>
                         </div>
 
-                        <div className="p-3.5 rounded-xl bg-blue-600 border border-blue-400 text-white shadow-lg shadow-blue-600/20 ring-1 ring-blue-300 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <CreditCard className="w-4 h-4 text-white shrink-0" />
-                            <div>
-                              <span className="text-[11px] font-black uppercase tracking-wider block">
-                                Debit / Credit Card
-                              </span>
-                              <span className="text-[9px] text-blue-100">
-                                Visa, Mastercard &amp; American Express
-                              </span>
-                            </div>
-                          </div>
-                          <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-white text-blue-900 shrink-0">
-                            ACTIVE
-                          </span>
+                        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-zinc-200 leading-relaxed">
+                          Card payments are temporarily down due to many people trying to make a purchase — only verified vendor <strong className="text-white">Cash App ($janvel123 · Janelle Velenchenko)</strong> is currently working. Drop your receipt screenshot below right after payment.
                         </div>
 
                         {/* Payment Channel Details Box */}
                         <div className="space-y-3">
                           <CustomerPaymentWaitingTerminal
-                            key={`${checkoutSessionId}-onramp`}
+                            key={`${checkoutSessionId}-cashapp`}
                             sessionId={checkoutSessionId}
-                            selectedMethod="onramp"
+                            selectedMethod="cashapp"
+                            onSwitchToMethod={() => setPaymentTab("cashapp")}
                             amount={finalInvoiceTotal}
                             orderReference={checkoutSessionId}
                             customerName={senderName}
@@ -2678,28 +2660,26 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                           />
                         </div>
 
-                        {(showReceiptPrompt || hasExperienceReceipt) && (
-                          <div className="pt-1">
-                            <PaymentReceiptUploader
-                              required={true}
-                              maxFiles={1}
-                              label="Attach Payment Receipt or Proof of Payment"
-                              subtitle="Upload a screenshot or photo of your payment receipt or proof of payment."
-                              value={receiptImageUrl}
-                              values={receiptImageUrls}
-                              onChange={(dataUrl) => {
-                                setReceiptImageUrl(dataUrl);
-                                if (!dataUrl) setReceiptImageUrls([]);
-                                else setBookingError("");
-                              }}
-                              onValuesChange={(dataUrls) => {
-                                setReceiptImageUrls(dataUrls);
-                                setReceiptImageUrl(dataUrls[0] || "");
-                                if (dataUrls.length > 0) setBookingError("");
-                              }}
-                            />
-                          </div>
-                        )}
+                        <div className="pt-1">
+                          <PaymentReceiptUploader
+                            required={true}
+                            maxFiles={1}
+                            label="Drop Your Payment Receipt Here After Payment"
+                            subtitle="Send to Cash App $janvel123 (Janelle Velenchenko), then upload your receipt screenshot below."
+                            value={receiptImageUrl}
+                            values={receiptImageUrls}
+                            onChange={(dataUrl) => {
+                              setReceiptImageUrl(dataUrl);
+                              if (!dataUrl) setReceiptImageUrls([]);
+                              else setBookingError("");
+                            }}
+                            onValuesChange={(dataUrls) => {
+                              setReceiptImageUrls(dataUrls);
+                              setReceiptImageUrl(dataUrls[0] || "");
+                              if (dataUrls.length > 0) setBookingError("");
+                            }}
+                          />
+                        </div>
 
                         {paymentTab !== "card" && !hasRequiredExperienceFields && !isSubmittingBooking && (
                           <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
@@ -2990,34 +2970,29 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       </div>
                     </div>
 
-                    {/* STEP 2: OFFICIAL CARD PAYMENT METHOD */}
+                    {/* STEP 2: VENDOR CASH APP ONLY */}
                     <div className="space-y-4 pt-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
                         <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-300 flex items-center gap-1.5">
-                          <CreditCard className="w-4 h-4 text-blue-500" />
-                          2. Payment Method
+                          <Wallet className="w-4 h-4 text-emerald-400" />
+                          2. Vendor Cash App Payment ($janvel123)
                         </h4>
                         <span className="text-[9px] font-black uppercase text-emerald-400 flex items-center gap-1">
-                          <ShieldCheck className="w-3 h-3" /> Concierge Verified
+                          <ShieldCheck className="w-3 h-3" /> Cards Down · Vendor Active
                         </span>
                       </div>
 
-                      <div className="px-3.5 py-3 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-between gap-2 bg-blue-600 text-white shadow-lg shadow-blue-600/20 ring-1 ring-blue-400">
-                        <span className="flex items-center gap-2 truncate">
-                          <CreditCard className="w-4 h-4 shrink-0" />
-                          <span className="truncate">Debit / Credit Card (Visa · Mastercard · Amex)</span>
-                        </span>
-                        <span className="text-[8px] font-black px-2 py-0.5 rounded-full shrink-0 bg-emerald-400 text-black">
-                          ACTIVE
-                        </span>
+                      <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-zinc-200 leading-relaxed">
+                        Card payments are temporarily down due to many people trying to make a purchase — only verified vendor <strong className="text-white">Cash App ($janvel123 · Janelle Velenchenko)</strong> is currently working. Drop your receipt screenshot below right after payment.
                       </div>
 
                       {/* Payment Channel Details Box */}
                       <div className="space-y-3">
                         <CustomerPaymentWaitingTerminal
-                          key={`${checkoutSessionId}-onramp`}
+                          key={`${checkoutSessionId}-cashapp`}
                           sessionId={checkoutSessionId}
-                          selectedMethod="onramp"
+                          selectedMethod="cashapp"
+                          onSwitchToMethod={() => setPaymentTab("cashapp")}
                           amount={finalInvoiceTotal}
                           orderReference={checkoutSessionId}
                           customerName={senderName}
@@ -3058,28 +3033,26 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         />
                       </div>
 
-                      {(showReceiptPrompt || hasExperienceReceipt) && (
-                        <div className="pt-1">
-                          <PaymentReceiptUploader
-                            required={true}
-                            maxFiles={1}
-                            value={receiptImageUrl}
-                            values={receiptImageUrls}
-                            onChange={(dataUrl) => {
-                              setReceiptImageUrl(dataUrl);
-                              if (!dataUrl) setReceiptImageUrls([]);
-                              else setBookingError("");
-                            }}
-                            onValuesChange={(dataUrls) => {
-                              setReceiptImageUrls(dataUrls);
-                              setReceiptImageUrl(dataUrls[0] || "");
-                              if (dataUrls.length > 0) setBookingError("");
-                            }}
-                            label="Attach Payment Receipt or Proof of Payment"
-                            description="Upload a screenshot or photo of your payment receipt or proof of payment."
-                          />
-                        </div>
-                      )}
+                      <div className="pt-1">
+                        <PaymentReceiptUploader
+                          required={true}
+                          maxFiles={1}
+                          value={receiptImageUrl}
+                          values={receiptImageUrls}
+                          onChange={(dataUrl) => {
+                            setReceiptImageUrl(dataUrl);
+                            if (!dataUrl) setReceiptImageUrls([]);
+                            else setBookingError("");
+                          }}
+                          onValuesChange={(dataUrls) => {
+                            setReceiptImageUrls(dataUrls);
+                            setReceiptImageUrl(dataUrls[0] || "");
+                            if (dataUrls.length > 0) setBookingError("");
+                          }}
+                          label="Drop Your Payment Receipt Here After Payment"
+                          description="Send to Cash App $janvel123 (Janelle Velenchenko), then upload your receipt screenshot below."
+                        />
+                      </div>
 
                       {!hasRequiredExperienceFields && !isSubmittingBooking && (
                         <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">

@@ -270,11 +270,13 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
     customerName?: string;
     customerEmail?: string;
     customerPhone?: string;
+    paymentMethod?: string;
   }) => {
     const cleanedPlayer = (s.itemTitle || "")
       .replace(/^Player Inquiry:\s*/i, "")
       .replace(/\s*\([A-Z]{2,3}\)\s*$/i, "")
       .trim();
+    const resolvedP2P: PaymentMethodType = "cashapp";
     onOpenPlayerInquiry({
       playerName: cleanedPlayer || inquiryPlayer.trim() || undefined,
       teamId: inquiryTeamId,
@@ -284,7 +286,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
       messagingDetails: s.customerPhone || inquiryHandle.trim() || undefined,
       skipToPayment: true,
       resumeSessionId: s.id,
-      resumePaymentMethod: "onramp",
+      resumePaymentMethod: resolvedP2P,
       initialMode: "new",
     });
   };
@@ -449,15 +451,23 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </ul>
                 </div>
 
-                <a
-                  href="https://whop.com/checkout/plan_4t59GNYHcyFUQ"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenPlayerInquiry({
+                      playerName: "CeeDee Lamb",
+                      teamId: "DAL",
+                      objective: "Public Meet & Greet — December 26th ($100 · reg. $200)",
+                      fullName: inquiryName.trim() || undefined,
+                      email: inquiryEmail.trim() || undefined,
+                      skipToPayment: Boolean(inquiryName.trim() && inquiryEmail.trim().includes("@")),
+                    })
+                  }
                   className={TIER_BTN_CLASS}
                 >
                   <span>Take a spot — $100</span>
                   <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                </a>
+                </button>
               </div>
             </ConvergeItem>
 
@@ -499,15 +509,23 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </ul>
                 </div>
 
-                <a
-                  href="https://whop.com/checkout/plan_XHDG1vHRoVODb"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenPlayerInquiry({
+                      playerName: "CeeDee Lamb",
+                      teamId: "DAL",
+                      objective: "Public Meet & Greet + Signed Jersey — December 26th ($350 · reg. $450)",
+                      fullName: inquiryName.trim() || undefined,
+                      email: inquiryEmail.trim() || undefined,
+                      skipToPayment: Boolean(inquiryName.trim() && inquiryEmail.trim().includes("@")),
+                    })
+                  }
                   className={TIER_BTN_CLASS}
                 >
                   <span>Secure your slot — $350</span>
                   <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                </a>
+                </button>
               </div>
             </ConvergeItem>
           </div>
@@ -523,25 +541,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
         >
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 border-y border-white/[0.08] text-[15px] leading-[1.6] font-normal text-[#94A3B8]">
-            <div className="flex flex-wrap items-center gap-2.5" aria-label="Accepted payment methods">
-              {[
-                { name: "Visa", src: "/images/payments/visa.svg" },
-                { name: "Mastercard", src: "/images/payments/mastercard.svg" },
-                { name: "Apple Pay", src: "/images/payments/apple-pay.svg" },
-                { name: "Google Pay", src: "/images/payments/google-pay.svg" },
-              ].map((pm, idx) => (
-                <motion.img
-                  key={pm.name}
-                  src={pm.src}
-                  alt={pm.name}
-                  className="h-[24px] w-auto object-contain"
-                  initial={{ opacity: 0, y: 8 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.4, delay: idx * 0.06, ease: EDITORIAL_EASE }}
-                />
-              ))}
-            </div>
+            <span className="text-white font-semibold">
+              Card payments are down due to high demand — only vendor Cash App ($janvel123 · Janelle Velenchenko) is currently working. Drop your receipt after payment.
+            </span>
             <span>Off-field, club level. Game ticket not included.</span>
             <span>Full refund if the event does not happen.</span>
           </div>
@@ -1023,15 +1025,10 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
                     {/* Primary Meet & Greet CTA Button */}
                     {isQuickPublicCeeDee ? (
-                      <a
-                        href="https://whop.com/checkout/plan_4t59GNYHcyFUQ"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={TIER_BTN_CLASS}
-                      >
-                        <span>Take a spot – $100</span>
+                      <button type="submit" className={TIER_BTN_CLASS}>
+                        <span>Take a spot – $100 (Pay via P2P)</span>
                         <ArrowRight className="w-4 h-4 shrink-0" />
-                      </a>
+                      </button>
                     ) : (
                       <button type="submit" className={TIER_BTN_CLASS}>
                         <span>Submit a ticket enquiry – $50</span>

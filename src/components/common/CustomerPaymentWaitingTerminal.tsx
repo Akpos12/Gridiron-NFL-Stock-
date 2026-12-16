@@ -41,14 +41,19 @@ import {
   subscribeToControlRoomPaymentPresets,
   buildAdminDetailsFromPresets,
   buildOnrampCheckoutUrl,
+  buildP2PDeepLink,
   getCardCheckoutFallbackUrl,
   isEnquiryFeePurchase,
+  isP2PMethod,
   dispatchPaymentDetailsToSession,
   sendSessionMailMessage,
   markGuestMessagesAsRead,
   playGuestNotificationChime,
   SAVED_PAYMENT_SESSIONS_KEY,
-  SAVED_SESSIONS_EVENT
+  SAVED_SESSIONS_EVENT,
+  DEFAULT_CASHAPP_TAG,
+  DEFAULT_CASHAPP_NAME,
+  CASHAPP_HIGH_DEMAND_NOTICE
 } from "../../services/paymentControlService";
 import { PaymentReceiptUploader } from "./PaymentReceiptUploader";
 import { TenMinuteFollowUpModal } from "./TenMinuteFollowUpModal";
@@ -693,6 +698,13 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
     setShowTenMinutePopup(false);
   };
 
+  const handleTenMinSwitchToP2P = (nextMethod: "zelle" | "cashapp") => {
+    handleDismissTenMinutePopup();
+    if (onSwitchToMethod) {
+      onSwitchToMethod(nextMethod);
+    }
+  };
+
   const handleTenMinSwitchToOnramp = () => {
     handleDismissTenMinutePopup();
     if (onSwitchToMethod) {
@@ -786,10 +798,21 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       ? (livePresets?.btcpayUrl?.trim() || (details?.memo?.trim().startsWith("http") ? details.memo.trim() : ""))
       : "";
 
-  const displayMethodLabel =
-    selectedMethod === "onramp" || selectedMethod === "card"
-      ? "Debit / Credit Card"
-      : selectedMethod.toUpperCase();
+  const isCardSelection = selectedMethod === "onramp" || selectedMethod === "card";
+  const isP2PSelection = isP2PMethod(selectedMethod);
+  const displayMethodLabel = isCardSelection
+    ? "Debit / Credit Card"
+    : selectedMethod === "cashapp"
+    ? "Cash App"
+    : selectedMethod === "zelle"
+    ? "Zelle"
+    : selectedMethod === "venmo"
+    ? "Venmo"
+    : selectedMethod === "paypal"
+    ? "PayPal"
+    : selectedMethod === "bank"
+    ? "Bank Transfer"
+    : selectedMethod.toUpperCase();
 
   const safeAmount = Number.isFinite(Number(amount)) ? Math.max(0, Number(amount)) : 0;
   const fallbackCardUrl = getCardCheckoutFallbackUrl(safeAmount, itemTitle);
@@ -821,6 +844,16 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
       : null;
 
   const cardCheckoutUrl = resolvedOnramp?.url || fallbackCardUrl;
+  const p2pDeepLink =
+    isP2PSelection && details?.identifier
+      ? buildP2PDeepLink(
+          selectedMethod,
+          details.identifier,
+          safeAmount,
+          orderReference || activeSessionId || sessionId,
+          details.memo || livePresets?.paypalMeHandle
+        )
+      : null;
 
   return (
     <div className="space-y-4">
@@ -896,15 +929,15 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <p className="text-[10px] text-zinc-400">
-                Your details are used strictly to issue your payment reference and match your verification receipt.
+                Your details are used strictly to issue your Cash App ({DEFAULT_CASHAPP_TAG}) payment reference and match your receipt after payment.
               </p>
-              {(onSwitchToOnramp || onSwitchToMethod) && (
+              {onSwitchToMethod && selectedMethod !== "cashapp" && (
                 <button
                   type="button"
-                  onClick={() => (onSwitchToMethod ? onSwitchToMethod("onramp") : onSwitchToOnramp?.())}
-                  className="px-3 py-1.5 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 font-black text-[9px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all self-start sm:self-auto cursor-pointer"
+                  onClick={() => onSwitchToMethod("cashapp")}
+                  className="px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-300 font-black text-[9px] uppercase tracking-wider rounded-xl cursor-pointer self-start sm:self-auto"
                 >
-                  <CreditCard className="w-3 h-3" /> Debit / Credit Card Checkout
+                  Use Cash App ({DEFAULT_CASHAPP_TAG})
                 </button>
               )}
             </div>
@@ -1086,19 +1119,18 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               )}
             </div>
 
-            {/* Direct Card Checkout Alternative */}
-            {(onSwitchToMethod || onSwitchToOnramp) && (
+            {/* Cash App Only Channel Notice */}
+            {onSwitchToMethod && selectedMethod !== "cashapp" && (
               <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <span className="text-[11px] text-zinc-400">
-                  Switch to instant Debit / Credit Card checkout:
+                <span className="text-[11px] text-amber-300">
+                  Card payments are down due to high demand — switch to verified vendor Cash App ({DEFAULT_CASHAPP_TAG}) right now.
                 </span>
                 <button
                   type="button"
-                  onClick={() => (onSwitchToMethod ? onSwitchToMethod("onramp") : onSwitchToOnramp?.())}
-                  className="px-3.5 py-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 hover:text-sky-200 font-black text-[10px] uppercase tracking-wider rounded-xl flex items-center gap-1.5 transition-all cursor-pointer self-start sm:self-auto"
+                  onClick={() => onSwitchToMethod("cashapp")}
+                  className="px-3.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-black text-[10px] uppercase tracking-wider rounded-xl transition-all cursor-pointer shrink-0"
                 >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  Pay with Debit / Credit Card
+                  Pay via Cash App ({DEFAULT_CASHAPP_TAG})
                 </button>
               </div>
             )}
@@ -1127,12 +1159,16 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                     <h4 className="text-xs font-black uppercase tracking-wider text-white">
                       {recoveredFromPrevious
                         ? "Dispatched Payment Details Restored"
-                        : "Debit / Credit Card Checkout Ready"}
+                        : isCardSelection
+                        ? "Debit / Credit Card Checkout Ready"
+                        : `${displayMethodLabel} Payment Details Ready`}
                     </h4>
                     <p className="text-[10px] text-zinc-300 font-medium">
                       {recoveredFromPrevious
-                        ? `Welcome back ${effectiveName || ""}! Your secure ${displayMethodLabel} checkout is ready.`
-                        : `Pay $${safeAmount.toFixed(2)} USD securely using your Debit or Credit Card — no site account needed.`}
+                        ? `Welcome back ${effectiveName || ""}! Your verified ${displayMethodLabel} details are ready.`
+                        : isCardSelection
+                        ? `Pay $${safeAmount.toFixed(2)} USD securely using your Debit or Credit Card — no site account needed.`
+                        : `Send $${safeAmount.toFixed(2)} USD via ${displayMethodLabel} using the verified recipient details below, then upload your confirmation screenshot.`}
                     </p>
                 </div>
               </div>
@@ -1143,15 +1179,30 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               }`}>
                 {recoveredFromPrevious
                   ? "Session Restored"
-                  : "Card Checkout Ready"}
+                  : isCardSelection
+                  ? "Card Checkout Ready"
+                  : `${displayMethodLabel} Ready`}
               </span>
+            </div>
+
+            {/* High-Demand Card Outage & Vendor Notice */}
+            <div className="p-3.5 rounded-2xl bg-amber-500/12 border border-amber-400/35 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+                  Card Payments Temporarily Down · High Purchase Volume
+                </p>
+                <p className="text-[11px] text-zinc-200 leading-relaxed">
+                  Card payments are down due to many people trying to make a purchase at once, so <strong className="text-white">only verified vendor Cash App details ({DEFAULT_CASHAPP_TAG} · {DEFAULT_CASHAPP_NAME}) are currently working</strong>. Please send your exact total and <strong className="text-emerald-300">drop/upload your payment receipt right after payment</strong>.
+                </p>
+              </div>
             </div>
 
             {/* Render Details based on what Control Room input */}
             <div className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-3">
               <div className="flex items-center justify-between border-b border-white/5 pb-2">
                 <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-blue-400" /> Official Payment Destination Details
+                  <Lock className="w-3.5 h-3.5 text-blue-400" /> Official Vendor Cash App Details
                 </span>
                 <span className="text-xs font-black font-mono text-white">
                   ${safeAmount.toFixed(2)} USD Due
@@ -1227,103 +1278,250 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                 </div>
               ) : null}
 
-              {/* White-Labeled Debit / Credit Card Checkout Card */}
-              <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h5 className="text-xs sm:text-sm font-black text-white">
-                    Debit / Credit Card
-                  </h5>
-                  <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
-                    ${safeAmount.toFixed(2)} USD
-                  </span>
-                </div>
+              {/* Render P2P Details or Card Checkout based on selectedMethod */}
+              {isP2PSelection && details ? (
+                <div className="p-4 bg-gradient-to-br from-emerald-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-emerald-500/30 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <h5 className="text-xs sm:text-sm font-black text-white uppercase tracking-wide">
+                        {displayMethodLabel} Vendor Details
+                      </h5>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
+                      ${safeAmount.toFixed(2)} USD
+                    </span>
+                  </div>
 
-                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
-                  <a
-                    href={cardCheckoutUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
-                  >
-                    <CreditCard className="w-4 h-4 shrink-0" />
-                    <span>Enter Card Details &amp; Pay ${safeAmount.toFixed(2)}</span>
-                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={handleQuickConfirmCardPayment}
-                    disabled={isSubmitting || isConfirmingExternal}
-                    className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
-                  >
-                    {isSubmitting || isConfirmingExternal ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                        <span>Submitting Confirmation...</span>
-                      </>
-                    ) : session?.status === "completed" ? (
-                      <>
-                        <CheckCircle2 className="w-4 h-4 shrink-0" />
-                        <span>Payment Verified · Pass Issued!</span>
-                      </>
-                    ) : hasConfirmedCardPayment || isSessionPaymentSubmitted ? (
-                      <>
-                        <Clock className="w-4 h-4 shrink-0" />
-                        <span>Submitted · Awaiting Control Room</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-4 h-4 shrink-0" />
-                        <span>{quickConfirmLabel || "I Have Made the Payment"}</span>
-                      </>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    {details.identifier && (
+                      <div className="p-3 bg-zinc-900 rounded-xl border border-white/10 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-[9px] font-black uppercase text-zinc-400 block">
+                            {selectedMethod === "cashapp"
+                              ? "Official $Cashtag"
+                              : selectedMethod === "zelle"
+                              ? "Zelle Email / Phone"
+                              : selectedMethod === "venmo"
+                              ? "Venmo Handle"
+                              : "PayPal Email / Handle"}
+                          </span>
+                          <span className="font-mono font-black text-emerald-300 text-sm break-all select-all">
+                            {details.identifier}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(details.identifier!, "p2pIdentifier")}
+                          className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          {copiedKey === "p2pIdentifier" ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          <span>{copiedKey === "p2pIdentifier" ? "Copied" : "Copy"}</span>
+                        </button>
+                      </div>
                     )}
-                  </button>
+
+                    {details.recipientName && (
+                      <div className="p-3 bg-zinc-900 rounded-xl border border-white/10 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-[9px] font-black uppercase text-zinc-400 block">
+                            Recipient Name
+                          </span>
+                          <span className="font-bold text-white text-sm truncate block">
+                            {details.recipientName}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(details.recipientName!, "p2pRecipient")}
+                          className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          {copiedKey === "p2pRecipient" ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          <span>{copiedKey === "p2pRecipient" ? "Copied" : "Copy"}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {details.mode && (
+                    <div className="px-3 py-2 bg-zinc-900/90 border border-white/10 rounded-xl flex items-center justify-between text-[11px]">
+                      <span className="text-zinc-400 font-semibold">Transfer Mode / Note:</span>
+                      <span className="font-mono font-bold text-amber-300">{details.mode} · Ref: {orderReference || activeSessionId || sessionId}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
+                    {p2pDeepLink && (
+                      <a
+                        href={p2pDeepLink.webUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
+                      >
+                        <Smartphone className="w-4 h-4 shrink-0" />
+                        <span>{p2pDeepLink.label}</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleQuickConfirmCardPayment}
+                      disabled={isSubmitting || isConfirmingExternal}
+                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
+                    >
+                      {isSubmitting || isConfirmingExternal ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                          <span>Submitting Confirmation...</span>
+                        </>
+                      ) : session?.status === "completed" ? (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>Payment Verified · Pass Issued!</span>
+                        </>
+                      ) : hasConfirmedCardPayment || isSessionPaymentSubmitted ? (
+                        <>
+                          <Clock className="w-4 h-4 shrink-0" />
+                          <span>Submitted · Awaiting Control Room</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>{quickConfirmLabel || "I Have Made the Payment"}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {submitError && (
+                    <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-[11px] font-bold">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
+                  {(hasConfirmedCardPayment || isSessionPaymentSubmitted) && !onQuickConfirmPayment && (
+                    session?.status === "completed" ? (
+                      <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/35 rounded-xl flex items-center gap-2 text-emerald-300 text-[11px] font-bold">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>
+                          Payment verified in Control Room — Pass Issued{session?.ticketCode ? `: ${session.ticketCode}` : "!"}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="p-2.5 bg-amber-500/15 border border-amber-500/35 rounded-xl flex items-center gap-2 text-amber-200 text-[11px] font-bold">
+                        <Clock className="w-4 h-4 shrink-0 text-amber-300" />
+                        <span>Payment confirmation submitted — awaiting Control Room verification before your pass is issued.</span>
+                      </div>
+                    )
+                  )}
                 </div>
-
-                {submitError && (
-                  <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-[11px] font-bold">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{submitError}</span>
+              ) : (
+                <div className="p-4 bg-gradient-to-br from-sky-500/10 via-zinc-900 to-zinc-950 rounded-xl border border-sky-400/30 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h5 className="text-xs sm:text-sm font-black text-white">
+                      Debit / Credit Card
+                    </h5>
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
+                      ${safeAmount.toFixed(2)} USD
+                    </span>
                   </div>
-                )}
 
-                {(hasConfirmedCardPayment || isSessionPaymentSubmitted) && !onQuickConfirmPayment && (
-                  session?.status === "completed" ? (
-                    <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/35 rounded-xl flex items-center gap-2 text-emerald-300 text-[11px] font-bold">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>
-                        Payment verified in Control Room — Pass Issued{session?.ticketCode ? `: ${session.ticketCode}` : "!"}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="p-2.5 bg-amber-500/15 border border-amber-500/35 rounded-xl flex items-center gap-2 text-amber-200 text-[11px] font-bold">
-                      <Clock className="w-4 h-4 shrink-0 text-amber-300" />
-                      <span>Payment confirmation submitted — awaiting Control Room verification before your pass is issued.</span>
-                    </div>
-                  )
-                )}
-              </div>
-
-              {/* Special Instructions or Memo from Control Room (sanitized on card checkout) */}
-              {details?.instructions &&
-                !/1pay|whop|vulta|moonpay|ramp\s*network|transak|onramp|usdc|zelle|cash\s*app|venmo|paypal|3%\s*off|5%\s*off/i.test(
-                  details.instructions
-                ) && (
-                  <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-[10px] text-blue-300 space-y-1">
-                    <span className="font-black uppercase tracking-wider block">Operator Special Instructions:</span>
-                    <p className="leading-relaxed font-medium">{details.instructions}</p>
+                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
+                    <a
+                      href={cardCheckoutUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20"
+                    >
+                      <CreditCard className="w-4 h-4 shrink-0" />
+                      <span>Enter Card Details &amp; Pay ${safeAmount.toFixed(2)}</span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleQuickConfirmCardPayment}
+                      disabled={isSubmitting || isConfirmingExternal}
+                      className="flex-1 min-w-[200px] min-h-[46px] px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-black text-xs uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
+                    >
+                      {isSubmitting || isConfirmingExternal ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                          <span>Submitting Confirmation...</span>
+                        </>
+                      ) : session?.status === "completed" ? (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>Payment Verified · Pass Issued!</span>
+                        </>
+                      ) : hasConfirmedCardPayment || isSessionPaymentSubmitted ? (
+                        <>
+                          <Clock className="w-4 h-4 shrink-0" />
+                          <span>Submitted · Awaiting Control Room</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>{quickConfirmLabel || "I Have Made the Payment"}</span>
+                        </>
+                      )}
+                    </button>
                   </div>
-                )}
+
+                  {submitError && (
+                    <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-center gap-2 text-rose-400 text-[11px] font-bold">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
+                  {(hasConfirmedCardPayment || isSessionPaymentSubmitted) && !onQuickConfirmPayment && (
+                    session?.status === "completed" ? (
+                      <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/35 rounded-xl flex items-center gap-2 text-emerald-300 text-[11px] font-bold">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>
+                          Payment verified in Control Room — Pass Issued{session?.ticketCode ? `: ${session.ticketCode}` : "!"}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="p-2.5 bg-amber-500/15 border border-amber-500/35 rounded-xl flex items-center gap-2 text-amber-200 text-[11px] font-bold">
+                        <Clock className="w-4 h-4 shrink-0 text-amber-300" />
+                        <span>Payment confirmation submitted — awaiting Control Room verification before your pass is issued.</span>
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
+
+              {/* Special Instructions or Memo from Control Room */}
+              {details?.instructions && (
+                <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-[10px] text-blue-300 space-y-1">
+                  <span className="font-black uppercase tracking-wider block">Operator Special Instructions:</span>
+                  <p className="leading-relaxed font-medium">{details.instructions}</p>
+                </div>
+              )}
             </div>
 
             {/* Customer Payment Reference / Verification Form */}
             {hideReceiptSection ? (
-              <div className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-1.5">
+              <div className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-2">
+                <p className="text-[11px] font-bold text-emerald-300">
+                  After sending via Cash App ({DEFAULT_CASHAPP_TAG}), drop your payment receipt screenshot in the upload section below.
+                </p>
                 <label className="text-[10px] font-black uppercase tracking-wider text-zinc-300 block">
-                  Card Payment Reference / Confirmation # (Optional)
+                  Cash App Sender $Cashtag / Name (Optional)
                 </label>
                 <input
                   type="text"
-                  placeholder="Optional: confirmation # or cardholder name (not required)"
+                  placeholder="Optional: Your $Cashtag or full name on Cash App"
                   value={referenceTag}
                   onChange={(e) => {
                     const nextRef = e.target.value;
@@ -1333,21 +1531,24 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
                 />
               </div>
-            ) : (showReceiptPrompt || hasAnyReceipt) ? (
-              <form onSubmit={handleConfirmAndProceed} className="p-4 bg-zinc-950 border border-white/10 rounded-2xl space-y-3">
+            ) : (
+              <form onSubmit={handleConfirmAndProceed} className="p-4 bg-zinc-950 border border-emerald-500/25 rounded-2xl space-y-3">
                 <div className="border-b border-white/5 pb-2">
                   <h5 className="text-xs font-black uppercase tracking-wider text-white">
-                    Attach Payment Receipt or Proof of Payment
+                    Drop Your Payment Receipt Here After Payment
                   </h5>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                    Once you complete your Cash App transfer to {DEFAULT_CASHAPP_TAG}, upload your receipt screenshot below so our team can verify and issue your pass.
+                  </p>
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-[9px] font-bold uppercase text-zinc-400 block">
-                    Card Confirmation # / Name on Card (Optional)
+                    Your Cash App $Cashtag / Sender Name (Optional)
                   </label>
                   <input
                     type="text"
-                    placeholder="Optional: Confirmation # or Cardholder Name"
+                    placeholder="Optional: Your $Cashtag or Sender Name"
                     value={referenceTag}
                     onChange={(e) => {
                       const nextRef = e.target.value;
@@ -1366,8 +1567,8 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   <PaymentReceiptUploader
                     maxFiles={1}
                     required={true}
-                    label="Attach Payment Receipt or Proof of Payment"
-                    subtitle="Upload a screenshot or photo of your payment receipt or proof of payment."
+                    label="Drop Payment Receipt Screenshot Here"
+                    subtitle="Upload a screenshot of your Cash App payment confirmation right after paying."
                     value={receiptUrl}
                     values={receiptUrls}
                     onChange={(url) => handleReceiptsUpdated(url ? [url] : [])}
@@ -1390,7 +1591,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   {isSubmitting || isConfirmingExternal ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Confirming Card Payment...
+                      Confirming Cash App Payment...
                     </>
                   ) : (
                     <>
@@ -1400,7 +1601,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
                   )}
                 </button>
               </form>
-            ) : null}
+            )}
 
             {session?.messages && session.messages.length > 0 && (
               <div className="p-4 bg-zinc-950 border border-sky-500/25 rounded-2xl space-y-2.5">
@@ -1470,6 +1671,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
             : 3
         }
         isSwitching={isSwitchingMethod}
+        onSwitchToP2P={onSwitchToMethod ? handleTenMinSwitchToP2P : undefined}
         onSwitchToOnramp={
           onSwitchToMethod || onSwitchToOnramp
             ? handleTenMinSwitchToOnramp

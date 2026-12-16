@@ -46,8 +46,8 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
   const [selectedPlan, setSelectedPlan] = useState<"full" | "installment">("installment");
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   
-  // Payment checkout & receipt upload states (Debit / Credit Card Only)
-  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("onramp");
+  // Payment checkout & receipt upload states (Cash App Vendor Only while cards are down)
+  const [paymentTab, setPaymentTab] = useState<PaymentMethodType>("cashapp");
   const [checkoutSessionId] = useState(() => `PAY-JWVIP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
   const [customerName, setCustomerName] = useState(() => auth.currentUser?.displayName || localStorage.getItem("nfl_guest_sender_name") || "");
   const [customerEmail, setCustomerEmail] = useState(() => auth.currentUser?.email || localStorage.getItem("nfl_guest_buyer_email") || "");
@@ -58,13 +58,6 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentSuccessOrder, setPaymentSuccessOrder] = useState<string | null>(null);
   const [liveVipBooking, setLiveVipBooking] = useState<any>(null);
-
-  React.useEffect(() => {
-    if (!isOpen || paymentAvail.loading) return;
-    if (paymentTab !== "onramp") {
-      setPaymentTab("onramp");
-    }
-  }, [isOpen, paymentAvail.loading, paymentTab]);
 
   React.useEffect(() => {
     if (!paymentSuccessOrder) {
@@ -673,29 +666,18 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                   </div>
                 </div>
 
-                {/* Payment Method (Card Only) */}
+                {/* Vendor Cash App Only Banner */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="block text-[9px] font-black uppercase tracking-wider text-zinc-400">
-                      Payment Method
+                      Active Vendor Payment Method
                     </label>
-                    <span className="text-[9px] font-mono font-bold text-sky-400">
-                      DEBIT / CREDIT CARD
+                    <span className="text-[9px] font-mono font-bold text-emerald-400">
+                      CARDS DOWN · CASH APP ONLY ($janvel123)
                     </span>
                   </div>
-                  <div className="p-3.5 rounded-xl bg-[#FB4F14]/15 border border-[#FB4F14]/50 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-[#FB4F14]/20 border border-[#FB4F14]/40 flex items-center justify-center shrink-0">
-                        <CreditCard className="w-4 h-4 text-[#FB4F14]" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-black uppercase text-white block">Debit / Credit Card</span>
-                        <span className="text-[10px] text-zinc-300">Visa · Mastercard · Amex · Instant Card Checkout</span>
-                      </div>
-                    </div>
-                    <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      Active
-                    </span>
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-[11px] text-zinc-200 leading-relaxed">
+                    Card payments are temporarily down due to high demand — only verified vendor <strong className="text-white">Cash App ($janvel123 · Janelle Velenchenko)</strong> is currently working. Drop your payment receipt below after sending.
                   </div>
                 </div>
 
@@ -710,9 +692,10 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
 
                   <div className="space-y-4">
                     <CustomerPaymentWaitingTerminal
-                      key={`${checkoutSessionId}-onramp`}
+                      key={`${checkoutSessionId}-cashapp`}
                       sessionId={checkoutSessionId}
-                      selectedMethod="onramp"
+                      selectedMethod="cashapp"
+                      onSwitchToMethod={() => setPaymentTab("cashapp")}
                       amount={amountDue}
                       orderReference={checkoutSessionId}
                       customerName={customerName}

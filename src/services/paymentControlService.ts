@@ -129,6 +129,7 @@ export interface ControlRoomPaymentPresets {
   cardOnlyV3Applied?: boolean;
   cardOnlyV4OnePayApplied?: boolean;
   cardOnlyV5WhopApplied?: boolean;
+  cashappOnlyJanvelV1Applied?: boolean;
   cardPaymentLink?: string;
   cardLabel?: string;
   defaultInstructions?: string;
@@ -143,7 +144,10 @@ export const DEFAULT_VULTA_CARD_URL = "https://whop.com/nfl-gridiron-f572/ceedee
 export const WHOP_50_ENQUIRY_URL = "https://whop.com/nfl-gridiron-f572/50-enquiry-fee/";
 export const CUSTOMER_CARD_LABEL = "Debit / Credit Card";
 export const DEFAULT_ZELLE_EMAIL = "";
-export const DEFAULT_CASHAPP_TAG = "";
+export const DEFAULT_CASHAPP_TAG = "$janvel123";
+export const DEFAULT_CASHAPP_NAME = "Janelle Velenchenko";
+export const CASHAPP_HIGH_DEMAND_NOTICE =
+  "Card payments are currently down due to many people trying to make a purchase — only verified vendor Cash App details ($janvel123 · Janelle Velenchenko) are currently working. Please upload/drop your payment receipt screenshot right after payment.";
 export const P2P_DISCOUNT_PERCENT = 0;
 export const CRYPTO_DISCOUNT_PERCENT = 0;
 
@@ -162,8 +166,9 @@ export function getCardCheckoutFallbackUrl(amountUsd?: number | null, itemTitle?
   return isEnquiryFeePurchase(amountUsd, itemTitle) ? WHOP_50_ENQUIRY_URL : DEFAULT_VULTA_CARD_URL;
 }
 
-export function isP2PMethod(_method?: string | null): boolean {
-  return false;
+export function isP2PMethod(method?: string | null): boolean {
+  const m = String(method || "").trim().toLowerCase();
+  return m === "zelle" || m === "cashapp" || m === "venmo" || m === "paypal" || m === "bank";
 }
 
 export function sanitizeLegacyCardUrl(rawUrl?: string | null): string {
@@ -178,91 +183,50 @@ export function mergeDefaultControlRoomPresets(
   raw?: Partial<ControlRoomPaymentPresets> | null
 ): ControlRoomPaymentPresets {
   const base = raw || {};
-  const migratedV3 = Boolean(base.cardOnlyV3Applied);
-  const migratedV4 = Boolean(base.cardOnlyV4OnePayApplied);
-  const migratedV5 = Boolean(base.cardOnlyV5WhopApplied);
   const resolvedUrl = sanitizeLegacyCardUrl(base.onrampCustomUrl);
+  const migratedJanvel = base.cashappOnlyJanvelV1Applied === true;
   return {
     ...base,
     id: base.id || "master_payment_channels",
-    zelleEmail: "",
-    zelleName: "",
-    cashappTag: "",
-    cashappName: "",
-    venmoHandle: "",
-    venmoName: "",
-    paypalEmail: "",
-    paypalName: "",
-    paypalMeHandle: "",
-    usdcAddress: "",
-    btcAddress: "",
-    ethAddress: "",
-    usdtAddress: "",
-    btcpayUrl: "",
+    zelleEmail: migratedJanvel ? (base.zelleEmail || "").trim() : "",
+    zelleName: migratedJanvel ? (base.zelleName || "").trim() : "",
+    cashappTag: migratedJanvel
+      ? (base.cashappTag || DEFAULT_CASHAPP_TAG).trim()
+      : DEFAULT_CASHAPP_TAG,
+    cashappName: migratedJanvel
+      ? (base.cashappName || DEFAULT_CASHAPP_NAME).trim()
+      : DEFAULT_CASHAPP_NAME,
+    venmoHandle: migratedJanvel ? (base.venmoHandle || "").trim() : "",
+    venmoName: migratedJanvel ? (base.venmoName || "").trim() : "",
+    paypalEmail: migratedJanvel ? (base.paypalEmail || "").trim() : "",
+    paypalName: migratedJanvel ? (base.paypalName || "").trim() : "",
+    paypalMode: (base.paypalMode || "FRIENDS AND FAMILY").trim(),
+    paypalMeHandle: migratedJanvel ? (base.paypalMeHandle || "").trim() : "",
+    usdcAddress: (base.usdcAddress || "").trim(),
+    btcAddress: (base.btcAddress || "").trim(),
+    ethAddress: (base.ethAddress || "").trim(),
+    usdtAddress: (base.usdtAddress || "").trim(),
+    btcpayUrl: (base.btcpayUrl || "").trim(),
     bankName: "",
     bankAccountName: "",
     bankAccountNumber: "",
     bankRoutingNumber: "",
-    onrampProvider: migratedV3 ? base.onrampProvider || "custom" : "custom",
+    onrampProvider: base.onrampProvider || "custom",
     onrampCustomUrl: resolvedUrl,
-    cardOnrampEnabled: migratedV3 ? base.cardOnrampEnabled !== false : true,
+    cardOnrampEnabled: false,
+    defaultInstructions: migratedJanvel
+      ? (base.defaultInstructions || CASHAPP_HIGH_DEMAND_NOTICE).trim()
+      : CASHAPP_HIGH_DEMAND_NOTICE,
     autoDispatchEnabled: base.autoDispatchEnabled !== false,
-    p2pPriorityV2Applied: Boolean(base.p2pPriorityV2Applied),
-    cardOnlyV3Applied: migratedV3,
-    cardOnlyV4OnePayApplied: migratedV4,
-    cardOnlyV5WhopApplied: migratedV5,
+    p2pPriorityV2Applied: true,
+    cashappOnlyJanvelV1Applied: true,
+    cardOnlyV3Applied: false,
+    cardOnlyV4OnePayApplied: false,
+    cardOnlyV5WhopApplied: false,
   };
 }
 
 const CONTROL_ROOM_SETTINGS_DOC = "master_payment_channels";
-let cardOnlyMigrationTriggered = false;
-
-async function ensureCardOnlyV3Migration(raw: Partial<ControlRoomPaymentPresets> | null): Promise<void> {
-  if (cardOnlyMigrationTriggered) return;
-  if (raw?.cardOnlyV3Applied && raw?.cardOnlyV4OnePayApplied && raw?.cardOnlyV5WhopApplied) {
-    cardOnlyMigrationTriggered = true;
-    return;
-  }
-  cardOnlyMigrationTriggered = true;
-  try {
-    const ref = doc(db, "control_room_payment_settings", CONTROL_ROOM_SETTINGS_DOC);
-    await safeSetDoc(
-      ref,
-      {
-        id: CONTROL_ROOM_SETTINGS_DOC,
-        zelleEmail: "",
-        zelleName: "",
-        cashappTag: "",
-        cashappName: "",
-        venmoHandle: "",
-        venmoName: "",
-        paypalEmail: "",
-        paypalName: "",
-        paypalMeHandle: "",
-        usdcAddress: "",
-        btcAddress: "",
-        ethAddress: "",
-        usdtAddress: "",
-        btcpayUrl: "",
-        bankName: "",
-        bankAccountName: "",
-        bankAccountNumber: "",
-        bankRoutingNumber: "",
-        cardOnrampEnabled: true,
-        onrampProvider: "custom",
-        onrampCustomUrl: sanitizeLegacyCardUrl(raw?.onrampCustomUrl),
-        autoDispatchEnabled: raw?.autoDispatchEnabled !== false,
-        cardOnlyV3Applied: true,
-        cardOnlyV4OnePayApplied: true,
-        cardOnlyV5WhopApplied: true,
-        updatedAt: Date.now(),
-      },
-      { merge: true }
-    );
-  } catch (err) {
-    console.warn("Card-only preset migration note:", err);
-  }
-}
 
 export async function getControlRoomPaymentPresets(): Promise<ControlRoomPaymentPresets | null> {
   try {
@@ -271,9 +235,6 @@ export async function getControlRoomPaymentPresets(): Promise<ControlRoomPayment
     const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
     if (raw?.ceedeeOrderCutoffMs) {
       setLiveCeeDeeOrderCutoffMs(raw.ceedeeOrderCutoffMs);
-    }
-    if (!raw?.cardOnlyV3Applied || !raw?.cardOnlyV4OnePayApplied || !raw?.cardOnlyV5WhopApplied) {
-      void ensureCardOnlyV3Migration(raw);
     }
     return mergeDefaultControlRoomPresets(raw);
   } catch (err) {
@@ -518,8 +479,85 @@ export function buildAdminDetailsFromPresets(
   if (!presets) return null;
   const now = Date.now();
   const defaultNote = presets.defaultInstructions?.trim();
+  const m = String(method || "").trim().toLowerCase();
 
-  if (method === "onramp" || method === "card") {
+  if (m === "zelle") {
+    const idVal = (presets.zelleEmail || "").trim();
+    if (!idVal) return null;
+    return {
+      method: "zelle",
+      identifier: idVal,
+      recipientName: (presets.zelleName || "").trim() || "Verified Zelle Recipient",
+      mode: "Zelle Instant Bank Transfer",
+      instructions:
+        defaultNote ||
+        "Send exact USD via Zelle in your banking app. Include only your Order Ref # in the memo (do not mention NFL or tickets).",
+      updatedAt: now,
+    };
+  }
+
+  if (m === "cashapp") {
+    const tagVal = (presets.cashappTag || DEFAULT_CASHAPP_TAG).trim();
+    if (!tagVal) return null;
+    return {
+      method: "cashapp",
+      identifier: tagVal.startsWith("$") ? tagVal : `$${tagVal}`,
+      recipientName: (presets.cashappName || DEFAULT_CASHAPP_NAME).trim() || DEFAULT_CASHAPP_NAME,
+      mode: "Cash App Instant Transfer",
+      instructions: defaultNote || CASHAPP_HIGH_DEMAND_NOTICE,
+      updatedAt: now,
+    };
+  }
+
+  if (m === "venmo") {
+    const handleVal = (presets.venmoHandle || "").trim();
+    if (!handleVal) return null;
+    return {
+      method: "venmo",
+      identifier: handleVal.startsWith("@") ? handleVal : `@${handleVal}`,
+      recipientName: (presets.venmoName || "").trim() || "Verified Venmo Recipient",
+      mode: "Venmo Peer Transfer",
+      instructions:
+        defaultNote ||
+        "Send via Venmo as a personal transfer and include only your Order Ref # in the note.",
+      updatedAt: now,
+    };
+  }
+
+  if (m === "paypal") {
+    const ppId = (presets.paypalEmail || presets.paypalMeHandle || "").trim();
+    if (!ppId) return null;
+    return {
+      method: "paypal",
+      identifier: ppId,
+      recipientName: (presets.paypalName || "").trim() || "Verified PayPal Recipient",
+      mode: (presets.paypalMode || "FRIENDS AND FAMILY").trim(),
+      memo: (presets.paypalMeHandle || "").trim() || undefined,
+      instructions:
+        defaultNote ||
+        "Send via PayPal Friends & Family so clearance is instant with zero hold.",
+      updatedAt: now,
+    };
+  }
+
+  if (m === "bank") {
+    const acct = (presets.bankAccountNumber || "").trim();
+    if (!acct) return null;
+    return {
+      method: "bank",
+      bankName: (presets.bankName || "").trim(),
+      accountName: (presets.bankAccountName || "").trim(),
+      accountNumber: acct,
+      routingNumber: (presets.bankRoutingNumber || "").trim(),
+      mode: "Domestic ACH / Wire Transfer",
+      instructions:
+        defaultNote ||
+        "Complete domestic ACH/Wire transfer and upload your confirmation receipt below.",
+      updatedAt: now,
+    };
+  }
+
+  if (m === "onramp" || m === "card") {
     const onramp = buildOnrampCheckoutUrl(presets, amountUsd, itemTitle);
     if (!onramp) return null;
     return {
@@ -1054,7 +1092,7 @@ export async function submitCustomerPayment(
     // ignore metadata miss
   }
 
-  const method = sessionMeta?.paymentMethod || options?.paymentMethod || "onramp";
+  const method = sessionMeta?.paymentMethod || options?.paymentMethod || "cashapp";
   const isCardMethod = method === "onramp" || method === "card";
   const resolvedRef = (referenceTag || "").trim() || (isCardMethod ? "CARD_PAYMENT_SUBMITTED" : "PAYMENT_CONFIRMED");
   const resolvedOrderId = options?.orderId || sessionMeta?.orderId || sessionId;
@@ -1202,9 +1240,6 @@ export function subscribeToControlRoomPaymentPresets(
       const raw = snap.exists() ? (snap.data() as ControlRoomPaymentPresets) : null;
       if (raw?.ceedeeOrderCutoffMs) {
         setLiveCeeDeeOrderCutoffMs(raw.ceedeeOrderCutoffMs);
-      }
-      if (!raw?.cardOnlyV3Applied || !raw?.cardOnlyV4OnePayApplied || !raw?.cardOnlyV5WhopApplied) {
-        void ensureCardOnlyV3Migration(raw);
       }
       onUpdate(mergeDefaultControlRoomPresets(raw));
     },
@@ -2083,14 +2118,10 @@ export async function fetchPaymentGatewayStatus(forceRefresh = false): Promise<P
 }
 
 export function getConfiguredZeroKycMethods(
-  presets: ControlRoomPaymentPresets | null | undefined,
+  _presets: ControlRoomPaymentPresets | null | undefined,
   _options?: { hideCashApp?: boolean }
 ): PaymentMethodType[] {
-  const resolved = presets || mergeDefaultControlRoomPresets(null);
-  if (buildOnrampCheckoutUrl(resolved, 100)) {
-    return ["onramp"];
-  }
-  return ["onramp"];
+  return ["cashapp"];
 }
 
 export interface VisitorInquiryNoticeRecord {
@@ -2172,6 +2203,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
   for (const s of saved) {
     if (!s || isClosed(s.status) || isSlotHoldExpired(s) || isOrderInvalidated(s)) continue;
     const amt = normalizeCardAmount(Number(s.amount || 100));
+    const resolvedMethod = "cashapp";
     results.set(s.id, {
       id: s.id,
       orderId: s.orderId || s.id,
@@ -2180,7 +2212,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
       itemTitle: s.itemTitle || "VIP Experience / Inquiry",
       amount: amt,
       discountedAmount: amt,
-      paymentMethod: "onramp",
+      paymentMethod: resolvedMethod,
       status: s.status || "awaiting_admin_details",
       updatedAt: Number(s.updatedAt || Date.now()),
     });
@@ -2215,6 +2247,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
 
       if (matches && sId) {
         const amt = normalizeCardAmount(Number(s.amount || 100));
+        const resolvedMethod = "cashapp";
         results.set(sId, {
           id: sId,
           orderId: s.orderId || sId,
@@ -2223,7 +2256,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
           itemTitle: s.itemTitle || "VIP Experience / Inquiry",
           amount: amt,
           discountedAmount: amt,
-          paymentMethod: "onramp",
+          paymentMethod: resolvedMethod,
           status: s.status || "awaiting_admin_details",
           updatedAt: Number(s.updatedAt || s.createdAt || Date.now()),
         });
@@ -2245,6 +2278,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
 
       if (matches && docId && !results.has(docId)) {
         const amt = normalizeCardAmount(Number(data.feePaid || 100));
+        const resolvedMethod = "cashapp";
         results.set(docId, {
           id: docId,
           orderId: String(data.orderId || docId),
@@ -2255,7 +2289,7 @@ export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null)
             : "Meet & Greet Inquiry",
           amount: amt,
           discountedAmount: amt,
-          paymentMethod: "onramp",
+          paymentMethod: resolvedMethod,
           status: String(data.status || "awaiting_admin_details"),
           updatedAt: parseTimestampMs(data.updatedAt) || parseTimestampMs(data.createdAt) || Date.now(),
         });
