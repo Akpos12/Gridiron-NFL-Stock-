@@ -22,11 +22,11 @@ export interface PromoBanner {
 const DEFAULT_BANNERS: PromoBanner[] = [
   {
     id: "promo-ceedee-dec26",
-    title: "CEEDÉE LAMB PUBLIC MEET & GREET · DEC 26 · HELD-BACK $100 (5 ONLY)",
+    title: "CEEDÉE LAMB PUBLIC MEET & GREET · DEC 26 · $100 (WAS $200)",
     subtitle: "AT&T STADIUM · CLUB LEVEL · ARLINGTON, TX",
-    description: "Headlined by CeeDee Lamb with special guest Cowboys players & Dallas Cowboys Cheerleaders (First 25 early birds at $100 — SOLD OUT). Held-Back Release: $100 (5 only) · Public: $200 · All-In: $450. Off-field appearance at club level; game ticket not included.",
+    description: "Headlined by CeeDee Lamb with special guest Cowboys players & Dallas Cowboys Cheerleaders. Public Meet & Greet is $100 (was $200 — returns to $200 in 4 days) · Signed Jersey Option is $350 (was $450 — returns to $450 in 4 days). Off-field appearance at club level; game ticket not included.",
     imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
-    badge: "DEC 26 · HELD-BACK $100 (5 ONLY)",
+    badge: "DEC 26 · 4-DAY OFFER · $100 & $350",
     linkText: "TAKE A SPOT — $100",
     accentColor: "from-[#013369] to-[#2563EB]"
   },
@@ -161,7 +161,7 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ customBanners, onActio
             <div className="pt-2">
               {activeBanner.id === "promo-ceedee-dec26" ? (
                 <a
-                  href="https://whop.com/nfl-gridiron-f572/early-bird-ceedee-lamb-meet-greet-5-only/"
+                  href="https://whop.com/checkout/plan_4t59GNYHcyFUQ"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-6 py-3 min-h-[44px] bg-white text-[#040711] hover:bg-zinc-200 text-xs font-extrabold uppercase tracking-wider rounded-xl transition-all shadow-md cursor-pointer"

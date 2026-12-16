@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { AlertCircle, ArrowRight, CheckCircle2, Lock, Search } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Clock, Lock, Search } from "lucide-react";
 import { NFL_TEAMS, getLogoUrl } from "../constants";
 import { SupportTrustSection } from "./SupportTrustSection";
 import { CHARITY_ALLOCATION, GridironBrandMark } from "./common/GridironBrandMark";
@@ -44,12 +44,46 @@ const CUSTOM_INQUIRY_QUICK_STARS: Array<{ name: string; teamId: string }> = [
   { name: "Ja'Marr Chase", teamId: "CIN" },
 ];
 
-// TODO: Manual stock counter — decrement HELD_BACK_RELEASE_LEFT by hand as tickets sell;
-// keep this value in sync with Whop stock for early-bird-ceedee-lamb-meet-greet-5-only.
-const HELD_BACK_RELEASE_LEFT = 2;
+const FOUR_DAY_WINDOW_MS = 4 * 24 * 60 * 60 * 1000;
+const FOUR_DAY_PRICE_DROP_END_MS = Date.UTC(2026, 11, 20, 0, 55, 0);
+const FOUR_DAY_OFFER_STORAGE_KEY = "nfl_ceedee_4day_offer_end_ms";
+
+function resolveFourDayOfferTargetMs(): number {
+  const now = Date.now();
+  // Use the canonical UTC deadline when client clock is in the live launch window;
+  // fallback to a persisted 4-day browser window if client clock is earlier.
+  if (now >= Date.UTC(2026, 11, 16, 0, 0, 0)) {
+    return FOUR_DAY_PRICE_DROP_END_MS;
+  }
+  try {
+    const stored = Number(localStorage.getItem(FOUR_DAY_OFFER_STORAGE_KEY));
+    if (Number.isFinite(stored) && stored > now && stored <= now + FOUR_DAY_WINDOW_MS + 60_000) {
+      return stored;
+    }
+    const nextTarget = now + FOUR_DAY_WINDOW_MS;
+    localStorage.setItem(FOUR_DAY_OFFER_STORAGE_KEY, String(nextTarget));
+    return nextTarget;
+  } catch {
+    return now + FOUR_DAY_WINDOW_MS;
+  }
+}
+
+function formatPriceRevertCountdown(targetMs: number, nowMs: number) {
+  const remaining = Math.max(0, targetMs - nowMs);
+  const totalSec = Math.floor(remaining / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  return {
+    expired: remaining <= 0,
+    formatted: `${days}d ${pad2(hours)}h ${pad2(minutes)}m ${pad2(seconds)}s`,
+  };
+}
 
 const CUSTOM_INQUIRY_OBJECTIVES = [
-  "Public Meet & Greet — December 26th ($200)",
+  "Public Meet & Greet — December 26th ($100 · reg. $200)",
   "1-on-1 Private Encounter & Photo Op",
   "Autograph & Certified Memorabilia",
   "VIP Game Day Sideline & Tunnel Pass",
@@ -168,6 +202,15 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   const [hasSearchedLookup, setHasSearchedLookup] = useState(false);
   const [savedSessions, setSavedSessions] = useState(() => getSavedGuestSessions());
   const [copiedSessionKey, setCopiedSessionKey] = useState<string | null>(null);
+  const [offerTargetMs] = useState<number>(() => resolveFourDayOfferTargetMs());
+  const [offerNowMs, setOfferNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setOfferNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const syncSaved = () => setSavedSessions(getSavedGuestSessions());
@@ -303,6 +346,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   const isQuickPublicCeeDee =
     inquiryPlayer.trim().toLowerCase().includes("ceedee") &&
     inquiryObjective.toLowerCase().includes("public meet");
+  const priceCountdown = formatPriceRevertCountdown(offerTargetMs, offerNowMs);
 
   const arenaShopStripItems = shopItems.slice(0, 3);
 
@@ -368,116 +412,104 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
         {/* 2. TIER CARDS */}
         <section aria-label="Admission tiers" className="space-y-8">
-          <div className="space-y-4">
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.5, delay: 0.45 }}
-              className="text-[14px] font-normal text-[#94A3B8] line-through"
-            >
-              First 25 early birds at $100 — sold out
-            </motion.p>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-              {/* Card 1: Held-back release — $100 (Accent border only, same size) */}
-              <ConvergeItem index={0} columns={3} immediate className="h-full">
-                <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-[#2563EB] shadow-[0_12px_32px_-12px_rgba(37,99,235,0.28)] flex flex-col justify-between space-y-6 transition-all duration-150 hover:-translate-y-[3px] hover:shadow-[0_18px_40px_-14px_rgba(37,99,235,0.42)]">
-                  <div className="space-y-4">
-                    <div className="space-y-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <h2 className="text-[20px] font-semibold text-white leading-snug">
-                          Held-back release — $100
-                        </h2>
-                        <span className="text-[13px] font-normal text-[#94A3B8] shrink-0 pt-1">
-                          5 only
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+            {/* Card 1: Public Meet & Greet ($200 -> $100 for 4 days) */}
+            <ConvergeItem index={0} columns={2} immediate className="h-full">
+              <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-[#2563EB] shadow-[0_12px_32px_-12px_rgba(37,99,235,0.28)] flex flex-col justify-between space-y-6 transition-all duration-150 hover:-translate-y-[3px] hover:shadow-[0_18px_40px_-14px_rgba(37,99,235,0.42)]">
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <h2 className="text-[20px] font-semibold text-white leading-snug">
+                        Public Meet &amp; Greet
+                      </h2>
+                      <div className="flex items-baseline gap-2 shrink-0 tabular-nums">
+                        <span className="text-[16px] font-medium text-[#94A3B8] line-through">
+                          $200
+                        </span>
+                        <span className="text-[24px] font-bold text-white leading-none">
+                          $100
                         </span>
                       </div>
-                      {/* TODO: Manual stock counter — decrement HELD_BACK_RELEASE_LEFT by hand as tickets sell and keep in sync with Whop stock. */}
-                      <p className="text-[15px] font-semibold font-mono text-white tabular-nums">
-                        {HELD_BACK_RELEASE_LEFT} of 5 left
-                      </p>
                     </div>
 
-                    <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
-                      <li>Group line format</li>
-                      <li>One photo with the player</li>
-                      <li>Signed 8x10 included</li>
-                    </ul>
-                  </div>
-
-                  <a
-                    href="https://whop.com/nfl-gridiron-f572/early-bird-ceedee-lamb-meet-greet-5-only/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={TIER_BTN_CLASS}
-                  >
-                    <span>Take a spot — $100</span>
-                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                  </a>
-                </div>
-              </ConvergeItem>
-
-              {/* Card 2: Public — $200 */}
-              <ConvergeItem index={1} columns={3} immediate className="h-full">
-                <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-white/[0.08] hover:border-[#2563EB]/50 shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] flex flex-col justify-between space-y-6 transition-all duration-150 hover:-translate-y-[3px]">
-                  <div className="space-y-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="text-[20px] font-semibold text-white leading-snug">
-                        Public — $200
-                      </h2>
-                      <span className="text-[13px] font-normal text-[#94A3B8] shrink-0 pt-1">
-                        Most popular
+                    <div className="flex items-center gap-2 text-[13px] font-mono text-[#93C5FD] tabular-nums">
+                      <Clock className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
+                      <span>
+                        {priceCountdown.expired
+                          ? "Price reverts to $200"
+                          : `Goes back to $200 in ${priceCountdown.formatted}`}
                       </span>
                     </div>
-
-                    <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
-                      <li>Group line format</li>
-                      <li>One photo with the player</li>
-                      <li>Signed 8x10 included</li>
-                    </ul>
                   </div>
 
-                  <a
-                    href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={TIER_BTN_CLASS}
-                  >
-                    <span>Secure your slot — $200</span>
-                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                  </a>
+                  <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
+                    <li>Group line format</li>
+                    <li>One photo with the player</li>
+                    <li>Signed 8x10 included</li>
+                  </ul>
                 </div>
-              </ConvergeItem>
 
-              {/* Card 3: All-in — $450 */}
-              <ConvergeItem index={2} columns={3} immediate className="h-full">
-                <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-white/[0.08] hover:border-[#2563EB]/50 shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] flex flex-col justify-between space-y-6 transition-all duration-150 hover:-translate-y-[3px]">
-                  <div className="space-y-4">
-                    <h2 className="text-[20px] font-semibold text-white leading-snug">
-                      All-in — $450
-                    </h2>
+                <a
+                  href="https://whop.com/checkout/plan_4t59GNYHcyFUQ"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={TIER_BTN_CLASS}
+                >
+                  <span>Take a spot — $100</span>
+                  <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
+                </a>
+              </div>
+            </ConvergeItem>
 
-                    <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
-                      <li>Group line format</li>
-                      <li>One photo with the player</li>
-                      <li>Signed 8x10 included</li>
-                      <li>Signed jersey included</li>
-                      <li>Pro photo emailed after</li>
-                    </ul>
+            {/* Card 2: Signed Jersey Option ($450 -> $350 for 4 days) */}
+            <ConvergeItem index={1} columns={2} immediate className="h-full">
+              <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-white/[0.08] hover:border-[#2563EB]/50 shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] flex flex-col justify-between space-y-6 transition-all duration-150 hover:-translate-y-[3px]">
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <h2 className="text-[20px] font-semibold text-white leading-snug">
+                        Signed Jersey Option
+                      </h2>
+                      <div className="flex items-baseline gap-2 shrink-0 tabular-nums">
+                        <span className="text-[16px] font-medium text-[#94A3B8] line-through">
+                          $450
+                        </span>
+                        <span className="text-[24px] font-bold text-white leading-none">
+                          $350
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-[13px] font-mono text-[#93C5FD] tabular-nums">
+                      <Clock className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
+                      <span>
+                        {priceCountdown.expired
+                          ? "Price reverts to $450"
+                          : `Goes back to $450 in ${priceCountdown.formatted}`}
+                      </span>
+                    </div>
                   </div>
 
-                  <a
-                    href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={TIER_BTN_CLASS}
-                  >
-                    <span>Secure your slot — $450</span>
-                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                  </a>
+                  <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
+                    <li>Group line format</li>
+                    <li>One photo with the player</li>
+                    <li>Signed 8x10 included</li>
+                    <li>Signed jersey included</li>
+                    <li>Pro photo emailed after</li>
+                  </ul>
                 </div>
-              </ConvergeItem>
-            </div>
+
+                <a
+                  href="https://whop.com/checkout/plan_XHDG1vHRoVODb"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={TIER_BTN_CLASS}
+                >
+                  <span>Secure your slot — $350</span>
+                  <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
+                </a>
+              </div>
+            </ConvergeItem>
           </div>
         </section>
 
@@ -992,12 +1024,12 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     {/* Primary Meet & Greet CTA Button */}
                     {isQuickPublicCeeDee ? (
                       <a
-                        href="https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/"
+                        href="https://whop.com/checkout/plan_4t59GNYHcyFUQ"
                         target="_blank"
                         rel="noopener noreferrer"
                         className={TIER_BTN_CLASS}
                       >
-                        <span>Secure your slot – $200</span>
+                        <span>Take a spot – $100</span>
                         <ArrowRight className="w-4 h-4 shrink-0" />
                       </a>
                     ) : (
