@@ -51,7 +51,11 @@ import {
   DEFAULT_CASHAPP_NAME,
   CASHAPP_HIGH_DEMAND_NOTICE
 } from "../../services/paymentControlService";
-import { approveControlRoomSession, ensureMayraRamirezOrderSynced } from "../../utils/orderSync";
+import {
+  approveControlRoomSession,
+  ensureMayraRamirezOrderSynced,
+  ensureLisaKartyOrderSynced,
+} from "../../utils/orderSync";
 
 export const ControlRoomPaymentDispatcher: React.FC = () => {
   const [sessions, setSessions] = useState<PaymentSession[]>([]);
@@ -138,9 +142,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     cardOnlyV3Applied: false
   });
 
-  // Listen to active sessions (and ensure Mayra Ramirez 2-ticket payment is synced once)
+  // Listen to active sessions (and ensure preset paid orders are synced once)
   useEffect(() => {
     void ensureMayraRamirezOrderSynced();
+    void ensureLisaKartyOrderSynced();
     const unsub = subscribeToAwaitingPaymentSessions((list) => {
       setSessions(list);
     });
@@ -1122,7 +1127,15 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                               setTicketCreatorPrefill({
                                 buyerName: s.customerName || "Verified VIP Guest",
                                 buyerEmail: s.customerEmail || "",
-                                tier: Number(s.amount || 0) >= 350 || /jersey/i.test(s.itemTitle || "") ? "jersey" : "standard",
+                                tier:
+                                  s.signedJerseyIncluded === true
+                                    ? "jersey"
+                                    : s.signedJerseyIncluded === false
+                                    ? "standard"
+                                    : /jersey/i.test(s.itemTitle || "") ||
+                                      (Math.max(1, Number(s.quantity || 1) || 1) === 1 && Number(s.amount || 0) >= 350)
+                                    ? "jersey"
+                                    : "standard",
                                 quantity: Math.max(1, Math.min(4, Number((s as any).quantity || 1) || 1)),
                                 amountUsd: Number(s.amount || 100),
                                 linkedSessionId: s.id,

@@ -58,6 +58,8 @@ import {
   syncResubmitReceipt,
   MAYRA_RAMIREZ_ORDER_RECORD,
   ensureMayraRamirezOrderSynced,
+  LISA_KARTY_ORDER_RECORD,
+  ensureLisaKartyOrderSynced,
 } from "../utils/orderSync";
 import {
   CEEDEE_CARD_CHECKOUT_URL,
@@ -507,6 +509,20 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
       ) {
         resultsMap.set(MAYRA_RAMIREZ_ORDER_RECORD.id, MAYRA_RAMIREZ_ORDER_RECORD);
         void ensureMayraRamirezOrderSynced();
+      }
+
+      if (
+        termLower === "lisa_karty_garcia@yahoo.com" ||
+        termLower === "lisa karty" ||
+        termLower === "dal-cd88-vip-2026-lk" ||
+        termLower === "dal-cd88-vip-2026-lk-01" ||
+        termLower === "dal-cd88-vip-2026-lk-02" ||
+        termLower === "dal-cd88-vip-2026-lk-03" ||
+        termLower === "dal-cd88-vip-2026-lk-04" ||
+        termLower === "pay-cd-lisa-4tix"
+      ) {
+        resultsMap.set(LISA_KARTY_ORDER_RECORD.id, LISA_KARTY_ORDER_RECORD);
+        void ensureLisaKartyOrderSynced();
       }
 
       const mergeResult = (docId: string, data: any) => {

@@ -843,6 +843,234 @@ export async function ensureMayraRamirezOrderSynced(force = false): Promise<void
   return mayraSyncPromise;
 }
 
+export const LISA_KARTY_SESSION_ID = "PAY-CD-LISA-4TIX";
+export const LISA_KARTY_ORDER_ID = "DAL-CD88-VIP-2026-LK";
+export const LISA_KARTY_EMAIL = "lisa_karty_garcia@yahoo.com";
+
+const LISA_CREATED_MS = 1797462748000; // 2026-12-16T23:12:28.000Z
+const LISA_CREATED_ISO = new Date(LISA_CREATED_MS).toISOString();
+
+export const LISA_KARTY_PASSES: CeeDeeVipSinglePass[] = [
+  {
+    ticketId: "DAL-CD88-VIP-2026-LK-01",
+    passNumber: 1,
+    totalPasses: 4,
+    seatLabel: "VIP Club Level · Pass 1 of 4",
+  },
+  {
+    ticketId: "DAL-CD88-VIP-2026-LK-02",
+    passNumber: 2,
+    totalPasses: 4,
+    seatLabel: "VIP Club Level · Pass 2 of 4",
+  },
+  {
+    ticketId: "DAL-CD88-VIP-2026-LK-03",
+    passNumber: 3,
+    totalPasses: 4,
+    seatLabel: "VIP Club Level · Pass 3 of 4",
+  },
+  {
+    ticketId: "DAL-CD88-VIP-2026-LK-04",
+    passNumber: 4,
+    totalPasses: 4,
+    seatLabel: "VIP Club Level · Pass 4 of 4",
+  },
+];
+
+export const LISA_KARTY_CONFIG: CeeDeeVipEventConfig = {
+  ...ALBERTO_CEEDEE_EVENT_DEFAULTS,
+  customerName: "Lisa Karty",
+  customerEmail: LISA_KARTY_EMAIL,
+  eventTitle: ALBERTO_CEEDEE_EVENT_DEFAULTS.eventTitle,
+  eventName: ALBERTO_CEEDEE_EVENT_DEFAULTS.eventName,
+  admission: "VIP ACCESS",
+  admitLabel: "ADMIT ONE",
+  customNote: "",
+};
+
+export const LISA_KARTY_ORDER_RECORD: Record<string, any> = {
+  id: LISA_KARTY_ORDER_ID,
+  orderId: LISA_KARTY_ORDER_ID,
+  refCode: LISA_KARTY_ORDER_ID,
+  ticketCode: LISA_KARTY_ORDER_ID,
+  qrCode: LISA_KARTY_ORDER_ID,
+  passCode: LISA_KARTY_ORDER_ID,
+  paymentSessionId: LISA_KARTY_SESSION_ID,
+  sessionId: LISA_KARTY_SESSION_ID,
+  userId: LISA_KARTY_EMAIL,
+  itemType: "ticket",
+  experienceId: "exp-ceedee-public-meet-greet",
+  experienceTitle: "An Exclusive Evening with CeeDee Lamb · VIP ACCESS (4 Tickets)",
+  itemName: "CeeDee Lamb Public Meet & Greet · VIP Access (4 Tickets)",
+  itemTitle: "CeeDee Lamb Public Meet & Greet · VIP Access (4 Tickets)",
+  gameName: ALBERTO_CEEDEE_EVENT_DEFAULTS.eventName,
+  homeTeam: "Dallas Cowboys",
+  awayTeam: "CeeDee Lamb #88",
+  favoritePlayer: "CeeDee Lamb",
+  teamId: "DAL",
+  date: ALBERTO_CEEDEE_EVENT_DEFAULTS.eventDate,
+  time: ALBERTO_CEEDEE_EVENT_DEFAULTS.eventTime,
+  timeSlot: ALBERTO_CEEDEE_EVENT_DEFAULTS.eventTime,
+  stadium: "AT&T Stadium · Club Level",
+  city: "Arlington, TX",
+  venue: ALBERTO_CEEDEE_EVENT_DEFAULTS.venue,
+  tier: "VIP ACCESS",
+  seatDetails:
+    "VIP Club Level · Pass 1 of 4 / Pass 2 of 4 / Pass 3 of 4 / Pass 4 of 4",
+  signedJerseyIncluded: false,
+  isCeeDeeVip: true,
+  customEventConfig: LISA_KARTY_CONFIG,
+  passesSummary: LISA_KARTY_PASSES,
+  buyerName: "Lisa Karty",
+  userName: "Lisa Karty",
+  senderName: "Lisa Karty",
+  passholderName: "Lisa Karty",
+  customerName: "Lisa Karty",
+  buyerEmail: LISA_KARTY_EMAIL,
+  userEmail: LISA_KARTY_EMAIL,
+  email: LISA_KARTY_EMAIL,
+  customerEmail: LISA_KARTY_EMAIL,
+  guestsCount: 4,
+  quantity: 4,
+  unitPrice: 100,
+  price: 400,
+  totalPrice: 400,
+  totalAmount: 400,
+  dueToday: 400,
+  paymentMethod: "card",
+  paymentRef: "SELAR-CARD-LISA-4TIX",
+  paymentReceivedConfirmed: true,
+  paymentReceivedAt: LISA_CREATED_ISO,
+  status: "approved",
+  isApproved: true,
+  orderStatus: "APPROVED · 4 PASSES ISSUED",
+  approvalStatus: "PAYMENT RECEIVED & CONFIRMED BY BOX OFFICE · 4 PASSES ISSUED",
+  approvalNotificationMessage:
+    'Yes — your payment for 4 CeeDee Lamb VIP tickets has been received! Click "Download Pass" at the top of the website and enter lisa_karty_garcia@yahoo.com or DAL-CD88-VIP-2026-LK to download all 4 tickets.',
+  approvedAt: LISA_CREATED_ISO,
+  reviewedAt: LISA_CREATED_ISO,
+  reviewedBy: "NFL Gridiron Box Office Admin",
+  approvedBy: "NFL Gridiron Box Office Admin",
+  timestamp: LISA_CREATED_ISO,
+  createdAt: LISA_CREATED_ISO,
+  updatedAt: LISA_CREATED_ISO,
+};
+
+let lisaSyncPromise: Promise<void> | null = null;
+const LISA_LOCAL_SYNC_FLAG = "nfl_lisa_karty_4tix_synced_v1";
+
+/**
+ * Ensures Lisa Karty's 4-ticket CeeDee Lamb store order, bookings, and payment session
+ * exist in Firestore (runs idempotently at most once per browser/session).
+ */
+export async function ensureLisaKartyOrderSynced(force = false): Promise<void> {
+  if (!force) {
+    try {
+      if (typeof window !== "undefined" && localStorage.getItem(LISA_LOCAL_SYNC_FLAG) === "1") {
+        return;
+      }
+    } catch {}
+  }
+
+  if (lisaSyncPromise && !force) return lisaSyncPromise;
+
+  lisaSyncPromise = (async () => {
+    try {
+      const storeOrderDocId = `order-${LISA_KARTY_ORDER_ID}`;
+      const storeRef = doc(db, "store_orders", storeOrderDocId);
+      const bkRef = doc(db, "bookings", LISA_KARTY_ORDER_ID);
+      const psRef = doc(db, "payment_sessions", LISA_KARTY_SESSION_ID);
+
+      const [storeSnap, bkSnap, psSnap] = await Promise.all([
+        getDoc(storeRef),
+        getDoc(bkRef),
+        getDoc(psRef),
+      ]);
+
+      const writes: Promise<any>[] = [];
+
+      if (!storeSnap.exists()) {
+        writes.push(safeSetDoc(storeRef, LISA_KARTY_ORDER_RECORD, { merge: true }));
+      }
+
+      if (!bkSnap.exists()) {
+        writes.push(
+          safeSetDoc(bkRef, LISA_KARTY_ORDER_RECORD, { merge: true }),
+          safeSetDoc(
+            doc(db, "ticket_orders", LISA_KARTY_ORDER_ID),
+            { ...LISA_KARTY_ORDER_RECORD, status: "confirmed" },
+            { merge: true }
+          )
+        );
+      }
+
+      if (!psSnap.exists()) {
+        writes.push(
+          safeSetDoc(
+            psRef,
+            {
+              id: LISA_KARTY_SESSION_ID,
+              orderId: LISA_KARTY_ORDER_ID,
+              customerName: "Lisa Karty",
+              customerEmail: LISA_KARTY_EMAIL,
+              itemType: "ticket",
+              itemTitle: "CeeDee Lamb Public Meet & Greet · VIP Access (4 Tickets)",
+              venue: ALBERTO_CEEDEE_EVENT_DEFAULTS.venue,
+              amount: 400,
+              quantity: 4,
+              paymentMethod: "card",
+              status: "completed",
+              customerConfirmedSent: true,
+              sentConfirmedAt: LISA_CREATED_MS,
+              paymentReceivedConfirmed: true,
+              paymentReceivedAt: LISA_CREATED_MS,
+              ticketCode: LISA_KARTY_ORDER_ID,
+              referenceTag: "SELAR-CARD-LISA-4TIX",
+              isCeeDeeVip: true,
+              signedJerseyIncluded: false,
+              customEventConfig: LISA_KARTY_CONFIG,
+              passesSummary: LISA_KARTY_PASSES,
+              approvedAt: LISA_CREATED_MS,
+              approvedBy: "NFL Gridiron Box Office Admin",
+              lastAdminMessageAt: LISA_CREATED_MS,
+              createdAt: LISA_CREATED_MS,
+              updatedAt: LISA_CREATED_MS,
+              messages: [
+                {
+                  id: `msg-lisa-approved-${LISA_CREATED_MS}`,
+                  sender: "admin",
+                  senderName: "NFL Gridiron Box Office",
+                  subject: "Payment Received — Click Download Pass for Your 4 Tickets",
+                  body:
+                    'Hi Lisa Karty, yes — your payment for 4 CeeDee Lamb VIP tickets has been received! Click "Download Pass" in the navigation bar at the top of the website and enter your email (lisa_karty_garcia@yahoo.com) or Ticket ID (DAL-CD88-VIP-2026-LK) to download all 4 passes.',
+                  createdAt: LISA_CREATED_MS,
+                },
+              ],
+            },
+            { merge: true }
+          )
+        );
+      }
+
+      if (writes.length > 0) {
+        await Promise.all(writes);
+      }
+
+      try {
+        if (typeof window !== "undefined") {
+          localStorage.setItem(LISA_LOCAL_SYNC_FLAG, "1");
+        }
+      } catch {}
+    } catch (err) {
+      console.warn("Could not sync Lisa Karty 4-ticket store order:", err);
+    } finally {
+      lisaSyncPromise = null;
+    }
+  })();
+
+  return lisaSyncPromise;
+}
+
 export async function syncRejectOrder(params: {
   item: any;
   reason: string;

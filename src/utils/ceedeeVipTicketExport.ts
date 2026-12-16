@@ -161,13 +161,17 @@ export function buildCeeDeeVipConfigAndPassesFromOrder(
     .join(" ")
     .toLowerCase();
 
-  const hasSignedJersey =
-    order?.signedJerseyIncluded === true ||
-    combinedTitle.includes("signed #88") ||
-    combinedTitle.includes("signed jersey") ||
-    Number(order?.amount || order?.totalAmount || order?.totalPrice || 0) >= 350;
-
   const qty = Math.max(1, Math.min(4, Number(order?.quantity || order?.guestsCount || 1) || 1));
+
+  const hasSignedJersey =
+    order?.signedJerseyIncluded === true
+      ? true
+      : order?.signedJerseyIncluded === false
+      ? false
+      : combinedTitle.includes("signed #88") ||
+        combinedTitle.includes("signed jersey") ||
+        (qty === 1 && Number(order?.amount || order?.totalAmount || order?.totalPrice || 0) >= 350);
+
   const primaryTicketId =
     rawCode || `PASS-INQ-${String(order?.orderId || order?.id || "CD88VIP").slice(-8).toUpperCase()}`;
 
@@ -799,10 +803,12 @@ export async function renderCeeDeeVipTicketDataUrl(
     passesToDraw.length === 1
       ? `${slug}-CeeDee-Lamb-VIP-Ticket${singleCode}.png`
       : mode === "ticket_1"
-      ? `${slug}-CeeDee-Lamb-VIP-Ticket-1-of-2.png`
+      ? `${slug}-CeeDee-Lamb-VIP-Ticket-1-of-${passesToDraw.length}.png`
       : mode === "ticket_2"
-      ? `${slug}-CeeDee-Lamb-VIP-Ticket-2-of-2.png`
-      : `${slug}-CeeDee-Lamb-VIP-Tickets-1-and-2.png`;
+      ? `${slug}-CeeDee-Lamb-VIP-Ticket-2-of-${passesToDraw.length}.png`
+      : passesToDraw.length === 2
+      ? `${slug}-CeeDee-Lamb-VIP-Tickets-1-and-2.png`
+      : `${slug}-CeeDee-Lamb-VIP-Tickets-1-to-${passesToDraw.length}.png`;
 
   const blob: Blob = await new Promise((resolve, reject) => {
     canvas.toBlob(

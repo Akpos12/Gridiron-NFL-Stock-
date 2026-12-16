@@ -146,6 +146,7 @@ import {
   syncApproveOrder,
   syncRejectOrder,
   ensureMayraRamirezOrderSynced,
+  ensureLisaKartyOrderSynced,
 } from "./utils/orderSync";
 import {
   CEEDEE_INVALIDATED_REASON,
@@ -2115,6 +2116,7 @@ const AdminPortal = ({ user }: { user: any }) => {
   useEffect(() => {
     setPermError(null);
     void ensureMayraRamirezOrderSynced();
+    void ensureLisaKartyOrderSynced();
     const unsubInquiries = onSnapshot(query(collection(db, "fan_card_requests"), orderBy("timestamp", "desc")), (snap) => {
       const docs: any[] = [];
       snap.forEach(d => docs.push({ id: d.id, ...d.data() }));
@@ -3386,9 +3388,12 @@ const AdminPortal = ({ user }: { user: any }) => {
                                       buyerName: item.buyerName || item.userName || item.senderName || "Verified VIP Guest",
                                       buyerEmail: item.buyerEmail || item.userEmail || "",
                                       tier:
-                                        item.signedJerseyIncluded ||
-                                        Number(amount || 0) >= 350 ||
-                                        /jersey/i.test(String(title || ""))
+                                        item.signedJerseyIncluded === true
+                                          ? "jersey"
+                                          : item.signedJerseyIncluded === false
+                                          ? "standard"
+                                          : /jersey/i.test(String(title || "")) ||
+                                            (Math.max(1, Number(item.guestsCount || item.quantity || 1) || 1) === 1 && Number(amount || 0) >= 350)
                                           ? "jersey"
                                           : "standard",
                                       quantity: Math.max(1, Math.min(4, Number(item.guestsCount || item.quantity || 1) || 1)),
