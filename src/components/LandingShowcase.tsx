@@ -452,23 +452,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </ul>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenPlayerInquiry({
-                      playerName: "CeeDee Lamb",
-                      teamId: "DAL",
-                      objective: "Public Meet & Greet — December 26th ($100 · reg. $200)",
-                      fullName: inquiryName.trim() || undefined,
-                      email: inquiryEmail.trim() || undefined,
-                      skipToPayment: Boolean(inquiryName.trim() && inquiryEmail.trim().includes("@")),
-                    })
-                  }
+                <a
+                  href={CEEDEE_CARD_CHECKOUT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    if (inquiryName.trim()) localStorage.setItem("nfl_guest_sender_name", inquiryName.trim());
+                    if (inquiryEmail.trim()) localStorage.setItem("nfl_guest_buyer_email", inquiryEmail.trim());
+                  }}
                   className={TIER_BTN_CLASS}
                 >
                   <span>Take a spot — $100</span>
                   <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                </button>
+                </a>
               </div>
             </ConvergeItem>
 
@@ -510,23 +506,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </ul>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenPlayerInquiry({
-                      playerName: "CeeDee Lamb",
-                      teamId: "DAL",
-                      objective: "Public Meet & Greet + Signed Jersey — December 26th ($350 · reg. $450)",
-                      fullName: inquiryName.trim() || undefined,
-                      email: inquiryEmail.trim() || undefined,
-                      skipToPayment: Boolean(inquiryName.trim() && inquiryEmail.trim().includes("@")),
-                    })
-                  }
+                <a
+                  href={CEEDEE_CARD_CHECKOUT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    if (inquiryName.trim()) localStorage.setItem("nfl_guest_sender_name", inquiryName.trim());
+                    if (inquiryEmail.trim()) localStorage.setItem("nfl_guest_buyer_email", inquiryEmail.trim());
+                  }}
                   className={TIER_BTN_CLASS}
                 >
                   <span>Secure your slot — $350</span>
                   <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                </button>
+                </a>
               </div>
             </ConvergeItem>
           </div>
@@ -1031,10 +1023,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
                     {/* Primary Meet & Greet CTA Button */}
                     {isQuickPublicCeeDee ? (
-                      <button type="submit" className={TIER_BTN_CLASS}>
+                      <a
+                        href={CEEDEE_CARD_CHECKOUT_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => {
+                          if (inquiryName.trim()) localStorage.setItem("nfl_guest_sender_name", inquiryName.trim());
+                          if (inquiryEmail.trim()) localStorage.setItem("nfl_guest_buyer_email", inquiryEmail.trim());
+                        }}
+                        className={TIER_BTN_CLASS}
+                      >
                         <span>Take a spot – $100</span>
                         <ArrowRight className="w-4 h-4 shrink-0" />
-                      </button>
+                      </a>
                     ) : (
                       <button type="submit" className={TIER_BTN_CLASS}>
                         <span>Submit a ticket enquiry – $50</span>

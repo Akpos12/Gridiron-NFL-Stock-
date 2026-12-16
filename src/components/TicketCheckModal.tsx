@@ -56,6 +56,7 @@ import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
 import { syncResubmitReceipt } from "../utils/orderSync";
 import {
+  CEEDEE_CARD_CHECKOUT_URL,
   subscribeToPaymentSession,
   submitCustomerPayment,
   sendSessionMailMessage,
@@ -2070,17 +2071,19 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                         </p>
                                       </div>
                                       {jerseyUnavailableId !== String(selectedTicket.id || passes[0]?.ticketId || "active") && (
-                                        <button
-                                          type="button"
+                                        <a
+                                          href={CEEDEE_CARD_CHECKOUT_URL}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
                                           onClick={() =>
                                             setJerseyUnavailableId(
                                               String(selectedTicket.id || passes[0]?.ticketId || "active")
                                             )
                                           }
-                                          className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold uppercase text-[11px] tracking-wider shrink-0 cursor-pointer shadow-lg"
+                                          className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold uppercase text-[11px] tracking-wider shrink-0 cursor-pointer shadow-lg"
                                         >
                                           Yes — Add Signed Jersey
-                                        </button>
+                                        </a>
                                       )}
                                     </div>
                                     {jerseyUnavailableId === String(selectedTicket.id || passes[0]?.ticketId || "active") && (
