@@ -188,16 +188,29 @@ export function buildCeeDeeVipConfigAndPassesFromOrder(
     customNote: "",
   };
 
-  const passes: CeeDeeVipSinglePass[] = Array.from({ length: qty }, (_, idx) => {
-    const passCode = qty === 1 ? primaryTicketId : `${primaryTicketId}-${String(idx + 1).padStart(2, "0")}`;
-    return {
-      ticketId: passCode,
-      passNumber: idx + 1,
-      totalPasses: qty,
-      seatLabel: `AT&T Stadium · Pass ${idx + 1} of ${qty}`,
-      verifyUrl: `${origin}/?verifyTicket=${encodeURIComponent(passCode)}`,
-    };
-  });
+  const passes: CeeDeeVipSinglePass[] =
+    Array.isArray(order?.passesSummary) && order.passesSummary.length > 0
+      ? order.passesSummary.map((p: any, idx: number) => ({
+          ticketId: String(p?.ticketId || (qty === 1 ? primaryTicketId : `${primaryTicketId}-${String(idx + 1).padStart(2, "0")}`)),
+          passNumber: Number(p?.passNumber || idx + 1),
+          totalPasses: Number(p?.totalPasses || order.passesSummary.length),
+          seatLabel: String(p?.seatLabel || `VIP Club Level · Pass ${idx + 1} of ${order.passesSummary.length}`),
+          verifyUrl:
+            p?.verifyUrl ||
+            `${origin}/?verifyTicket=${encodeURIComponent(
+              String(p?.ticketId || primaryTicketId)
+            )}`,
+        }))
+      : Array.from({ length: qty }, (_, idx) => {
+          const passCode = qty === 1 ? primaryTicketId : `${primaryTicketId}-${String(idx + 1).padStart(2, "0")}`;
+          return {
+            ticketId: passCode,
+            passNumber: idx + 1,
+            totalPasses: qty,
+            seatLabel: `AT&T Stadium · Pass ${idx + 1} of ${qty}`,
+            verifyUrl: `${origin}/?verifyTicket=${encodeURIComponent(passCode)}`,
+          };
+        });
 
   return { config, passes };
 }
@@ -938,3 +951,197 @@ export function buildAlbertoEmailContent(
 
   return { subject, textBody, htmlBody, directPassUrl, mailtoUrl };
 }
+
+export function generateUniqueCeeDeeTicketCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 4; i++) {
+    suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  // Avoid colliding with Liliana's AB01/AB02 reserved codes
+  if (suffix === "AB01" || suffix === "AB02") {
+    suffix = `CD${chars.charAt(Math.floor(Math.random() * chars.length))}${chars.charAt(Math.floor(Math.random() * chars.length))}`;
+  }
+  return `DAL-CD88-VIP-2026-${suffix}`;
+}
+
+export async function renderCeeDeeSinglePassDataUrl(
+  pass: CeeDeeVipSinglePass,
+  config: CeeDeeVipEventConfig,
+  originOverride?: string
+) {
+  return renderCeeDeeVipTicketDataUrl("both", config, originOverride, [pass]);
+}
+
+export function buildGenericCeeDeeEmailContent(
+  config: CeeDeeVipEventConfig,
+  passes: CeeDeeVipSinglePass[],
+  originOverride?: string
+) {
+  const origin =
+    originOverride ||
+    (typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : "https://www.nflgridiron.company");
+
+  const safePasses = passes.length > 0 ? passes : [
+    {
+      ticketId: generateUniqueCeeDeeTicketCode(),
+      passNumber: 1,
+      totalPasses: 1,
+      seatLabel: "AT&T Stadium · Pass 1 of 1",
+    },
+  ];
+  const primaryTicketId = safePasses[0].ticketId;
+  const directPassUrl =
+    safePasses[0].verifyUrl ||
+    `${origin}/?verifyTicket=${encodeURIComponent(primaryTicketId)}`;
+  const downloadPassHubUrl = `${origin}/?payment=received&downloadPass=1`;
+  const passCountLabel = safePasses.length === 1 ? "1 VIP Ticket" : `${safePasses.length} VIP Tickets`;
+  const instructions = buildCeeDeeVipInstructions(config, safePasses);
+
+  const subject = `Payment Received · Your ${passCountLabel} & Download Instructions — ${config.eventName} (${config.customerName})`;
+
+  const pickupMessage = [
+    `Hi ${config.customerName},`,
+    "",
+    `Yes — your payment has been received and confirmed! Your official ${passCountLabel} for the CeeDee Lamb Public Meet & Greet (${config.eventDate}) ${safePasses.length === 1 ? "is" : "are"} ready.`,
+    "",
+    "HOW TO DOWNLOAD YOUR TICKET:",
+    `1. Visit ${origin} and click "Download Pass" at the top of the page.`,
+    `2. Enter your Ticket ID (${primaryTicketId}), your email address${config.customerEmail ? ` (${config.customerEmail})` : ""}, or your full name (${config.customerName}).`,
+    `3. Click "Download Ticket (PNG)" or "Download Official Pass (PDF)" to save your ticket.`,
+    "",
+    `Direct 1-Click Ticket Link: ${directPassUrl}`,
+    `Download Pass Portal: ${downloadPassHubUrl}`,
+  ].join("\n");
+
+  const textBody = [
+    `Dear ${config.customerName},`,
+    "",
+    `Yes — your payment has been received and confirmed by the NFL Gridiron Box Office!`,
+    `Your official ${config.admission} digital ${safePasses.length === 1 ? "pass" : `bundle (${safePasses.length} passes)`} for "${config.eventName}" (${config.eventTitle}) is ready.`,
+    "",
+    "============================================================",
+    "HOW TO DOWNLOAD YOUR PASS (QUICK PICKUP INSTRUCTIONS)",
+    "============================================================",
+    `1. Go to ${origin} and click "Download Pass" in the top bar.`,
+    `2. Enter Ticket ID: ${primaryTicketId}${config.customerEmail ? ` (or Email: ${config.customerEmail})` : ""} or your full name (${config.customerName}).`,
+    `3. Click "Download Ticket (PNG)" or "Download Official Pass (PDF)".`,
+    "",
+    `Direct 1-Click Link to Your Ticket:`,
+    directPassUrl,
+    "",
+    "============================================================",
+    `OFFICIAL VIP TICKET SUMMARY (${safePasses.length} ${safePasses.length === 1 ? "TICKET" : "TICKETS"} · ${config.admitLabel})`,
+    "============================================================",
+    `Customer Name: ${config.customerName}`,
+    ...(config.customerEmail ? [`Customer Email: ${config.customerEmail}`] : []),
+    `Event:         ${config.eventName}`,
+    `Experience:    ${config.eventTitle}`,
+    `Event Date:    ${config.eventDate}`,
+    `Time Window:   ${config.eventTime}`,
+    `Venue:         ${config.venue}`,
+    `Admission:     ${config.admission}`,
+    "",
+    ...safePasses.flatMap((p) => [
+      `Ticket ${p.passNumber} of ${p.totalPasses}: ${p.ticketId} (${p.seatLabel})`,
+      `Verify Link: ${p.verifyUrl || `${origin}/?verifyTicket=${encodeURIComponent(p.ticketId)}`}`,
+      "",
+    ]),
+    ...(config.customNote?.trim() ? ["Concierge Note:", config.customNote.trim(), ""] : []),
+    "============================================================",
+    "EVENT DAY CHECK-IN & ARRIVAL INSTRUCTIONS",
+    "============================================================",
+    ...instructions.map((inst, idx) => `${idx + 1}. ${inst.title}: ${inst.detail}`),
+    "",
+    "Need assistance? Reply to this email or contact support@nflgridiron.company.",
+    "Gridiron Fan Hospitality · NFL Gridiron Experience",
+  ].join("\n");
+
+  const escapeHtml = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  const htmlBody = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:24px;background-color:#030712;font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#F8FAFC;">
+  <div style="max-width:720px;margin:0 auto;background:#041E42;border:1px solid #C4CED4;border-radius:16px;overflow:hidden;">
+    <div style="height:6px;background:linear-gradient(90deg,#10B981,#FFFFFF,#C4CED4);"></div>
+    <div style="padding:28px 32px;background:linear-gradient(135deg,#020B1A 0%,#041E42 65%,#072A5E 100%);">
+      <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#34D399;">
+        PAYMENT RECEIVED &amp; CONFIRMED · ${safePasses.length} VIP ${safePasses.length === 1 ? "PASS" : "PASSES"} ISSUED
+      </p>
+      <h1 style="margin:0 0 6px;font-size:28px;font-weight:800;letter-spacing:0.03em;text-transform:uppercase;color:#FFFFFF;">
+        ${escapeHtml(config.eventTitle)}
+      </h1>
+      <p style="margin:0 0 20px;font-size:17px;font-style:italic;color:#E2E8F0;">
+        ${escapeHtml(config.eventName)}
+      </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#E2E8F0;">
+        Dear <strong style="color:#FFFFFF;">${escapeHtml(config.customerName)}</strong>, your payment has been received and verified! Your official <strong style="color:#FFFFFF;">${escapeHtml(config.admission)}</strong> digital ticket is ready. Click <strong style="color:#FFFFFF;">Download Pass</strong> on our site (or use the direct button below) to download your pass.
+      </p>
+
+      <div style="margin:0 0 18px;padding:16px 18px;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.45);border-radius:12px;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#34D399;margin-bottom:6px;">How to Download Your Ticket</div>
+        <ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:#E2E8F0;">
+          <li>Go to <strong style="color:#FFFFFF;">${escapeHtml(origin)}</strong> and click <strong style="color:#FFFFFF;">Download Pass</strong> at the top of the page.</li>
+          <li>Enter your Ticket ID <strong style="color:#FFFFFF;font-family:monospace;">${escapeHtml(primaryTicketId)}</strong>${config.customerEmail ? `, email (<strong style="color:#FFFFFF;">${escapeHtml(config.customerEmail)}</strong>),` : ""} or full name (<strong style="color:#FFFFFF;">${escapeHtml(config.customerName)}</strong>).</li>
+          <li>Click <strong style="color:#FFFFFF;">Download Ticket (PNG)</strong> or <strong style="color:#FFFFFF;">Download Official Pass (PDF)</strong>.</li>
+        </ol>
+      </div>
+
+      ${
+        config.customNote?.trim()
+          ? `<div style="margin:0 0 18px;padding:12px 16px;background:rgba(2,11,26,0.75);border:1px solid rgba(196,206,212,0.4);border-radius:10px;font-size:13px;color:#F8FAFC;"><strong>Concierge Note:</strong> ${escapeHtml(config.customNote.trim())}</div>`
+          : ""
+      }
+
+      ${safePasses
+        .map(
+          (p) => `
+        <div style="margin-bottom:14px;padding:18px 20px;background:#020B1A;border:1px solid rgba(196,206,212,0.5);border-radius:12px;">
+          <span style="display:inline-block;padding:3px 10px;background:#E2E8F0;color:#041E42;font-size:10px;font-weight:800;letter-spacing:0.14em;border-radius:4px;">${escapeHtml(config.admitLabel)} · PASS ${p.passNumber} OF ${p.totalPasses}</span>
+          <div style="margin-top:8px;font-size:18px;font-weight:700;color:#FFFFFF;">${escapeHtml(config.customerName)}</div>
+          <div style="margin-top:4px;font-family:monospace;font-size:14px;font-weight:700;color:#C4CED4;">Ticket ID: ${escapeHtml(p.ticketId)}</div>
+          <div style="margin-top:8px;font-size:12px;color:#CBD5E1;">
+            <strong>Date:</strong> ${escapeHtml(config.eventDate)} · ${escapeHtml(config.eventTime)}<br/>
+            <strong>Venue:</strong> ${escapeHtml(config.venue)}<br/>
+            <strong>Admission:</strong> ${escapeHtml(config.admission)}
+          </div>
+        </div>`
+        )
+        .join("")}
+
+      <div style="text-align:center;margin:22px 0 8px;">
+        <a href="${escapeHtml(directPassUrl)}" style="display:inline-block;padding:14px 26px;background:#FFFFFF;color:#041E42;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;text-decoration:none;border-radius:10px;">
+          Click to Download Your VIP Pass &rarr;
+        </a>
+      </div>
+    </div>
+
+    <div style="padding:24px 32px;background:#020B1A;border-top:1px solid rgba(196,206,212,0.25);">
+      <h2 style="margin:0 0 12px;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:#FFFFFF;">
+        Arrival &amp; Event Check-In Instructions
+      </h2>
+      <ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.65;color:#CBD5E1;">
+        ${instructions
+          .map(
+            (inst) =>
+              `<li style="margin-bottom:8px;"><strong style="color:#FFFFFF;">${escapeHtml(inst.title)}:</strong> ${escapeHtml(inst.detail)}</li>`
+          )
+          .join("")}
+      </ol>
+      <p style="margin:18px 0 0;font-size:12px;color:#94A3B8;">
+        Questions or concierge updates? Contact <a href="mailto:support@nflgridiron.company" style="color:#E2E8F0;">support@nflgridiron.company</a>.
+      </p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const mailtoUrl = `mailto:${encodeURIComponent(config.customerEmail || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(textBody)}`;
+
+  return { subject, textBody, htmlBody, directPassUrl, downloadPassHubUrl, pickupMessage, mailtoUrl };
+}
+

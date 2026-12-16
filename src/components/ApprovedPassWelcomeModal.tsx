@@ -298,6 +298,15 @@ export const ApprovedPassWelcomeModal: React.FC<ApprovedPassWelcomeModalProps> =
             </div>
           )}
 
+          {/* Clear Pickup Instructions */}
+          <div className="no-print rounded-2xl bg-[#041E42]/65 border border-[#C4CED4]/35 px-4 py-3 text-xs text-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span>
+              <strong className="text-emerald-300 uppercase tracking-wider">Payment Received:</strong>{" "}
+              Click <strong className="text-white">Download Ticket (PNG)</strong> (best for your phone photos) or{" "}
+              <strong className="text-white">Download Official Pass (PDF)</strong> below to save your ticket. You can return anytime and click <strong className="text-emerald-300">Download Pass</strong> at the top of the site.
+            </span>
+          </div>
+
           {/* Action Toolbar */}
           <div className="no-print flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="flex flex-wrap items-center gap-2.5">

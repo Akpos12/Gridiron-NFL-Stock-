@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { AlertCircle, ArrowRight, CheckCircle2, Clock, Lock, Search } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Clock, Download, Lock, Search } from "lucide-react";
 import { NFL_TEAMS, getLogoUrl } from "../constants";
 import { SupportTrustSection } from "./SupportTrustSection";
 import { CHARITY_ALLOCATION, GridironBrandMark } from "./common/GridironBrandMark";
@@ -15,11 +15,14 @@ import {
 import type { LegalTabId } from "./LegalPoliciesModal";
 import {
   CEEDEE_CARD_CHECKOUT_URL,
+  createOrUpdatePaymentSession,
   findCustomerInquirySessions,
   getSavedGuestSessions,
   PaymentMethodType,
   PaymentSession,
   SAVED_SESSIONS_EVENT,
+  submitCustomerPayment,
+  subscribeToPaymentSession,
 } from "../services/paymentControlService";
 
 export interface PlayerInquiryPrefill {
@@ -205,6 +208,113 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   const [copiedSessionKey, setCopiedSessionKey] = useState<string | null>(null);
   const [offerTargetMs] = useState<number>(() => resolveFourDayOfferTargetMs());
   const [offerNowMs, setOfferNowMs] = useState<number>(() => Date.now());
+
+  // Selar Checkout Pickup Companion & Live Payment-Received Tracker
+  const [selarStartedTier, setSelarStartedTier] = useState<{
+    tier: "standard" | "jersey";
+    amount: number;
+    label: string;
+  } | null>(null);
+  const [pickupName, setPickupName] = useState(() => localStorage.getItem("nfl_guest_sender_name") || "");
+  const [pickupEmail, setPickupEmail] = useState(() => localStorage.getItem("nfl_guest_buyer_email") || "");
+  const [liveSelarSessionId, setLiveSelarSessionId] = useState<string>(() => {
+    try {
+      return localStorage.getItem("nfl_ceedee_selar_session_id") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [liveSelarSession, setLiveSelarSession] = useState<PaymentSession | null>(null);
+  const [isConfirmingSelarSent, setIsConfirmingSelarSent] = useState(false);
+  const [pickupError, setPickupError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!liveSelarSessionId) return;
+    const unsub = subscribeToPaymentSession(liveSelarSessionId, (sess) => {
+      if (!sess) return;
+      setLiveSelarSession(sess);
+    });
+    return () => unsub();
+  }, [liveSelarSessionId]);
+
+  const handleTrackSelarStart = (tier: "standard" | "jersey", amount: number, label: string) => {
+    if (inquiryName.trim()) {
+      localStorage.setItem("nfl_guest_sender_name", inquiryName.trim());
+      if (!pickupName) setPickupName(inquiryName.trim());
+    }
+    if (inquiryEmail.trim()) {
+      localStorage.setItem("nfl_guest_buyer_email", inquiryEmail.trim());
+      if (!pickupEmail) setPickupEmail(inquiryEmail.trim());
+    }
+    setSelarStartedTier({ tier, amount, label });
+    setPickupError(null);
+  };
+
+  const handleSubmitSelarPickupConfirmation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPickupError(null);
+    const cleanName = pickupName.trim();
+    const cleanEmail = pickupEmail.trim();
+    if (!cleanName || !cleanEmail.includes("@")) {
+      setPickupError("Please enter your full name and the email you used on Selar.");
+      return;
+    }
+
+    try {
+      localStorage.setItem("nfl_guest_sender_name", cleanName);
+      localStorage.setItem("nfl_guest_buyer_email", cleanEmail);
+    } catch {}
+
+    setIsConfirmingSelarSent(true);
+    try {
+      const amount = selarStartedTier?.amount ?? 100;
+      const isJersey = selarStartedTier?.tier === "jersey" || amount >= 350;
+      const itemTitle = isJersey
+        ? "CeeDee Lamb Public Meet & Greet + Signed #88 Jersey"
+        : "CeeDee Lamb Public Meet & Greet · VIP Access";
+
+      const targetSessionId =
+        liveSelarSessionId ||
+        `PAY-CD-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+      const createdSessionId = await createOrUpdatePaymentSession({
+        id: targetSessionId,
+        orderId: targetSessionId,
+        customerName: cleanName,
+        customerEmail: cleanEmail,
+        itemType: "ticket",
+        itemTitle,
+        amount,
+        paymentMethod: "card",
+        venue: "AT&T Stadium · Club Level, Arlington, TX",
+      });
+
+      try {
+        localStorage.setItem("nfl_ceedee_selar_session_id", createdSessionId);
+      } catch {}
+      setLiveSelarSessionId(createdSessionId);
+
+      await submitCustomerPayment(
+        createdSessionId,
+        `SELAR-CARD-${cleanName.toUpperCase().replace(/\s+/g, "").slice(0, 8)}`,
+        undefined,
+        undefined,
+        {
+          orderId: createdSessionId,
+          customerName: cleanName,
+          customerEmail: cleanEmail,
+          itemTitle,
+          itemType: "ticket",
+          amount,
+          paymentMethod: "card",
+        }
+      );
+    } catch (err: any) {
+      setPickupError(err?.message || "Could not link your confirmation right now. Please click Download Pass to check manually.");
+    } finally {
+      setIsConfirmingSelarSent(false);
+    }
+  };
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -456,10 +566,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   href={CEEDEE_CARD_CHECKOUT_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => {
-                    if (inquiryName.trim()) localStorage.setItem("nfl_guest_sender_name", inquiryName.trim());
-                    if (inquiryEmail.trim()) localStorage.setItem("nfl_guest_buyer_email", inquiryEmail.trim());
-                  }}
+                  onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
                   className={TIER_BTN_CLASS}
                 >
                   <span>Take a spot — $100</span>
@@ -510,10 +617,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   href={CEEDEE_CARD_CHECKOUT_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => {
-                    if (inquiryName.trim()) localStorage.setItem("nfl_guest_sender_name", inquiryName.trim());
-                    if (inquiryEmail.trim()) localStorage.setItem("nfl_guest_buyer_email", inquiryEmail.trim());
-                  }}
+                  onClick={() => handleTrackSelarStart("jersey", 350, "Signed #88 Jersey Option ($350)")}
                   className={TIER_BTN_CLASS}
                 >
                   <span>Secure your slot — $350</span>
@@ -522,6 +626,131 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </div>
             </ConvergeItem>
           </div>
+
+          {/* Live Post-Checkout Companion & Download Pass Instructions */}
+          {(selarStartedTier || liveSelarSession) && (
+            <div
+              className={`p-5 sm:p-6 rounded-[12px] border space-y-4 transition-all ${
+                liveSelarSession?.status === "completed"
+                  ? "bg-emerald-500/10 border-emerald-400/50"
+                  : "bg-[#080F22] border-[#2563EB]/45"
+              }`}
+            >
+              {liveSelarSession?.status === "completed" ? (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Payment Has Been Received!</span>
+                    </div>
+                    <h3 className="text-[18px] font-semibold text-white">
+                      Your CeeDee Lamb VIP Ticket Is Ready to Download
+                    </h3>
+                    <p className="text-[14px] text-[#CBD5E1] leading-relaxed">
+                      Ticket ID:{" "}
+                      <strong className="font-mono text-white">
+                        {liveSelarSession.ticketCode || liveSelarSession.orderId || liveSelarSession.id}
+                      </strong>
+                      . Click <strong className="text-emerald-300">Download Pass</strong> below (or at the top of the page) to save your VIP ticket in PNG or PDF format.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenTicketCheck}
+                    className="min-h-[48px] px-6 py-3 rounded-[12px] bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-[15px] inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download Pass</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[12px] font-mono uppercase tracking-wider text-[#93C5FD]">
+                        Ticket Pickup Instructions · {selarStartedTier?.label || liveSelarSession?.itemTitle}
+                      </p>
+                      <h3 className="text-[18px] font-semibold text-white mt-0.5">
+                        How to Get Your Ticket After Paying on Selar
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenTicketCheck}
+                      className="min-h-[40px] px-4 py-2 rounded-[12px] bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>Click Download Pass</span>
+                    </button>
+                  </div>
+
+                  <ol className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[14px] text-[#CBD5E1]">
+                    <li className="p-3.5 rounded-[12px] bg-[#040711] border border-white/[0.08]">
+                      <strong className="text-white block mb-1">1. Finish Payment on Selar</strong>
+                      Complete your card checkout in the Selar window we just opened.
+                    </li>
+                    <li className="p-3.5 rounded-[12px] bg-[#040711] border border-white/[0.08]">
+                      <strong className="text-white block mb-1">2. Link Your Email Below</strong>
+                      Enter your Name &amp; Email and click <strong className="text-white">I Completed Payment</strong> so we match your Selar receipt immediately.
+                    </li>
+                    <li className="p-3.5 rounded-[12px] bg-[#040711] border border-white/[0.08]">
+                      <strong className="text-white block mb-1">3. Click Download Pass</strong>
+                      Once we confirm payment received, click <strong className="text-emerald-300">Download Pass</strong> at the top of this site to save your VIP ticket.
+                    </li>
+                  </ol>
+
+                  {liveSelarSession?.customerConfirmedSent ? (
+                    <div className="p-3.5 rounded-[12px] bg-emerald-500/10 border border-emerald-400/35 text-[14px] text-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                      <span>
+                        Payment notification received for{" "}
+                        <strong className="text-white">{liveSelarSession.customerName}</strong> (
+                        <span className="font-mono text-emerald-300">{liveSelarSession.customerEmail}</span>). Keep this tab open or click{" "}
+                        <strong className="text-emerald-300">Download Pass</strong> at the top once confirmed.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onOpenTicketCheck}
+                        className="px-4 py-2 rounded-[10px] bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-[13px] cursor-pointer"
+                      >
+                        Check Status
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSubmitSelarPickupConfirmation} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
+                      <input
+                        type="text"
+                        required
+                        value={pickupName}
+                        onChange={(e) => setPickupName(e.target.value)}
+                        placeholder="Full name used on Selar"
+                        className="min-h-[46px] bg-[#040711] border border-white/[0.08] focus:border-white/30 rounded-[12px] px-3.5 py-2 text-[14px] text-white placeholder-[#94A3B8]/60 focus:outline-none"
+                      />
+                      <input
+                        type="email"
+                        required
+                        value={pickupEmail}
+                        onChange={(e) => setPickupEmail(e.target.value)}
+                        placeholder="Email used on Selar"
+                        className="min-h-[46px] bg-[#040711] border border-white/[0.08] focus:border-white/30 rounded-[12px] px-3.5 py-2 text-[14px] text-white placeholder-[#94A3B8]/60 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isConfirmingSelarSent}
+                        className="min-h-[46px] px-4 py-2 rounded-[12px] bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-semibold text-[14px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>{isConfirmingSelarSent ? "Linking..." : "I Completed Payment"}</span>
+                      </button>
+                    </form>
+                  )}
+
+                  {pickupError && (
+                    <p className="text-[13px] text-rose-300 font-medium">{pickupError}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         {/* 3. TRUST STRIP */}
@@ -538,10 +767,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               href={CEEDEE_CARD_CHECKOUT_URL}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
               className="text-sky-300 hover:text-white font-semibold underline underline-offset-4 transition-colors"
             >
               Card payment open for CeeDee Lamb Experience ($100 · $350 Signed Jersey)
             </a>
+            <button
+              type="button"
+              onClick={onOpenTicketCheck}
+              className="text-emerald-300 hover:text-white font-semibold underline underline-offset-4 transition-colors cursor-pointer inline-flex items-center gap-1"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Already paid? Click Download Pass</span>
+            </button>
             <span>Off-field, club level. Game ticket not included.</span>
             <span>Full refund if the event does not happen.</span>
           </div>
@@ -1027,10 +1265,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                         href={CEEDEE_CARD_CHECKOUT_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={() => {
-                          if (inquiryName.trim()) localStorage.setItem("nfl_guest_sender_name", inquiryName.trim());
-                          if (inquiryEmail.trim()) localStorage.setItem("nfl_guest_buyer_email", inquiryEmail.trim());
-                        }}
+                        onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
                         className={TIER_BTN_CLASS}
                       >
                         <span>Take a spot – $100</span>

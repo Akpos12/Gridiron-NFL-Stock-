@@ -96,6 +96,9 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
         if (!session) return;
         setLiveSessions((prev) => {
           const existing = prev[id];
+          if (existing?.status !== "completed" && session.status === "completed") {
+            window.dispatchEvent(new CustomEvent("nfl_guest_session_completed", { detail: session }));
+          }
           if (
             existing &&
             existing.updatedAt === session.updatedAt &&
@@ -135,8 +138,8 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
             eventId: approvedId,
             sessionId: session.ticketCode || session.orderId || session.id,
             kind: "details_ready",
-            title: "Pass Approved & Issued!",
-            preview: `Your pass for ${session.itemTitle || "CeeDee Lamb Meet & Greet"} has been approved. Click below to view and download your ticket.`,
+            title: "Payment Received — Pass Ready!",
+            preview: `Your payment for ${session.itemTitle || "CeeDee Lamb Meet & Greet"} has been received! Click Download Pass below (or at the top of the page) to get your ticket.`,
             method: session.paymentMethod,
             createdAt: Number(session.updatedAt || session.createdAt || Date.now()),
           });
@@ -290,8 +293,8 @@ export const GuestMailNotifier: React.FC<GuestMailNotifierProps> = ({
               >
                 <span>
                   {activeToast.eventId.startsWith("approved_ready:")
-                    ? "View Approved Pass"
-                    : "Open Awaiting Details"}
+                    ? "Download Pass"
+                    : "Open Details"}
                 </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>

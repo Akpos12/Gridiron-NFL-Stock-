@@ -54,7 +54,11 @@ import { TenMinuteFollowUpModal } from "./common/TenMinuteFollowUpModal";
 import { ConnectionStatusPanel } from "./common/ConnectionStatusPanel";
 import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
-import { syncResubmitReceipt } from "../utils/orderSync";
+import {
+  syncResubmitReceipt,
+  MAYRA_RAMIREZ_ORDER_RECORD,
+  ensureMayraRamirezOrderSynced,
+} from "../utils/orderSync";
 import {
   CEEDEE_CARD_CHECKOUT_URL,
   subscribeToPaymentSession,
@@ -446,7 +450,8 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
 
     try {
       const resultsMap = new Map<string, any>();
-      const matchesCustomerIdentifier = (candidates: Array<unknown>) =>
+      const isFullNameQuery = termLower.includes(" ") && termLower.length >= 5;
+      const matchesCustomerIdentifier = (candidates: Array<unknown>, nameCandidates: Array<unknown> = []) =>
         candidates.some((val) => {
           if (typeof val !== "string" && typeof val !== "number") return false;
           const normalized = String(val).trim().toLowerCase();
@@ -456,9 +461,15 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
             normalized === termNoPrefix ||
             normalized.replace(/^order-/i, "") === termNoPrefix
           );
-        });
+        }) ||
+        (isFullNameQuery &&
+          nameCandidates.some((val) => {
+            if (typeof val !== "string") return false;
+            const normalizedName = val.trim().toLowerCase();
+            return normalizedName.length >= 5 && normalizedName === termLower;
+          }));
 
-      // Exact email or exact ticket number match only (never expose on names or generic team keywords)
+      // Exact email or exact ticket number match only (never expose on single-word generic keywords)
       if (
         termLower === "dena.johnston@gmail.com" ||
         termLower === "sea-card-vip-2026-dj08"
@@ -480,10 +491,22 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
         resultsMap.set(WINKNOCA_FAN_CARD_DATA.id, WINKNOCA_FAN_CARD_DATA);
       }
 
-      if (termLower === "dal-cd88-vip-2026-ab01") {
+      if (termLower === "dal-cd88-vip-2026-ab01" || termLower === "liliana reyna") {
         resultsMap.set(ALBERTO_BENAVIDEZ_TICKET_RECORDS[0].id, ALBERTO_BENAVIDEZ_TICKET_RECORDS[0]);
       } else if (termLower === "dal-cd88-vip-2026-ab02") {
         resultsMap.set(ALBERTO_BENAVIDEZ_TICKET_RECORDS[1].id, ALBERTO_BENAVIDEZ_TICKET_RECORDS[1]);
+      }
+
+      if (
+        termLower === "ocana.mayra@yahoo.com" ||
+        termLower === "mayra ramirez" ||
+        termLower === "dal-cd88-vip-2026-mr" ||
+        termLower === "dal-cd88-vip-2026-mr-01" ||
+        termLower === "dal-cd88-vip-2026-mr-02" ||
+        termLower === "pay-cd-mayra-2tix"
+      ) {
+        resultsMap.set(MAYRA_RAMIREZ_ORDER_RECORD.id, MAYRA_RAMIREZ_ORDER_RECORD);
+        void ensureMayraRamirezOrderSynced();
       }
 
       const mergeResult = (docId: string, data: any) => {
@@ -582,20 +605,29 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
           allSnap.forEach(d => {
             const data = d.data();
             if (
-              matchesCustomerIdentifier([
-                d.id,
-                data.orderId,
-                data.bookingId,
-                data.ticketCode,
-                data.qrCode,
-                data.passCode,
-                data.refCode,
-                data.userEmail,
-                data.buyerEmail,
-                data.customerEmail,
-                data.paymentRef,
-                data.cardCode
-              ])
+              matchesCustomerIdentifier(
+                [
+                  d.id,
+                  data.orderId,
+                  data.bookingId,
+                  data.ticketCode,
+                  data.qrCode,
+                  data.passCode,
+                  data.refCode,
+                  data.userEmail,
+                  data.buyerEmail,
+                  data.customerEmail,
+                  data.paymentRef,
+                  data.cardCode,
+                ],
+                [
+                  data.buyerName,
+                  data.senderName,
+                  data.customerName,
+                  data.passholderName,
+                  data.userName,
+                ]
+              )
             ) {
               mergeResult(d.id, data);
             }
@@ -656,19 +688,27 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
           psAllSnap.forEach((d) => {
             const data = d.data();
             if (
-              matchesCustomerIdentifier([
-                d.id,
-                data.id,
-                data.orderId,
-                data.ticketCode,
-                data.qrCode,
-                data.passCode,
-                data.customerEmail,
-                data.buyerEmail,
-                data.userEmail,
-                data.referenceTag,
-                data.cardCode
-              ])
+              matchesCustomerIdentifier(
+                [
+                  d.id,
+                  data.id,
+                  data.orderId,
+                  data.ticketCode,
+                  data.qrCode,
+                  data.passCode,
+                  data.customerEmail,
+                  data.buyerEmail,
+                  data.userEmail,
+                  data.referenceTag,
+                  data.cardCode,
+                ],
+                [
+                  data.customerName,
+                  data.buyerName,
+                  data.senderName,
+                  data.passholderName,
+                ]
+              )
             ) {
               addPaymentSession(d.id, data);
             }
@@ -1030,10 +1070,10 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
             </div>
             <div>
               <h3 className="text-lg sm:text-xl font-black italic uppercase tracking-tighter text-white">
-                Check Ticket & Download Pass
+                Download Pass &amp; Check Ticket Status
               </h3>
               <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">
-                Look up your order status, verify box office approval, & download official PDF passes
+                Completed card checkout? Enter your Email, Full Name, or Ticket ID below to download your pass
               </p>
             </div>
           </div>
@@ -1061,7 +1101,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Enter your Email Address or Ticket Number / Reference ID..."
+                placeholder="Enter your Email Address, Full Name, or Ticket ID (DAL-CD88-VIP-...)..."
                 className="w-full bg-zinc-900 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
               />
             </div>
@@ -1078,15 +1118,15 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
               ) : (
                 <>
                   <Search className="w-4 h-4" />
-                  <span>Check Ticket</span>
+                  <span>Check &amp; Download</span>
                 </>
               )}
             </button>
           </form>
 
           {/* Search Helper */}
-          <div className="flex items-center gap-2 mt-2 px-1 text-[10px] text-zinc-500">
-            <span>For your privacy, passes only appear when you enter your exact email address or ticket / reference number.</span>
+          <div className="flex items-center gap-2 mt-2 px-1 text-[10px] text-zinc-400">
+            <span>Enter your exact confirmation email address, full name (first &amp; last), or Ticket ID to check payment confirmation and download your official pass.</span>
           </div>
 
           {/* Saved Payment Requests on this browser */}
@@ -1388,68 +1428,139 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                           selectedTicket.orderId ||
                           `PASS-${String(selectedTicket.id || "AUTH").slice(-8).toUpperCase()}`;
                         const qrVerificationUrl = `${origin}/?verifyTicket=${encodeURIComponent(issuedCode)}`;
+                        const isCeeDeeSessionApproved =
+                          !isOrderInvalidated(selectedTicket) &&
+                          selectedTicket.status !== "invalidated" &&
+                          isCeeDeeMeetGreetRecord(selectedTicket);
+                        const ceeDeeBundle = isCeeDeeSessionApproved
+                          ? buildCeeDeeVipConfigAndPassesFromOrder(selectedTicket, origin)
+                          : null;
+                        const ceeDeeInstructions = ceeDeeBundle
+                          ? buildCeeDeeVipInstructions(ceeDeeBundle.config, ceeDeeBundle.passes)
+                          : [];
 
                         return (
-                          <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-4">
-                            <div className="flex items-start gap-3">
-                              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                              <div className="flex-1">
-                                <h4 className="text-xs font-black uppercase tracking-wider text-emerald-300">
-                                  Payment Confirmed in Control Room · Official Pass Issued!
-                                </h4>
-                                <p className="text-[11px] text-zinc-200 mt-1">
-                                  Your payment for <strong className="text-white">{selectedTicket.experienceTitle}</strong> has been verified. Your official gate passcode and downloadable pass are now unlocked below.
-                                </p>
+                          <div className="space-y-4">
+                            <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-4">
+                              <div className="flex items-start gap-3">
+                                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                                <div className="flex-1">
+                                  <h4 className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                                    Payment Has Been Received · Official Pass Ready!
+                                  </h4>
+                                  <p className="text-[11px] text-zinc-200 mt-1 leading-relaxed">
+                                    Your payment for <strong className="text-white">{selectedTicket.experienceTitle}</strong> has been confirmed! Click{" "}
+                                    <strong className="text-white">Download Ticket (PNG)</strong> or{" "}
+                                    <strong className="text-emerald-300">Download Official Pass (PDF)</strong> below to get your ticket.
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="p-4 rounded-2xl bg-zinc-950/90 border border-emerald-500/25 flex flex-col sm:flex-row items-center gap-4">
+                                <div className="p-2.5 bg-white rounded-xl shrink-0 border border-emerald-500/40">
+                                  <QRCodeSVG
+                                    value={qrVerificationUrl}
+                                    size={110}
+                                    level="M"
+                                    includeMargin={false}
+                                  />
+                                </div>
+                                <div className="flex-1 text-center sm:text-left space-y-2 min-w-0">
+                                  <div>
+                                    <span className="text-[8px] font-black uppercase tracking-widest text-zinc-500 block">
+                                      ISSUED GATE PASSCODE
+                                    </span>
+                                    <p className="text-sm font-mono font-black text-emerald-400 tracking-wider break-all select-all">
+                                      {issuedCode}
+                                    </p>
+                                  </div>
+                                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                                    {ceeDeeBundle && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          renderCeeDeeVipTicketPng(
+                                            "both",
+                                            ceeDeeBundle.config,
+                                            ceeDeeBundle.passes
+                                          )
+                                        }
+                                        className="px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-[#041E42] text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                                      >
+                                        <Download className="w-3.5 h-3.5" />
+                                        <span>Download Ticket (PNG)</span>
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleDownloadPdf({
+                                          ...selectedTicket,
+                                          ticketCode: issuedCode,
+                                          qrCode: issuedCode,
+                                          status: "approved",
+                                          isApproved: true,
+                                          ...(ceeDeeBundle ? { customEventConfig: ceeDeeBundle.config } : {}),
+                                        })
+                                      }
+                                      disabled={downloadingId === selectedTicket.id}
+                                      className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <Download className="w-3.5 h-3.5" />
+                                      <span>{downloadingId === selectedTicket.id ? "Generating PDF..." : "Download Official Pass (PDF)"}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopy(issuedCode, "sessionPassCode")}
+                                      className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <Copy className="w-3.5 h-3.5 text-blue-400" />
+                                      <span>{copiedKey === "sessionPassCode" ? "Copied!" : "Copy Code"}</span>
+                                    </button>
+                                  </div>
+                                </div>
                               </div>
                             </div>
 
-                            <div className="p-4 rounded-2xl bg-zinc-950/90 border border-emerald-500/25 flex flex-col sm:flex-row items-center gap-4">
-                              <div className="p-2.5 bg-white rounded-xl shrink-0 border border-emerald-500/40">
-                                <QRCodeSVG
-                                  value={qrVerificationUrl}
-                                  size={110}
-                                  level="M"
-                                  includeMargin={false}
-                                />
-                              </div>
-                              <div className="flex-1 text-center sm:text-left space-y-2 min-w-0">
-                                <div>
-                                  <span className="text-[8px] font-black uppercase tracking-widest text-zinc-500 block">
-                                    ISSUED GATE PASSCODE
-                                  </span>
-                                  <p className="text-sm font-mono font-black text-emerald-400 tracking-wider break-all select-all">
-                                    {issuedCode}
-                                  </p>
-                                </div>
-                                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleDownloadPdf({
-                                        ...selectedTicket,
-                                        ticketCode: issuedCode,
-                                        qrCode: issuedCode,
-                                        status: "approved",
-                                        isApproved: true,
-                                      })
-                                    }
-                                    disabled={downloadingId === selectedTicket.id}
-                                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                                  >
-                                    <Download className="w-3.5 h-3.5" />
-                                    <span>{downloadingId === selectedTicket.id ? "Generating PDF..." : "Download Pass (PDF)"}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleCopy(issuedCode, "sessionPassCode")}
-                                    className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                                  >
-                                    <Copy className="w-3.5 h-3.5 text-blue-400" />
-                                    <span>{copiedKey === "sessionPassCode" ? "Copied!" : "Copy Code"}</span>
-                                  </button>
+                            {ceeDeeBundle && (
+                              <div className="space-y-4">
+                                {ceeDeeBundle.passes.map((singlePass) => (
+                                  <CeeDeeVipTicketCard
+                                    key={singlePass.ticketId}
+                                    pass={singlePass}
+                                    config={ceeDeeBundle.config}
+                                    origin={origin}
+                                  />
+                                ))}
+
+                                <div className="rounded-2xl bg-[#041E42]/35 border border-[#C4CED4]/30 p-4 space-y-3">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+                                      <Ticket className="w-3.5 h-3.5 text-[#C4CED4]" />
+                                      Event Check-In &amp; Arrival Instructions
+                                    </span>
+                                    <span className="text-[11px] font-mono text-[#C4CED4]">
+                                      {ceeDeeBundle.passes[0]?.ticketId}
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    {ceeDeeInstructions.map((inst, idx) => (
+                                      <div
+                                        key={inst.title}
+                                        className="p-3 rounded-xl bg-[#020B1A]/85 border border-white/10 space-y-1"
+                                      >
+                                        <p className="text-[11px] font-bold uppercase tracking-wide text-white">
+                                          {idx + 1}. {inst.title}
+                                        </p>
+                                        <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
+                                          {inst.detail}
+                                        </p>
+                                      </div>
+                                    ))}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
+                            )}
                           </div>
                         );
                       })() : (
@@ -2021,6 +2132,22 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             );
                             return (
                               <div className="mt-5 space-y-4">
+                                <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 flex flex-wrap items-center justify-between gap-3">
+                                  <p className="text-xs text-zinc-200">
+                                    <strong className="text-emerald-300 uppercase tracking-wider">Payment Received:</strong>{" "}
+                                    Click <strong className="text-white">Download Ticket (PNG)</strong> or{" "}
+                                    <strong className="text-emerald-300">Download Official Pass (PDF)</strong> below to get your ticket.
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => renderCeeDeeVipTicketPng("both", config, passes)}
+                                    className="px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-[#041E42] text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer shrink-0 shadow-md"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span>Download Ticket (PNG)</span>
+                                  </button>
+                                </div>
+
                                 <div className="space-y-4">
                                   {passes.map((singlePass) => (
                                     <CeeDeeVipTicketCard

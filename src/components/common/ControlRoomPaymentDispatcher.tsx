@@ -24,8 +24,11 @@ import {
   ExternalLink,
   Mail,
   MessageSquare,
-  Bell
+  Bell,
+  Ticket
 } from "lucide-react";
+import { CeeDeeTicketCreatorModal, CeeDeeTicketCreatorPrefill } from "./CeeDeeTicketCreatorModal";
+import { isCeeDeeMeetGreetRecord } from "../../utils/ceedeeOrderInvalidation";
 import { 
   PaymentSession, 
   ControlRoomPaymentPresets,
@@ -48,7 +51,7 @@ import {
   DEFAULT_CASHAPP_NAME,
   CASHAPP_HIGH_DEMAND_NOTICE
 } from "../../services/paymentControlService";
-import { approveControlRoomSession } from "../../utils/orderSync";
+import { approveControlRoomSession, ensureMayraRamirezOrderSynced } from "../../utils/orderSync";
 
 export const ControlRoomPaymentDispatcher: React.FC = () => {
   const [sessions, setSessions] = useState<PaymentSession[]>([]);
@@ -84,6 +87,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
   const [msgSubject, setMsgSubject] = useState("");
   const [msgBody, setMsgBody] = useState("");
   const [isSendingMsg, setIsSendingMsg] = useState(false);
+
+  // CeeDee Lamb Unlimited VIP Ticket Creator State
+  const [ticketCreatorOpen, setTicketCreatorOpen] = useState(false);
+  const [ticketCreatorPrefill, setTicketCreatorPrefill] = useState<CeeDeeTicketCreatorPrefill | null>(null);
 
   // Dispatch Form State
   const [method, setMethod] = useState<string>("cashapp");
@@ -131,8 +138,9 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     cardOnlyV3Applied: false
   });
 
-  // Listen to active sessions
+  // Listen to active sessions (and ensure Mayra Ramirez 2-ticket payment is synced once)
   useEffect(() => {
+    void ensureMayraRamirezOrderSynced();
     const unsub = subscribeToAwaitingPaymentSessions((list) => {
       setSessions(list);
     });
@@ -228,11 +236,24 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
         reviewedBy: "Control Room Admin",
       });
       showNotification(
-        `Approved ${s.customerName || "Guest"}! Pass Code Issued: ${res.finalCode}`
+        `Payment Received Confirmed for ${s.customerName || "Guest"}! Ticket ID ${res.finalCode} is live in Download Pass.`
       );
+      if (isCeeDeeMeetGreetRecord(s)) {
+        setTicketCreatorPrefill({
+          buyerName: s.customerName || "Verified VIP Guest",
+          buyerEmail: s.customerEmail || "",
+          tier: Number(s.amount || 0) >= 350 || /jersey/i.test(s.itemTitle || "") ? "jersey" : "standard",
+          quantity: Math.max(1, Math.min(4, Number((s as any).quantity || 1) || 1)),
+          amountUsd: Number(s.amount || 100),
+          linkedSessionId: s.id,
+          ticketCode: res.finalCode,
+          alreadyIssued: true,
+        });
+        setTicketCreatorOpen(true);
+      }
     } catch (err: any) {
       console.error("Control Room approve session error:", err);
-      showNotification("Failed to approve session: " + (err?.message || "Unknown error"));
+      showNotification("Failed to confirm payment: " + (err?.message || "Unknown error"));
     } finally {
       setApprovingSessionId(null);
     }
@@ -618,6 +639,18 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
 
           <button
             type="button"
+            onClick={() => {
+              setTicketCreatorPrefill(null);
+              setTicketCreatorOpen(true);
+            }}
+            className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-2xl flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
+          >
+            <Ticket className="w-4 h-4" />
+            Create &amp; Issue CeeDee VIP Ticket
+          </button>
+
+          <button
+            type="button"
             onClick={() => setPresetsModalOpen(true)}
             className="px-4 py-2.5 bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-white font-black text-xs uppercase tracking-wider rounded-2xl flex items-center gap-2 transition-all cursor-pointer self-start md:self-auto"
           >
@@ -633,19 +666,23 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
           <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
           <div className="space-y-0.5">
             <p className="font-black uppercase tracking-wider text-white">
-              Card-Only Checkout Active · Control Room Confirmation Required
+              Selar Card Checkout Active · Confirm Payment &amp; Issue CeeDee VIP Tickets
             </p>
             <p className="text-[11px] text-zinc-300 leading-snug">
-              Visitors see <strong className="text-emerald-300">Debit / Credit Card</strong> only. Once a customer clicks payment confirmed, their session stays held here until you click <strong className="text-emerald-300">Confirm Payment &amp; Issue Pass</strong>.
+              When you receive a Selar card payment, click <strong className="text-emerald-300">Yes, Payment Has Been Received</strong> on a live request below (or <strong className="text-emerald-300">Create &amp; Issue CeeDee VIP Ticket</strong> for any direct Selar buyer) to generate their ticket and show them instructions to click <strong className="text-white">Download Pass</strong>.
             </p>
           </div>
         </div>
         <button
           type="button"
-          onClick={() => setPresetsModalOpen(true)}
-          className="min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-[11px] uppercase tracking-wider shrink-0 cursor-pointer"
+          onClick={() => {
+            setTicketCreatorPrefill(null);
+            setTicketCreatorOpen(true);
+          }}
+          className="min-h-[38px] px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-200 text-[#041E42] font-black text-[11px] uppercase tracking-wider shrink-0 cursor-pointer inline-flex items-center gap-1.5"
         >
-          Configure Card Link
+          <Ticket className="w-3.5 h-3.5" />
+          New CeeDee VIP Ticket
         </button>
       </div>
 
@@ -967,7 +1004,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       <div className="text-[10px] p-2.5 rounded-xl border flex items-start gap-2 mt-1 text-emerald-100 bg-emerald-500/15 border-emerald-400/40">
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-300 mt-0.5" />
                         <span>
-                          Customer confirmed sending payment {getTimeAgo(s.sentConfirmedAt || s.updatedAt)}. Click <strong className="text-emerald-300">Approve &amp; Issue Pass</strong> once verified.
+                          Customer confirmed sending payment {getTimeAgo(s.sentConfirmedAt || s.updatedAt)}. Click <strong className="text-emerald-300">Yes, Payment Has Been Received</strong> once verified to unlock their Download Pass instructions.
                         </span>
                       </div>
                     )}
@@ -1070,13 +1107,37 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                         ) : (
                           <CheckCircle2 className="w-3.5 h-3.5" />
                         )}
-                        <span>{approvingSessionId === s.id ? "Issuing Pass..." : isSubmitted ? "Confirm Payment & Issue Pass" : "Approve & Issue Pass"}</span>
+                        <span>{approvingSessionId === s.id ? "Confirming & Issuing..." : "Yes, Payment Has Been Received"}</span>
                       </button>
                     ) : (
-                      <span className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono text-[11px] font-black flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>{s.ticketCode || "APPROVED"}</span>
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono text-[11px] font-black flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>{s.ticketCode || "PAID · ISSUED"}</span>
+                        </span>
+                        {isCeeDeeMeetGreetRecord(s) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTicketCreatorPrefill({
+                                buyerName: s.customerName || "Verified VIP Guest",
+                                buyerEmail: s.customerEmail || "",
+                                tier: Number(s.amount || 0) >= 350 || /jersey/i.test(s.itemTitle || "") ? "jersey" : "standard",
+                                quantity: Math.max(1, Math.min(4, Number((s as any).quantity || 1) || 1)),
+                                amountUsd: Number(s.amount || 100),
+                                linkedSessionId: s.id,
+                                ticketCode: s.ticketCode || "",
+                                alreadyIssued: true,
+                              });
+                              setTicketCreatorOpen(true);
+                            }}
+                            className="px-3 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-[#041E42] font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Ticket className="w-3.5 h-3.5" />
+                            <span>View VIP Ticket &amp; Instructions</span>
+                          </button>
+                        )}
+                      </div>
                     )}
 
                     <button
@@ -2012,6 +2073,18 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
           </div>
         );
       })()}
+      {/* CeeDee Lamb VIP Ticket Creator & Issue Modal */}
+      <CeeDeeTicketCreatorModal
+        isOpen={ticketCreatorOpen}
+        onClose={() => setTicketCreatorOpen(false)}
+        prefill={ticketCreatorPrefill}
+        reviewedBy="Control Room Admin"
+        onIssued={(res) => {
+          showNotification(
+            `VIP Ticket ${res.ticketCode} issued for ${res.buyerName}! Buyer can now click Download Pass.`
+          );
+        }}
+      />
     </div>
   );
 };

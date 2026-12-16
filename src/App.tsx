@@ -107,6 +107,7 @@ import { ControlRoomPaymentDispatcher } from "./components/common/ControlRoomPay
 import { MerchandiseVaultSection } from "./components/MerchandiseVaultSection";
 import { CustomerCareWidget } from "./components/CustomerCareWidget";
 import { ReceiptReviewModal, BookingAuditItem } from "./components/common/ReceiptReviewModal";
+import { CeeDeeTicketCreatorModal, CeeDeeTicketCreatorPrefill } from "./components/common/CeeDeeTicketCreatorModal";
 import { TicketCheckModal } from "./components/TicketCheckModal";
 import { VipCommemorativeTicketModal } from "./components/VipCommemorativeTicketModal";
 import {
@@ -141,9 +142,14 @@ import arenaMerchImg from "./assets/images/arena_shop_merch_1794821885880.jpg";
 import shopVaporJerseyImg from "./assets/images/shop_vapor_jersey_studio_1796887416101.jpg";
 import ticketsPrimetimeStadiumImg from "./assets/images/tickets_primetime_stadium_1796887418089.jpg";
 import { buildUpcomingTicketsFromSchedule, getCuratedShopCatalog } from "./data/nflCatalog";
-import { syncApproveOrder, syncRejectOrder } from "./utils/orderSync";
+import {
+  syncApproveOrder,
+  syncRejectOrder,
+  ensureMayraRamirezOrderSynced,
+} from "./utils/orderSync";
 import {
   CEEDEE_INVALIDATED_REASON,
+  isCeeDeeMeetGreetRecord,
   isOrderInvalidated,
   sanitizeOrderRecordForInvalidation,
 } from "./utils/ceedeeOrderInvalidation";
@@ -1710,6 +1716,8 @@ const AdminPortal = ({ user }: { user: any }) => {
   const [confirmDelete, setConfirmDelete] = useState<{ id: string, type: 'inquiry' | 'ledger' | 'user' | 'order' } | null>(null);
   const [selectedOrderForReview, setSelectedOrderForReview] = useState<BookingAuditItem | null>(null);
   const [isOrderReviewOpen, setIsOrderReviewOpen] = useState(false);
+  const [ceeDeeCreatorOpen, setCeeDeeCreatorOpen] = useState(false);
+  const [ceeDeeCreatorPrefill, setCeeDeeCreatorPrefill] = useState<CeeDeeTicketCreatorPrefill | null>(null);
   const [orderActionFeedback, setOrderActionFeedback] = useState<{ text: string, type: 'success' | 'error' | 'info' } | null>(null);
 
   const handleDeleteInquiry = async (id: string) => {
@@ -2106,6 +2114,7 @@ const AdminPortal = ({ user }: { user: any }) => {
 
   useEffect(() => {
     setPermError(null);
+    void ensureMayraRamirezOrderSynced();
     const unsubInquiries = onSnapshot(query(collection(db, "fan_card_requests"), orderBy("timestamp", "desc")), (snap) => {
       const docs: any[] = [];
       snap.forEach(d => docs.push({ id: d.id, ...d.data() }));
@@ -3147,6 +3156,18 @@ const AdminPortal = ({ user }: { user: any }) => {
                   {orderActionFeedback.text}
                 </div>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCeeDeeCreatorPrefill(null);
+                  setCeeDeeCreatorOpen(true);
+                }}
+                className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-2xl flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
+              >
+                <Ticket className="w-4 h-4" />
+                <span>Create CeeDee VIP Ticket</span>
+              </button>
             </div>
 
             {filteredOrders.length === 0 ? (
@@ -3345,19 +3366,45 @@ const AdminPortal = ({ user }: { user: any }) => {
                                 <span>Audit & Approve</span>
                               </button>
 
-                              {/* Quick Issue Pass Code */}
-                              {!isApproved && (
+                              {/* Quick Payment Received Confirmation */}
+                              {!isApproved ? (
                                 <button
                                   type="button"
                                   onClick={() => handleApproveOrder(item.id)}
                                   disabled={adminLoading}
-                                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-black font-black text-[9px] uppercase tracking-wider rounded-xl transition-all shadow-sm flex items-center gap-1 active:scale-95 disabled:opacity-50"
-                                  title="Approve transaction and issue ticket barcode immediately"
+                                  className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-[9px] uppercase tracking-wider rounded-xl transition-all shadow-sm flex items-center gap-1 active:scale-95 disabled:opacity-50 cursor-pointer"
+                                  title="Confirm payment has been received and unlock Download Pass ticket for buyer"
+                                >
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  <span>Yes, Payment Received</span>
+                                </button>
+                              ) : isCeeDeeMeetGreetRecord(item) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCeeDeeCreatorPrefill({
+                                      buyerName: item.buyerName || item.userName || item.senderName || "Verified VIP Guest",
+                                      buyerEmail: item.buyerEmail || item.userEmail || "",
+                                      tier:
+                                        item.signedJerseyIncluded ||
+                                        Number(amount || 0) >= 350 ||
+                                        /jersey/i.test(String(title || ""))
+                                          ? "jersey"
+                                          : "standard",
+                                      quantity: Math.max(1, Math.min(4, Number(item.guestsCount || item.quantity || 1) || 1)),
+                                      amountUsd: Number(amount || 100),
+                                      ticketCode: ticketCode || item.orderId || item.id,
+                                      alreadyIssued: true,
+                                    });
+                                    setCeeDeeCreatorOpen(true);
+                                  }}
+                                  className="px-3 py-1.5 bg-white hover:bg-zinc-200 text-[#041E42] font-black text-[9px] uppercase tracking-wider rounded-xl transition-all shadow-sm flex items-center gap-1 cursor-pointer"
+                                  title="View or download the Cowboys Navy & Silver VIP Ticket + buyer instructions"
                                 >
                                   <Ticket className="w-3 h-3" />
-                                  <span>Issue Pass</span>
+                                  <span>View VIP Card</span>
                                 </button>
-                              )}
+                              ) : null}
 
                               {/* Receipt / Invoice Button */}
                               <button
@@ -3912,6 +3959,20 @@ const AdminPortal = ({ user }: { user: any }) => {
           }}
         />
       )}
+      {/* CeeDee Lamb Unlimited VIP Ticket Creator & Issue Modal */}
+      <CeeDeeTicketCreatorModal
+        isOpen={ceeDeeCreatorOpen}
+        onClose={() => setCeeDeeCreatorOpen(false)}
+        prefill={ceeDeeCreatorPrefill}
+        reviewedBy={user?.email || "NFL Gridiron Box Office Admin"}
+        onIssued={(res) => {
+          setOrderActionFeedback({
+            text: `Issued CeeDee VIP Ticket ${res.ticketCode} for ${res.buyerName}! Buyer can now retrieve it in Download Pass.`,
+            type: "success",
+          });
+          setTimeout(() => setOrderActionFeedback(null), 5000);
+        }}
+      />
     </div>
   );
 };
@@ -4132,6 +4193,13 @@ export default function App() {
       if (verifyTicket) {
         setTicketCheckInitialQuery(verifyTicket);
         setShowTicketCheckModal(true);
+        return;
+      }
+
+      const paymentParam = (params.get("payment") || "").toLowerCase();
+      const downloadPassParam = params.get("downloadPass") || params.get("download_pass");
+      if (paymentParam === "received" || paymentParam === "paid" || downloadPassParam === "1") {
+        setShowTicketCheckModal(true);
       }
     } catch (e) {
       console.error("Error reading URL search params:", e);
@@ -4181,6 +4249,7 @@ export default function App() {
         if (approved.length > 0 && !hasExplicitUrlModal) {
           setApprovedVisitorOrders(approved);
           setShowApprovedPassModal(true);
+          setShowTicketCheckModal(false);
         }
       } catch {
         // Ignore returning lookup failure
@@ -4189,8 +4258,14 @@ export default function App() {
 
     runReturningCheck();
 
+    const handleSessionApproved = () => {
+      void runReturningCheck();
+    };
+    window.addEventListener("nfl_guest_session_completed", handleSessionApproved);
+
     return () => {
       cancelled = true;
+      window.removeEventListener("nfl_guest_session_completed", handleSessionApproved);
     };
   }, [user?.email]);
 
@@ -5211,13 +5286,13 @@ export default function App() {
               setTicketCheckInitialQuery(guestUnreadCount > 0 && saved[0]?.id ? saved[0].id : "");
               setShowTicketCheckModal(true);
             }}
-            className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-[44px] bg-[#080F22] hover:bg-[#0D1633] border border-white/[0.08] rounded-[12px] text-xs font-semibold text-[#94A3B8] hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
-            title="Verify passes, check order status, and download official PDF credentials"
+            className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-[44px] bg-[#080F22] hover:bg-[#0D1633] border border-white/[0.08] rounded-[12px] text-xs font-semibold text-emerald-300 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+            title="Download Pass, check payment confirmation, and save official VIP tickets"
           >
-            <Download className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
-            <span>Verify pass</span>
+            <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Download Pass</span>
             {guestUnreadCount > 0 && (
-              <span className="ml-0.5 px-1.5 py-0.5 rounded bg-white text-[#040711] text-[10px] font-semibold leading-none tabular-nums">
+              <span className="ml-0.5 px-1.5 py-0.5 rounded bg-emerald-400 text-[#040711] text-[10px] font-semibold leading-none tabular-nums">
                 {guestUnreadCount}
               </span>
             )}

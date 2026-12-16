@@ -85,6 +85,13 @@ export interface PaymentSession {
   customerConfirmedSent?: boolean;
   sentConfirmedAt?: number;
   ticketCode?: string;
+  quantity?: number;
+  paymentReceivedConfirmed?: boolean;
+  paymentReceivedAt?: number;
+  isCeeDeeVip?: boolean;
+  signedJerseyIncluded?: boolean;
+  passesSummary?: any[];
+  customEventConfig?: any;
   approvedAt?: number;
   approvedBy?: string;
   adminPaymentDetails?: AdminPaymentDetails | null;
