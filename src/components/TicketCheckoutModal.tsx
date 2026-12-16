@@ -42,6 +42,7 @@ import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { SEAHAWKS_PATRIOTS_SEATS, SeatListing, SEAHAWKS_PATRIOTS_IMAGES } from "../data/seahawksPatriotsSeats";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
+import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import { PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
 
 export interface GameTicket {
@@ -85,7 +86,7 @@ interface TicketCheckoutModalProps {
 
 export const OFFICIAL_PAYMENT_CHANNELS = {
   cashapp: {
-    label: "Cash App ($janvel123)",
+    label: "Payments Temporarily Unavailable",
     discountPercent: 0
   }
 };
@@ -1601,10 +1602,10 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                   </div>
 
                   <div>
-                    <span className="block text-[8px] font-black uppercase text-zinc-500 mb-1">CASH APP SENDER TAG / CONFIRMATION ID</span>
+                    <span className="block text-[8px] font-black uppercase text-zinc-500 mb-1">REFERENCE NOTE (OPTIONAL)</span>
                     <input
                       type="text"
-                      placeholder="e.g. Your $Cashtag or Cash App Confirmation ID"
+                      placeholder="Optional reference note"
                       value={paymentRef}
                       onChange={(e) => setPaymentRef(e.target.value)}
                       className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono font-bold text-white focus:outline-none focus:border-blue-500 uppercase"
@@ -1613,119 +1614,10 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                 </div>
               </div>
 
-              {/* Step 4: Verified Vendor Cash App Only */}
+              {/* Step 4: Payments Temporarily Unavailable */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-zinc-300">
-                    4. VENDOR CASH APP ONLY (CARDS TEMPORARILY DOWN)
-                  </label>
-                  <span className="text-[9px] font-black uppercase text-emerald-400 flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" /> VERIFIED VENDOR CASH APP
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-zinc-200 leading-relaxed">
-                  <strong className="text-amber-300 uppercase tracking-wider text-[10px] block mb-0.5">
-                    P2P Payment Notice
-                  </strong>
-                  Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase and drop your receipt screenshot below right after payment. We apologize for the inconvenience and appreciate your patience and understanding.
-                </div>
-
-                {/* Selected Payment Details Display */}
-                <div className="p-4 sm:p-5 bg-zinc-950 rounded-2xl border border-white/10 space-y-4">
-                  {/* Amount to send banner */}
-                  <div className="p-3 bg-zinc-900 rounded-xl border border-white/5 flex items-center justify-between">
-                    <div>
-                      <span className="text-[8px] font-black uppercase text-zinc-500 block">
-                        Amount Due Now ({splitMode === "full" ? "Full Amount" : `Payment 1 of ${currentSplit.installmentsCount}`})
-                      </span>
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-lg font-mono font-black text-emerald-400">
-                          ${currentSplit.dueToday.toLocaleString()} USD
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-[9px] font-mono uppercase bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded font-bold">
-                      CASH APP ($janvel123) ACTIVE
-                    </span>
-                  </div>
-
-                  <CustomerPaymentWaitingTerminal
-                    key={`${checkoutSessionId}-cashapp`}
-                    sessionId={checkoutSessionId}
-                    selectedMethod="cashapp"
-                    onSwitchToMethod={() => setPaymentTab("cashapp")}
-                    amount={currentSplit.dueToday}
-                    orderReference={checkoutSessionId}
-                    customerName={buyerName}
-                    customerEmail={buyerEmail}
-                    customerPhone={buyerPhone}
-                    itemTitle={`${game.homeTeam} vs ${game.awayTeam} (${selectedTier.toUpperCase()} Ticket)`}
-                    itemType="ticket"
-                    hideReceiptSection={true}
-                    externalReceipts={paymentReceiptUrls.length > 0 ? paymentReceiptUrls : paymentReceiptUrl ? [paymentReceiptUrl] : []}
-                    onReferenceChange={(ref) => setPaymentRef(ref)}
-                    onCustomerDetailsChange={({ name, email, phone }) => {
-                      if (name) setBuyerName(name);
-                      if (email) setBuyerEmail(email);
-                      if (phone) setBuyerPhone(phone);
-                    }}
-                    onReceiptsChange={(primary, all) => {
-                      setPaymentReceiptUrl(primary);
-                      setPaymentReceiptUrls(all);
-                      if (all.length > 0) setFormError(null);
-                    }}
-                    onPaymentSubmitted={(ref, receipt, all) => {
-                      if (ref) setPaymentRef(ref);
-                      if (all && all.length > 0) {
-                        setPaymentReceiptUrl(all[0]);
-                        setPaymentReceiptUrls(all);
-                        setFormError(null);
-                      } else if (receipt) {
-                        setPaymentReceiptUrl(receipt);
-                        setPaymentReceiptUrls(prev => Array.from(new Set([receipt, ...prev])));
-                        setFormError(null);
-                      }
-                    }}
-                    isConfirmingExternal={isSubmitting}
-                    onReceiptPromptRequired={() => setShowReceiptPrompt(true)}
-                    onQuickConfirmPayment={async (ref, _receipt, all) => {
-                      await executeCompleteTicketOrder({ ref, receipts: all });
-                    }}
-                  />
-                </div>
+                <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
               </div>
-
-              {formError && (
-                <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 text-xs font-semibold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              {/* Payment Receipt Uploader (Always visible so customer can drop receipt after payment) */}
-              <div className="space-y-3">
-                <div className="pt-2">
-                  <PaymentReceiptUploader
-                    maxFiles={1}
-                    value={paymentReceiptUrl}
-                    values={paymentReceiptUrls}
-                    onChange={(dataUrl) => {
-                      setPaymentReceiptUrl(dataUrl);
-                      if (!dataUrl) setPaymentReceiptUrls([]);
-                      else setFormError(null);
-                    }}
-                    onValuesChange={(dataUrls) => {
-                      setPaymentReceiptUrls(dataUrls);
-                      setPaymentReceiptUrl(dataUrls[0] || "");
-                      if (dataUrls.length > 0) setFormError(null);
-                      }}
-                      label="DROP YOUR PAYMENT RECEIPT HERE AFTER PAYMENT"
-                      description="Send to Cash App $janvel123 (Janelle Velenchenko), then upload a screenshot of your payment receipt below."
-                      required={true}
-                    />
-                  </div>
-                </div>
 
               {/* Order Total & Submit Bar */}
               <div className="p-5 bg-zinc-950 rounded-2xl border border-white/10 space-y-4">
@@ -1816,31 +1708,15 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                   )}
                 </div>
 
-                {paymentTab !== "card" && (
-                  <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-white/5">
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="px-6 py-3.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded-2xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
-                    >
-                      ADJUST DETAILS
-                    </button>
-
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="flex-1 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-black rounded-2xl text-xs font-black uppercase tracking-widest shadow-xl shadow-emerald-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 font-mono"
-                    >
-                      {isSubmitting ? (
-                        <>Confirming Payment...</>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-4 h-4 text-black" /> I HAVE MADE THE PAYMENT — CONFIRM TICKETS
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
+                <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-white/5">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-full py-3.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white rounded-2xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </form>
           </div>

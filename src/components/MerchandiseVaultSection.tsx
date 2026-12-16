@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { PATRIOTS_SIGNED_MERCH_IMAGES } from "./MerchandiseCheckoutModal";
 import { NFLImage } from "../utils/nflImages";
+import { PAYMENTS_UNAVAILABLE_NOTICE } from "../services/paymentControlService";
 
 interface MerchandiseVaultSectionProps {
   onOpenPatriotsCheckout: (product?: any, promoCode?: string) => void;
@@ -360,8 +361,8 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
                     <span className="text-[10px] font-black uppercase text-zinc-400 block tracking-wider">
                       Authorized Net Total
                     </span>
-                    <span className="text-[9px] text-sky-400 font-bold uppercase">
-                      Debit / Credit Card Checkout
+                    <span className="text-[9px] text-amber-400 font-bold uppercase">
+                      Payments Temporarily Paused
                     </span>
                   </div>
                   <div className="text-right">
@@ -372,21 +373,19 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
                 </div>
               </div>
 
-              {/* Authorized Checkout Rails Box */}
-              <div className="p-4 bg-blue-950/20 border border-white/10 rounded-2xl space-y-2.5">
+              {/* Payment Status Box */}
+              <div className="p-4 bg-amber-950/25 border border-amber-500/30 rounded-2xl space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-sky-400 flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5" /> Authorized Team Checkout
+                  <span className="text-[9px] font-black uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5" /> Payment Status Notice
                   </span>
-                  <span className="text-[8px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded">
-                    VERIFIED CARD CHECKOUT
+                  <span className="text-[8px] font-black uppercase bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded">
+                    HIGH VOLUME PAUSE
                   </span>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-200 pt-1">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-sky-500/30 text-sky-300">Debit / Credit Card</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#040711] border border-white/10">Visa · Mastercard · Amex</span>
-                </div>
+                <p className="text-[11px] text-zinc-200 leading-relaxed">
+                  {PAYMENTS_UNAVAILABLE_NOTICE}
+                </p>
               </div>
             </div>
 
@@ -398,16 +397,12 @@ export const MerchandiseVaultSection: React.FC<MerchandiseVaultSectionProps> = (
                 className="w-full py-4 sm:py-5 bg-[#2563EB] hover:bg-blue-500 text-white font-black text-xs sm:text-sm uppercase tracking-widest rounded-2xl shadow-xl shadow-blue-600/25 flex items-center justify-center gap-2.5 transition-all transform hover:-translate-y-0.5 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-amber-300" />
-                ACQUIRE PATRIOTS SIGNED MERCHANDISE (${finalPrice.toFixed(2)})
+                VIEW PATRIOTS SIGNED MERCHANDISE (${finalPrice.toFixed(2)})
                 <ArrowRight className="w-4 h-4" />
               </button>
 
               <div className="flex items-center justify-center gap-4 text-[9px] text-zinc-500 font-bold uppercase tracking-wider">
-                <span className="flex items-center gap-1"><Lock className="w-3 h-3 text-zinc-400" /> Secure Checkout</span>
-                <span>•</span>
-                <span>Requires Address &amp; 1 Receipt</span>
-                <span>•</span>
-                <span>Debit / Credit Card</span>
+                <span className="flex items-center gap-1"><Lock className="w-3 h-3 text-zinc-400" /> Payments Temporarily Paused</span>
               </div>
             </div>
           </div>

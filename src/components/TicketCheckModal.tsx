@@ -52,6 +52,7 @@ import {
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { TenMinuteFollowUpModal } from "./common/TenMinuteFollowUpModal";
 import { ConnectionStatusPanel } from "./common/ConnectionStatusPanel";
+import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import { syncResubmitReceipt } from "../utils/orderSync";
 import {
   subscribeToPaymentSession,
@@ -128,6 +129,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
   const [showTenMinutePopup, setShowTenMinutePopup] = useState(false);
   const [isSwitchingSessionMethod, setIsSwitchingSessionMethod] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [jerseyUnavailableId, setJerseyUnavailableId] = useState<string | null>(null);
 
   const handleCopy = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
@@ -1309,7 +1311,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   </h4>
                                   <p className="text-[11px] text-sky-300 font-medium">
                                     {isExpired
-                                      ? "Unpaid hold window ended — start a new checkout if spots remain"
+                                      ? "Unpaid hold window ended"
                                       : `$0.00 paid today · ${remainingDays}d ${remainingHours}h remaining (${expiresAt ? new Date(expiresAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""})`}
                                   </p>
                                 </div>
@@ -1320,58 +1322,18 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             </div>
 
                             {!isExpired && (
-                              <div className="space-y-2.5">
-                                <p className="text-xs text-zinc-200 leading-relaxed">
-                                  Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-emerald-300">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your <strong className="text-white font-mono">${Number(selectedTicket.amount || 100).toLocaleString()}.00 USD</strong> purchase, and drop your receipt right after payment. We apologize for the inconvenience and appreciate your patience and understanding.
-                                </p>
-                                <button
-                                  type="button"
-                                  disabled={isSwitchingSessionMethod}
-                                  onClick={() => handleSwitchSessionMethodInCheckModal("cashapp")}
-                                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
-                                >
-                                  <span>Pay with Cash App $janvel123 (${Number(selectedTicket.amount || 100).toLocaleString()})</span>
-                                </button>
-                              </div>
+                              <PaymentsUnavailableNotice referenceId={selectedTicket.id} compact />
                             )}
                           </div>
                         );
-                      })() : selectedTicket.status === "awaiting_admin_details" && !selectedTicket.adminPaymentDetails ? (
-                        <div className="p-5 rounded-2xl bg-zinc-900/90 border border-sky-500/35 space-y-4 shadow-xl">
-                          {/* Verified Request Queue & Connection Status */}
-                          <ConnectionStatusPanel
-                            compact
-                            paymentStatusLabel="LOADING VERIFIED VENDOR CASH APP ($janvel123)"
-                          />
-
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
-                            <div className="flex items-center gap-2.5">
-                              <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
-                              <div>
-                                <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                                  Vendor Cash App Payment ($janvel123 · Janelle Velenchenko)
-                                </h4>
-                                <p className="text-[11px] text-amber-300 font-medium">
-                                  Card payments temporarily unavailable · P2P payment option active
-                                </p>
-                              </div>
-                            </div>
-                            <span className="text-[10px] font-mono text-zinc-300">
-                              Ref: <strong className="text-white select-all">{selectedTicket.id}</strong>
-                            </span>
-                          </div>
-                          <p className="text-xs text-zinc-300 leading-relaxed">
-                            Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase, and drop your receipt right after sending. We apologize for the inconvenience and appreciate your patience and understanding.
-                          </p>
+                      })() : selectedTicket.status !== "payment_submitted" &&
+                        selectedTicket.status !== "completed" &&
+                        selectedTicket.status !== "approved" &&
+                        selectedTicket.status !== "confirmed" &&
+                        selectedTicket.isApproved !== true ? (
+                        <div className="p-5 rounded-2xl bg-zinc-900/90 border border-amber-400/35 space-y-4 shadow-xl">
+                          <PaymentsUnavailableNotice referenceId={selectedTicket.id} />
                           <div className="flex flex-wrap items-center gap-2 pt-1">
-                            <button
-                              type="button"
-                              disabled={isSwitchingSessionMethod}
-                              onClick={() => handleSwitchSessionMethodInCheckModal("cashapp")}
-                              className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer"
-                            >
-                              Load Cash App ($janvel123)
-                            </button>
                             <button
                               type="button"
                               onClick={() => performSearch(selectedTicket.id)}
@@ -1393,183 +1355,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             )}
                           </div>
                         </div>
-                      ) : selectedTicket.adminPaymentDetails && selectedTicket.status !== "payment_submitted" && selectedTicket.status !== "completed" ? (() => {
-                        const rawIdent = String(selectedTicket.adminPaymentDetails.identifier || "").trim();
-                        const activeSessMethod = selectedTicket.paymentMethod || "cashapp";
-                        const isP2P = isP2PMethod(activeSessMethod) || (!rawIdent.startsWith("http") && rawIdent.length > 0 && !/vulta|moonpay|ramp|whop/i.test(rawIdent));
-                        const isCardPortal =
-                          !isP2P &&
-                          (activeSessMethod === "onramp" ||
-                            activeSessMethod === "card" ||
-                            rawIdent.toLowerCase().includes("vulta") ||
-                            rawIdent.toLowerCase().includes("moonpay") ||
-                            rawIdent.toLowerCase().includes("ramp") ||
-                            rawIdent.startsWith("http"));
-                        const ticketFallbackUrl = getCardCheckoutFallbackUrl(
-                          selectedTicket.amount,
-                          selectedTicket.itemTitle
-                        );
-                        const isEnquiryTicket = isEnquiryFeePurchase(
-                          selectedTicket.amount,
-                          selectedTicket.itemTitle
-                        );
-                        const cardHref =
-                          rawIdent.toLowerCase().includes("whop.com") &&
-                          !(isEnquiryTicket && /ceedee-lamb/i.test(rawIdent))
-                            ? rawIdent
-                            : ticketFallbackUrl;
-                        const p2pLink = isP2P
-                          ? buildP2PDeepLink(
-                              activeSessMethod,
-                              rawIdent,
-                              Number(selectedTicket.amount || 0),
-                              selectedTicket.id
-                            )
-                          : null;
-                        const cleanInstr = String(selectedTicket.adminPaymentDetails.instructions || "").trim();
-
-                        return (
-                        <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-4">
-                          <div className="flex items-start justify-between gap-3 flex-wrap border-b border-emerald-500/20 pb-3">
-                            <div>
-                              <h4 className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-2">
-                                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                                {isP2P
-                                  ? `Official ${String(activeSessMethod).toUpperCase()} Details Ready`
-                                  : "Debit / Credit Card Checkout Ready"}
-                              </h4>
-                              <p className="text-[11px] text-zinc-200 mt-1">
-                                {isP2P
-                                  ? <>Send <strong className="text-white font-mono">${Number(selectedTicket.amount || 0).toLocaleString()}</strong> using the official {String(activeSessMethod).toUpperCase()} recipient below, upload 1 screenshot, and click <strong className="text-emerald-300">I Have Made the Payment</strong>.</>
-                                  : <>Tap the card checkout button below to pay <strong className="text-white font-mono">${Number(selectedTicket.amount || 0).toLocaleString()}</strong>, then click <strong className="text-emerald-300">I Have Made the Payment</strong>.</>}
-                              </p>
-                            </div>
-                            <span className="text-[10px] font-mono text-emerald-300 font-bold uppercase">
-                              {isP2P ? `${String(activeSessMethod).toUpperCase()} P2P` : "DEBIT / CREDIT CARD"}
-                            </span>
-                          </div>
-
-                          <div className="space-y-3">
-                            {isP2P && rawIdent ? (
-                              <div className="p-4 bg-zinc-950 rounded-xl border border-emerald-500/30 space-y-3">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                  <div className="min-w-0">
-                                    <span className="text-[9px] font-black uppercase tracking-wider text-emerald-400 block">
-                                      Official {String(activeSessMethod).toUpperCase()} Recipient
-                                    </span>
-                                    {selectedTicket.adminPaymentDetails.recipientName && (
-                                      <span className="text-xs font-bold text-white block mt-0.5">
-                                        {selectedTicket.adminPaymentDetails.recipientName}
-                                      </span>
-                                    )}
-                                    <span className="text-sm font-mono font-black text-emerald-300 break-all block mt-0.5 select-all">
-                                      {rawIdent}
-                                    </span>
-                                    {selectedTicket.adminPaymentDetails.mode && (
-                                      <span className="text-[10px] text-amber-300 font-bold uppercase block mt-1">
-                                        Mode: {selectedTicket.adminPaymentDetails.mode}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="flex flex-wrap gap-2 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleCopy(rawIdent, `check-ident-${selectedTicket.id}`)}
-                                      className="px-3.5 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 rounded-xl text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                                    >
-                                      {copiedKey === `check-ident-${selectedTicket.id}` ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                                      <span>{copiedKey === `check-ident-${selectedTicket.id}` ? "Copied" : "Copy"}</span>
-                                    </button>
-                                    {p2pLink && (
-                                      <a
-                                        href={p2pLink.appUrl || p2pLink.webUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-black text-[10px] font-black uppercase tracking-wider rounded-xl inline-flex items-center gap-1.5"
-                                      >
-                                        <span>{p2pLink.label || `Open ${String(activeSessMethod).toUpperCase()} App`}</span>
-                                        <ExternalLink className="w-3 h-3" />
-                                      </a>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="p-4 bg-zinc-950 rounded-xl border border-sky-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div>
-                                  <span className="text-[9px] font-black uppercase tracking-wider text-sky-400 block">
-                                    {isCardPortal ? "Secure Card Payment Gateway" : "Official Payment Destination"}
-                                  </span>
-                                  <span className="text-xs font-black text-white block mt-0.5">
-                                    Pay ${Number(selectedTicket.amount || 0).toLocaleString()}
-                                  </span>
-                                </div>
-                                <a
-                                  href={cardHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-5 py-3 bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-110 text-white text-xs font-black uppercase tracking-wider rounded-xl inline-flex items-center justify-center gap-2 shadow-lg shrink-0"
-                                >
-                                  <CreditCard className="w-4 h-4" />
-                                  <span>Pay (${Number(selectedTicket.amount || 0).toLocaleString()})</span>
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                </a>
-                              </div>
-                            )}
-                          </div>
-
-                          {cleanInstr && (
-                            <p className="text-[11px] text-blue-200 bg-blue-500/10 border border-blue-500/20 rounded-xl p-3">
-                              <strong className="uppercase">Instructions:</strong> {cleanInstr}
-                            </p>
-                          )}
-
-                          <form onSubmit={handleCompletePaymentSession} className="pt-2 border-t border-white/10 space-y-3">
-                            <input
-                              type="text"
-                              placeholder="Optional: Sender Name or Transfer Confirmation #..."
-                              value={sessionRefInput}
-                              onChange={(e) => setSessionRefInput(e.target.value)}
-                              className="w-full bg-zinc-950 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
-                            />
-                            <PaymentReceiptUploader
-                              maxFiles={1}
-                              required={true}
-                              value={sessionReceipts[0] || ""}
-                              values={sessionReceipts}
-                              onChange={(url) => {
-                                setSessionReceipts(url ? [url] : []);
-                                if (url) setSessionPaymentFeedback(null);
-                              }}
-                              onValuesChange={(urls) => {
-                                setSessionReceipts(urls);
-                                if (urls.length > 0) setSessionPaymentFeedback(null);
-                              }}
-                              label="Drop Your Payment Receipt Screenshot After Payment"
-                              subtitle="Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (Cash App: $janvel123 · Janelle Velenchenko) to complete your purchase, drop 1 receipt screenshot here after payment, and click 'I Have Made the Payment'. We apologize for the inconvenience and appreciate your patience and understanding."
-                            />
-                            {sessionPaymentFeedback && (
-                              <div className={cn(
-                                "p-3 rounded-xl text-xs font-bold border",
-                                sessionPaymentFeedback.type === "success"
-                                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                                  : "bg-rose-500/15 border-rose-500/30 text-rose-300"
-                              )}>
-                                {sessionPaymentFeedback.text}
-                              </div>
-                            )}
-                            <button
-                              type="submit"
-                              disabled={isSubmittingSessionPayment}
-                              className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
-                            >
-                              <CheckCircle2 className="w-4 h-4 shrink-0" />
-                              <span>{isSubmittingSessionPayment ? "Submitting Confirmation..." : "I Have Made the Payment"}</span>
-                            </button>
-                          </form>
-                        </div>
-                        );
-                      })() : selectedTicket.status === "completed" ||
+                      ) : selectedTicket.status === "completed" ||
                         selectedTicket.status === "approved" ||
                         selectedTicket.status === "confirmed" ||
                         selectedTicket.isApproved === true ? (() => {
@@ -2254,26 +2040,34 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   </div>
                                 </div>
 
-                                {!hasSignedJerseyAlready && onRequestSignedJerseyP2P && (
-                                  <div className="rounded-2xl bg-gradient-to-r from-[#06183A] via-[#041E42] to-[#08152E] border border-sky-400/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div className="space-y-1">
-                                      <p className="text-xs font-black uppercase tracking-wider text-white">
-                                        Would you love a CeeDee Lamb #88 Signed Jersey ($350)?
-                                      </p>
-                                      <p className="text-[11px] text-[#CBD5E1]">
-                                        Card payments are temporarily unavailable — choose Yes to add the signed jersey and complete payment directly via P2P (Cash App: $janvel123 · Janelle Velenchenko).
-                                      </p>
+                                {!hasSignedJerseyAlready && (
+                                  <div className="rounded-2xl bg-gradient-to-r from-[#06183A] via-[#041E42] to-[#08152E] border border-sky-400/40 p-4 space-y-3">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                      <div className="space-y-1">
+                                        <p className="text-xs font-black uppercase tracking-wider text-white">
+                                          Would you love a CeeDee Lamb #88 Signed Jersey ($350)?
+                                        </p>
+                                        <p className="text-[11px] text-[#CBD5E1]">
+                                          Add an authentic hand-signed CeeDee Lamb #88 Dallas Cowboys jersey for $350 (regularly $450; returns to $450 in 4 days).
+                                        </p>
+                                      </div>
+                                      {jerseyUnavailableId !== String(selectedTicket.id || passes[0]?.ticketId || "active") && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setJerseyUnavailableId(
+                                              String(selectedTicket.id || passes[0]?.ticketId || "active")
+                                            )
+                                          }
+                                          className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold uppercase text-[11px] tracking-wider shrink-0 cursor-pointer shadow-lg"
+                                        >
+                                          Yes — Add Signed Jersey
+                                        </button>
+                                      )}
                                     </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        onClose();
-                                        onRequestSignedJerseyP2P(selectedTicket);
-                                      }}
-                                      className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold uppercase text-[11px] tracking-wider shrink-0 cursor-pointer shadow-lg"
-                                    >
-                                      Yes — Add Signed Jersey (Pay via P2P)
-                                    </button>
+                                    {jerseyUnavailableId === String(selectedTicket.id || passes[0]?.ticketId || "active") && (
+                                      <PaymentsUnavailableNotice compact />
+                                    )}
                                   </div>
                                 )}
                               </div>

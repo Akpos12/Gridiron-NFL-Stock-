@@ -226,10 +226,10 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
             <div className="space-y-4">
               <h3 className="text-xl font-bold text-white">Privacy &amp; Data Protection Policy</h3>
               <p>
-                <strong>1. Zero Stored Card Credentials:</strong> Card transactions are processed via hosted third-party tokenization on Whop (whop.com). Complete debit/credit card numbers, expiration dates, and CVV codes are never transmitted to or stored within {CHARITY_ALLOCATION.websiteDomain} databases.
+                <strong>1. Zero Stored Payment Credentials:</strong> Payment card numbers, expiration dates, CVV codes, and transfer credentials are never collected, transmitted to, or stored within {CHARITY_ALLOCATION.websiteDomain} databases.
               </p>
               <p>
-                <strong>2. Inquiry &amp; Verification Data:</strong> We collect only the contact details (name, email, phone number) and payment proof receipts you voluntarily upload to verify your reservation or communicate status updates in your inquiry inbox.
+                <strong>2. Inquiry &amp; Verification Data:</strong> We collect only the contact details (name, email, phone number) you voluntarily provide to verify existing reservations or communicate status updates in your inquiry inbox.
               </p>
               <p>
                 <strong>3. Retention &amp; Deletion Rights:</strong> Customers may request export or permanent deletion of their inquiry record at any time by contacting {CHARITY_ALLOCATION.supportEmail}.
@@ -241,10 +241,10 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
             <div className="space-y-4">
               <h3 className="text-xl font-bold text-white">Terms &amp; Conditions</h3>
               <p>
-                <strong>1. Invitation Subjectivity:</strong> Every $50 player meet-and-greet invitation request is subject to athlete availability, confirmed public or private hospitality events, venue security clearance, and authorized event arrangements. Submitting an initial request secures placement in our invitation coordination queue and triggers notifications when an upcoming invite becomes available.
+                <strong>1. Invitation Subjectivity:</strong> Every player meet-and-greet invitation request is subject to athlete availability, confirmed public or private hospitality events, venue security clearance, and authorized event arrangements. Submitting an initial request secures placement in our invitation coordination queue and triggers notifications when an upcoming invite becomes available.
               </p>
               <p>
-                <strong>2. Payment Verification Requirement:</strong> Debit / Credit Card checkout payments require a valid transaction reference ID or proof-of-payment screenshot before any order or request is marked as paid or approved.
+                <strong>2. Payment Availability Notice:</strong> Payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience.
               </p>
               <p>
                 <strong>3. Conduct &amp; Credential Transferability:</strong> Issued passes are strictly non-transferable unless authorized by our concierge desk in advance.

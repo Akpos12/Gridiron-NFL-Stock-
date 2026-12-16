@@ -116,15 +116,13 @@ import {
 import { AlbertoBenavidezVipTicketModal } from "./components/AlbertoBenavidezVipTicketModal";
 import { GuestMailNotifier } from "./components/common/GuestMailNotifier";
 import { CharityPage } from "./components/CharityPage";
-import { InquiryP2PPopupModal } from "./components/common/InquiryP2PPopupModal";
+import { PaymentsUnavailableNotice } from "./components/common/PaymentsUnavailableNotice";
 import { ApprovedPassWelcomeModal } from "./components/ApprovedPassWelcomeModal";
 import {
   getSavedGuestSessions,
   subscribeToAwaitingPaymentSessions,
   playGuestNotificationChime,
-  findVisitorInquiriesForP2PPopup,
   findApprovedOrdersForReturningVisitor,
-  VisitorInquiryNoticeRecord,
   PaymentSession,
   PaymentMethodType,
 } from "./services/paymentControlService";
@@ -420,152 +418,7 @@ const WalletModal = ({
               </div>
             )}
 
-            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-400/35 text-[11px] text-zinc-200 leading-relaxed">
-              <strong className="text-amber-300 uppercase tracking-wider block mb-0.5">
-                P2P Payment Option · Cash App ($janvel123 · Janelle Velenchenko)
-              </strong>
-              Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option to complete your purchase, and drop your receipt screenshot below right after payment. We apologize for the inconvenience and appreciate your patience and understanding.
-            </div>
-
-            {/* Dynamic Real-Time Payment Terminal for Deposits */}
-            <CustomerPaymentWaitingTerminal
-              key={`${depositSessionId}-cashapp`}
-              sessionId={depositSessionId}
-              selectedMethod="cashapp"
-              onSwitchToMethod={() => setDepositMethod("cashapp")}
-              amount={parseFloat(depositAmount) || 100}
-              orderReference={depositSessionId}
-              customerName={auth.currentUser?.displayName || ""}
-              customerEmail={auth.currentUser?.email || ""}
-              customerPhone=""
-              itemTitle="Account Balance Deposit"
-              itemType="deposit"
-              externalReceipts={depositReceipts}
-              onCustomerDetailsChange={({ name }) => {
-                if (name && !auth.currentUser?.displayName) {
-                  localStorage.setItem("nfl_guest_sender_name", name);
-                }
-              }}
-              onReceiptsChange={(_primary, all) => {
-                setDepositReceipts(all);
-                if (all.length > 0) setDepositError(null);
-              }}
-              onPaymentSubmitted={(ref, receipt, all) => {
-                setDepositReference(ref);
-                if (all && all.length > 0) {
-                  setDepositReceipts(all);
-                  setDepositError(null);
-                } else if (receipt) {
-                  setDepositReceipts(prev => Array.from(new Set([receipt, ...prev])));
-                  setDepositError(null);
-                }
-                if (receipt) {
-                  setDepositNotes(prev => prev ? `${prev} | Receipt: ${receipt}` : `Receipt: ${receipt}`);
-                }
-              }}
-              isConfirmingExternal={isDepositSubmitting}
-              onQuickConfirmPayment={async (ref, receipt, all) => {
-                const note = receipt ? (depositNotes.trim() ? `${depositNotes.trim()} | Receipt: ${receipt}` : `Receipt: ${receipt}`) : depositNotes.trim();
-                await executeDepositSubmit(ref, note, all);
-              }}
-            />
-
-            {/* Deposit Verification & Proof Form */}
-            <form onSubmit={handleInitiateDeposit} className="p-5 bg-zinc-950 rounded-2xl border border-white/10 space-y-4">
-              <div className="flex items-center justify-between border-b border-white/5 pb-2">
-                <span className="text-xs font-black uppercase text-white flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Confirm Cash App Deposit
-                </span>
-                <span className={`text-[9px] font-mono px-2 py-0.5 rounded font-black uppercase ${
-                  depositReceipts.length > 0
-                    ? "bg-emerald-500/10 text-emerald-400"
-                    : "bg-amber-500/10 text-amber-300"
-                }`}>
-                  {depositReceipts.length > 0 ? "Receipt Attached" : "1 Receipt Required"}
-                </span>
-              </div>
-
-              {depositError && (
-                <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 text-xs font-bold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{depositError}</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-zinc-400">
-                    Deposit Amount ($ USD) <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <input 
-                      type="number" 
-                      step="any"
-                      min="1"
-                      required
-                      value={depositAmount}
-                      onChange={(e) => setDepositAmount(e.target.value)}
-                      placeholder="e.g. 500.00"
-                      className="w-full p-3 bg-zinc-900 border border-white/10 rounded-xl text-sm font-mono text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition-colors"
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-zinc-500 font-mono">
-                      USD
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-zinc-400">
-                    Card Confirmation # / Name (Optional)
-                  </label>
-                  <input 
-                    type="text" 
-                    value={depositReference}
-                    onChange={(e) => setDepositReference(e.target.value)}
-                    placeholder="Optional confirmation # or cardholder name"
-                    className="w-full p-3 bg-zinc-900 border border-white/10 rounded-xl text-sm font-mono text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition-colors"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[9px] font-black uppercase tracking-wider text-zinc-400">
-                  Transaction Notes / Memo (Optional)
-                </label>
-                <input 
-                  type="text" 
-                  value={depositNotes}
-                  onChange={(e) => setDepositNotes(e.target.value)}
-                  placeholder="Optional memo or bank branch detail"
-                  className="w-full p-3 bg-zinc-900 border border-white/10 rounded-xl text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition-colors"
-                />
-              </div>
-
-              <div className="p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl text-[9px] text-amber-300/80 leading-relaxed font-medium">
-                <strong className="text-amber-400 uppercase font-black">Security Policy:</strong> Every new deposit starts with a <span className="underline">Pending</span> status. Balance is credited directly to your account immediately after verification by the treasury administrator (alexwtchmn@gmail.com).
-              </div>
-
-              <button
-                type="submit"
-                disabled={isDepositSubmitting}
-                className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black uppercase tracking-widest text-[10px] rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-50 active:scale-[0.99] shadow-lg shadow-emerald-500/20"
-              >
-                {isDepositSubmitting ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" /> Submitting Card Deposit...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" /> I Have Made the Payment
-                  </>
-                )}
-              </button>
-            </form>
-
-            <div className="p-4 bg-blue-600/5 border border-blue-600/20 rounded-2xl">
-              <h4 className="text-[10px] font-black uppercase text-blue-400 mb-1">Instant Institutional Liquidity Clearance</h4>
-              <p className="text-[9px] text-zinc-400 leading-relaxed font-medium">Funds sent through verified bank wire or blockchain channels are confirmed and credited with institutional speed. Keep reference numbers for instant reconciliation.</p>
-            </div>
+            <PaymentsUnavailableNotice referenceId={depositSessionId} />
           </div>
         ) : (
           <div className="space-y-6">
@@ -4229,9 +4082,6 @@ export default function App() {
   const [showJayneVipModal, setShowJayneVipModal] = useState(false);
   const [showAlbertoVipModal, setShowAlbertoVipModal] = useState(false);
   const [albertoVipInitialView, setAlbertoVipInitialView] = useState<"both" | "ticket_1" | "ticket_2" | "email">("both");
-  const [returningP2PInquiry, setReturningP2PInquiry] = useState<VisitorInquiryNoticeRecord | null>(null);
-  const [showReturningP2PPopup, setShowReturningP2PPopup] = useState(false);
-  const [checkedReturningP2PPopup, setCheckedReturningP2PPopup] = useState(false);
   const [approvedVisitorOrders, setApprovedVisitorOrders] = useState<Record<string, any>[]>([]);
   const [showApprovedPassModal, setShowApprovedPassModal] = useState(false);
   const [resetSent, setResetSent] = useState(false);
@@ -4294,7 +4144,6 @@ export default function App() {
     if (user?.email === "alexwtchmn@gmail.com") {
       setShowApprovedPassModal(false);
       setApprovedVisitorOrders([]);
-      setCheckedReturningP2PPopup(true);
       return;
     }
 
@@ -4332,41 +4181,9 @@ export default function App() {
         if (approved.length > 0 && !hasExplicitUrlModal) {
           setApprovedVisitorOrders(approved);
           setShowApprovedPassModal(true);
-          setShowReturningP2PPopup(false);
-          setCheckedReturningP2PPopup(true);
-          return;
         }
       } catch {
-        // Fallback cleanly to standard open inquiry check
-      }
-
-      if (cancelled) return;
-
-      let seenAlready = false;
-      try {
-        seenAlready = sessionStorage.getItem("nfl_p2p_inquiry_popup_seen_v1") === "1";
-      } catch {
-        seenAlready = false;
-      }
-
-      if (seenAlready) {
-        setCheckedReturningP2PPopup(true);
-        return;
-      }
-
-      try {
-        const list = await findVisitorInquiriesForP2PPopup(user?.email);
-        if (cancelled) return;
-        if (list.length > 0) {
-          setReturningP2PInquiry(list[0]);
-          setShowReturningP2PPopup(true);
-          try {
-            sessionStorage.setItem("nfl_p2p_inquiry_popup_seen_v1", "1");
-          } catch {}
-        }
-        setCheckedReturningP2PPopup(true);
-      } catch {
-        if (!cancelled) setCheckedReturningP2PPopup(true);
+        // Ignore returning lookup failure
       }
     };
 
@@ -7414,7 +7231,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Immediate Returning-Buyer Approved Pass Welcome + Ticket + Signed Jersey P2P Upsell */}
+      {/* Immediate Returning-Buyer Approved Pass Welcome + Ticket + Signed Jersey Prompt */}
       <ApprovedPassWelcomeModal
         isOpen={showApprovedPassModal && approvedVisitorOrders.length > 0}
         orders={approvedVisitorOrders}
@@ -7424,26 +7241,6 @@ export default function App() {
           setShowTicketCheckModal(true);
         }}
         onRequestSignedJerseyP2P={handleRequestSignedJerseyP2P}
-      />
-
-      {/* Returning-Inquiry Notice Pop-Up (Directs prior inquirers to P2P Payment) */}
-      <InquiryP2PPopupModal
-        isOpen={showReturningP2PPopup && Boolean(returningP2PInquiry)}
-        inquiry={returningP2PInquiry}
-        onClose={() => {
-          try {
-            sessionStorage.setItem("nfl_p2p_inquiry_popup_seen_v1", "1");
-          } catch {}
-          setShowReturningP2PPopup(false);
-        }}
-        onProceedWithP2P={(sessionId) => {
-          try {
-            sessionStorage.setItem("nfl_p2p_inquiry_popup_seen_v1", "1");
-          } catch {}
-          setShowReturningP2PPopup(false);
-          setTicketCheckInitialQuery(sessionId);
-          setShowTicketCheckModal(true);
-        }}
       />
     </div>
     </MotionConfig>

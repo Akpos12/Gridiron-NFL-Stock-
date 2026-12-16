@@ -22,6 +22,7 @@ import {
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { isCeeDeeMeetGreetRecord } from "../utils/ceedeeOrderInvalidation";
 import { cn } from "../lib/utils";
+import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
 
 interface ApprovedPassWelcomeModalProps {
@@ -44,10 +45,12 @@ export const ApprovedPassWelcomeModal: React.FC<ApprovedPassWelcomeModalProps> =
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [jerseyPromptDismissed, setJerseyPromptDismissed] = useState(false);
+  const [jerseyYesSelected, setJerseyYesSelected] = useState(false);
 
   useEffect(() => {
     setSelectedIndex(0);
     setJerseyPromptDismissed(false);
+    setJerseyYesSelected(false);
   }, [orders.length, isOpen]);
 
   useEffect(() => {
@@ -346,7 +349,6 @@ export const ApprovedPassWelcomeModal: React.FC<ApprovedPassWelcomeModalProps> =
 
           {/* Signed Jersey Follow-Up Prompt (Right after ticket & download controls) */}
           {isCeeDeeTicket &&
-            onRequestSignedJerseyP2P &&
             !/signed jersey/i.test(
               `${activeOrder.itemName || ""} ${activeOrder.experienceTitle || ""} ${activeOrder.tier || ""}`
             ) && (
@@ -358,7 +360,10 @@ export const ApprovedPassWelcomeModal: React.FC<ApprovedPassWelcomeModalProps> =
                     </p>
                     <button
                       type="button"
-                      onClick={() => setJerseyPromptDismissed(false)}
+                      onClick={() => {
+                        setJerseyPromptDismissed(false);
+                        setJerseyYesSelected(false);
+                      }}
                       className="text-xs font-bold text-sky-300 hover:text-white underline cursor-pointer"
                     >
                       Re-open Signed Jersey Offer ($350)
@@ -387,28 +392,40 @@ export const ApprovedPassWelcomeModal: React.FC<ApprovedPassWelcomeModalProps> =
                       <p className="text-xs text-[#CBD5E1] leading-relaxed">
                         Add an authentic <strong className="text-white">CeeDee Lamb #88 Signed Cowboys Jersey</strong> to your December 26th AT&amp;T Stadium Meet &amp; Greet for{" "}
                         <strong className="text-emerald-300">$350</strong>{" "}
-                        <span className="line-through text-zinc-400">$450</span> (returns to $450 in 4 days). Card payments are temporarily unavailable, so choosing <strong className="text-white">Yes</strong> directs you straight to our{" "}
-                        <strong className="text-emerald-300">P2P payment option (Cash App: $janvel123 · Janelle Velenchenko)</strong> where you can drop your receipt after payment.
+                        <span className="line-through text-zinc-400">$450</span> (returns to $450 in 4 days).
                       </p>
 
-                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => onRequestSignedJerseyP2P(activeOrder)}
-                          className="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:brightness-110 text-black font-extrabold uppercase text-xs tracking-wider inline-flex items-center gap-2 shadow-lg cursor-pointer"
-                        >
-                          <span>Yes — I&apos;d Love a Signed Jersey (Pay via P2P)</span>
-                          <ArrowRight className="w-4 h-4" />
-                        </button>
+                      {jerseyYesSelected ? (
+                        <div className="space-y-2.5 pt-1 text-left">
+                          <PaymentsUnavailableNotice compact />
+                          <button
+                            type="button"
+                            onClick={() => setJerseyYesSelected(false)}
+                            className="text-xs font-bold text-zinc-400 hover:text-white underline cursor-pointer"
+                          >
+                            Close notice
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setJerseyYesSelected(true)}
+                            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:brightness-110 text-black font-extrabold uppercase text-xs tracking-wider inline-flex items-center gap-2 shadow-lg cursor-pointer"
+                          >
+                            <span>Yes — I&apos;d Love a Signed Jersey</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={() => setJerseyPromptDismissed(true)}
-                          className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-300 hover:text-white font-bold uppercase text-xs tracking-wider cursor-pointer"
-                        >
-                          No Thanks
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            onClick={() => setJerseyPromptDismissed(true)}
+                            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-300 hover:text-white font-bold uppercase text-xs tracking-wider cursor-pointer"
+                          >
+                            No Thanks
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

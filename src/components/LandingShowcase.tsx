@@ -18,6 +18,7 @@ import {
   getSavedGuestSessions,
   PaymentMethodType,
   PaymentSession,
+  PAYMENTS_UNAVAILABLE_NOTICE,
   SAVED_SESSIONS_EVENT,
 } from "../services/paymentControlService";
 
@@ -276,7 +277,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
       .replace(/^Player Inquiry:\s*/i, "")
       .replace(/\s*\([A-Z]{2,3}\)\s*$/i, "")
       .trim();
-    const resolvedP2P: PaymentMethodType = "cashapp";
+    const resumeMethod: PaymentMethodType = "cashapp";
     onOpenPlayerInquiry({
       playerName: cleanedPlayer || inquiryPlayer.trim() || undefined,
       teamId: inquiryTeamId,
@@ -286,7 +287,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
       messagingDetails: s.customerPhone || inquiryHandle.trim() || undefined,
       skipToPayment: true,
       resumeSessionId: s.id,
-      resumePaymentMethod: resolvedP2P,
+      resumePaymentMethod: resumeMethod,
       initialMode: "new",
     });
   };
@@ -541,8 +542,8 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
         >
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 border-y border-white/[0.08] text-[15px] leading-[1.6] font-normal text-[#94A3B8]">
-            <span className="text-white font-semibold">
-              Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (Cash App: $janvel123 · Janelle Velenchenko) to complete your purchase and drop your receipt after payment. We apologize for the inconvenience and appreciate your patience and understanding.
+            <span className="text-amber-300 font-semibold">
+              {PAYMENTS_UNAVAILABLE_NOTICE}
             </span>
             <span>Off-field, club level. Game ticket not included.</span>
             <span>Full refund if the event does not happen.</span>
@@ -1026,7 +1027,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     {/* Primary Meet & Greet CTA Button */}
                     {isQuickPublicCeeDee ? (
                       <button type="submit" className={TIER_BTN_CLASS}>
-                        <span>Take a spot – $100 (Pay via P2P)</span>
+                        <span>Take a spot – $100</span>
                         <ArrowRight className="w-4 h-4 shrink-0" />
                       </button>
                     ) : (
@@ -1316,7 +1317,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#94A3B8] shrink-0 mt-1" />
-              <span>Card payments use hosted tokenization and never store raw card numbers or CVV codes.</span>
+              <span>{PAYMENTS_UNAVAILABLE_NOTICE}</span>
             </li>
           </ul>
 

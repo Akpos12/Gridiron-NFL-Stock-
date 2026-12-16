@@ -43,6 +43,7 @@ import { cn, formatCurrency } from "../lib/utils";
 import { NFLImage } from "../utils/nflImages";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
+import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import { PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
@@ -1516,8 +1517,8 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                     ))}
                     <div className="pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-1 text-[11px]">
                       <span className="text-zinc-400">Req: Valid Photo ID · Age 18+ / Adult Supervision</span>
-                      <span className="text-emerald-400 font-mono truncate">
-                        {isMeetGreetInquiryOnly ? "Enquiry Only · Priced by Player" : "Debit / Credit Card Checkout"}
+                      <span className="text-amber-300 font-mono truncate">
+                        {isMeetGreetInquiryOnly ? "Enquiry Only · Priced by Player" : "Payments Temporarily Paused"}
                       </span>
                     </div>
                   </div>
@@ -2597,133 +2598,20 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         </div>
                       </div>
 
-                      {/* STEP 2: VENDOR CASH APP ONLY */}
+                      {/* STEP 2: PAYMENTS UNAVAILABLE NOTICE */}
                       <div className="space-y-4 pt-2">
-                        <div className="flex items-center justify-between flex-wrap gap-2">
-                          <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-300 flex items-center gap-1.5">
-                            <Wallet className="w-4 h-4 text-emerald-400" />
-                            2. Vendor Cash App Payment ($janvel123)
-                          </h4>
-                          <span className="text-[9px] font-black uppercase text-emerald-400 flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3" /> Cards Down · Vendor Active
-                          </span>
-                        </div>
-
-                        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-zinc-200 leading-relaxed">
-                          Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase, and drop your receipt screenshot below right after payment. We apologize for the inconvenience and appreciate your patience and understanding.
-                        </div>
-
-                        {/* Payment Channel Details Box */}
-                        <div className="space-y-3">
-                          <CustomerPaymentWaitingTerminal
-                            key={`${checkoutSessionId}-cashapp`}
-                            sessionId={checkoutSessionId}
-                            selectedMethod="cashapp"
-                            onSwitchToMethod={() => setPaymentTab("cashapp")}
-                            amount={finalInvoiceTotal}
-                            orderReference={checkoutSessionId}
-                            customerName={senderName}
-                            customerEmail={buyerEmail}
-                            customerPhone={buyerPhone}
-                            itemTitle={selectedExp.title}
-                            itemType="experience"
-                            hideReceiptSection={true}
-                            externalReceipts={receiptImageUrls.length > 0 ? receiptImageUrls : receiptImageUrl ? [receiptImageUrl] : []}
-                            onReferenceChange={(ref) => setPaymentRef(ref)}
-                            onCustomerDetailsChange={({ name, email, phone }) => {
-                              if (name) setSenderName(name);
-                              if (email) setBuyerEmail(email);
-                              if (phone) setBuyerPhone(phone);
-                            }}
-                            onReceiptsChange={(primary, all) => {
-                              setReceiptImageUrl(primary);
-                              setReceiptImageUrls(all);
-                              if (all.length > 0) setBookingError("");
-                            }}
-                            onPaymentSubmitted={(ref, receipt, all) => {
-                              if (ref) setPaymentRef(ref);
-                              if (all && all.length > 0) {
-                                setReceiptImageUrl(all[0]);
-                                setReceiptImageUrls(all);
-                                setBookingError("");
-                              } else if (receipt) {
-                                setReceiptImageUrl(receipt);
-                                setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
-                                setBookingError("");
-                              }
-                            }}
-                            isConfirmingExternal={isSubmittingBooking}
-                            onReceiptPromptRequired={() => setShowReceiptPrompt(true)}
-                            onQuickConfirmPayment={async (ref, _receipt, all) => {
-                              await executeExperienceConfirm({ ref, receipts: all });
-                            }}
-                          />
-                        </div>
-
-                        <div className="pt-1">
-                          <PaymentReceiptUploader
-                            required={true}
-                            maxFiles={1}
-                            label="Drop Your Payment Receipt Here After Payment"
-                            subtitle="Send to Cash App $janvel123 (Janelle Velenchenko), then upload your receipt screenshot below."
-                            value={receiptImageUrl}
-                            values={receiptImageUrls}
-                            onChange={(dataUrl) => {
-                              setReceiptImageUrl(dataUrl);
-                              if (!dataUrl) setReceiptImageUrls([]);
-                              else setBookingError("");
-                            }}
-                            onValuesChange={(dataUrls) => {
-                              setReceiptImageUrls(dataUrls);
-                              setReceiptImageUrl(dataUrls[0] || "");
-                              if (dataUrls.length > 0) setBookingError("");
-                            }}
-                          />
-                        </div>
-
-                        {paymentTab !== "card" && !hasRequiredExperienceFields && !isSubmittingBooking && (
-                          <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
-                            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                            <span>Complete all required buyer details above before confirming.</span>
-                          </div>
-                        )}
-
-                        {bookingError && (
-                          <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-xs font-medium">
-                            {bookingError}
-                          </div>
-                        )}
+                        <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
                       </div>
 
-                      {/* Booking payment CTA */}
-                      {paymentTab !== "card" && (
-                        <div className="pt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-                          <button
-                            type="button"
-                            onClick={() => setBookingStep("details")}
-                            className="px-6 py-4 bg-zinc-900 border border-white/5 text-zinc-400 hover:text-white rounded-2xl text-[10px] uppercase font-black tracking-widest cursor-pointer"
-                          >
-                            Adjust Plan
-                          </button>
-                          <button
-                            type="submit"
-                            disabled={!canSubmitExperienceBooking}
-                            className="flex-1 px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-black disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-emerald-500/20"
-                          >
-                            {isSubmittingBooking ? (
-                              <>
-                                <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                                CONFIRMING PAYMENT...
-                              </>
-                            ) : (
-                              <>
-                                <CheckCircle2 className="w-4 h-4 text-black" />
-                                I HAVE MADE THE PAYMENT — CONFIRM BOOKING
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      )}
+                      <div className="pt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                        <button
+                          type="button"
+                          onClick={() => setBookingStep("details")}
+                          className="px-6 py-4 bg-zinc-900 border border-white/5 text-zinc-300 hover:text-white rounded-2xl text-[10px] uppercase font-black tracking-widest cursor-pointer"
+                        >
+                          Adjust Plan
+                        </button>
+                      </div>
                     </form>
                     );
                   }
@@ -2970,133 +2858,20 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       </div>
                     </div>
 
-                    {/* STEP 2: VENDOR CASH APP ONLY */}
+                    {/* STEP 2: PAYMENTS UNAVAILABLE NOTICE */}
                     <div className="space-y-4 pt-2">
-                      <div className="flex items-center justify-between flex-wrap gap-2">
-                        <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-300 flex items-center gap-1.5">
-                          <Wallet className="w-4 h-4 text-emerald-400" />
-                          2. Vendor Cash App Payment ($janvel123)
-                        </h4>
-                        <span className="text-[9px] font-black uppercase text-emerald-400 flex items-center gap-1">
-                          <ShieldCheck className="w-3 h-3" /> Cards Down · Vendor Active
-                        </span>
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-zinc-200 leading-relaxed">
-                        Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase, and drop your receipt screenshot below right after payment. We apologize for the inconvenience and appreciate your patience and understanding.
-                      </div>
-
-                      {/* Payment Channel Details Box */}
-                      <div className="space-y-3">
-                        <CustomerPaymentWaitingTerminal
-                          key={`${checkoutSessionId}-cashapp`}
-                          sessionId={checkoutSessionId}
-                          selectedMethod="cashapp"
-                          onSwitchToMethod={() => setPaymentTab("cashapp")}
-                          amount={finalInvoiceTotal}
-                          orderReference={checkoutSessionId}
-                          customerName={senderName}
-                          customerEmail={buyerEmail}
-                          customerPhone={buyerPhone}
-                          itemTitle={selectedExp.title}
-                          itemType="experience"
-                          hideReceiptSection={true}
-                          externalReceipts={receiptImageUrls.length > 0 ? receiptImageUrls : receiptImageUrl ? [receiptImageUrl] : []}
-                          onReferenceChange={(ref) => setPaymentRef(ref)}
-                          onCustomerDetailsChange={({ name, email, phone }) => {
-                            if (name) setSenderName(name);
-                            if (email) setBuyerEmail(email);
-                            if (phone) setBuyerPhone(phone);
-                          }}
-                          onReceiptsChange={(primary, all) => {
-                            setReceiptImageUrl(primary);
-                            setReceiptImageUrls(all);
-                            if (all.length > 0) setBookingError("");
-                          }}
-                          onPaymentSubmitted={(ref, receipt, all) => {
-                            if (ref) setPaymentRef(ref);
-                            if (all && all.length > 0) {
-                              setReceiptImageUrl(all[0]);
-                              setReceiptImageUrls(all);
-                              setBookingError("");
-                            } else if (receipt) {
-                              setReceiptImageUrl(receipt);
-                              setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
-                              setBookingError("");
-                            }
-                          }}
-                          isConfirmingExternal={isSubmittingBooking}
-                          onReceiptPromptRequired={() => setShowReceiptPrompt(true)}
-                          onQuickConfirmPayment={async (ref, _receipt, all) => {
-                            await executeExperienceConfirm({ ref, receipts: all });
-                          }}
-                        />
-                      </div>
-
-                      <div className="pt-1">
-                        <PaymentReceiptUploader
-                          required={true}
-                          maxFiles={1}
-                          value={receiptImageUrl}
-                          values={receiptImageUrls}
-                          onChange={(dataUrl) => {
-                            setReceiptImageUrl(dataUrl);
-                            if (!dataUrl) setReceiptImageUrls([]);
-                            else setBookingError("");
-                          }}
-                          onValuesChange={(dataUrls) => {
-                            setReceiptImageUrls(dataUrls);
-                            setReceiptImageUrl(dataUrls[0] || "");
-                            if (dataUrls.length > 0) setBookingError("");
-                          }}
-                          label="Drop Your Payment Receipt Here After Payment"
-                          description="Send to Cash App $janvel123 (Janelle Velenchenko), then upload your receipt screenshot below."
-                        />
-                      </div>
-
-                      {!hasRequiredExperienceFields && !isSubmittingBooking && (
-                        <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-300 text-[11px] flex items-center gap-2">
-                          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span>Complete all required buyer details above before confirming.</span>
-                        </div>
-                      )}
-
-                      {bookingError && (
-                        <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-xs font-medium">
-                          {bookingError}
-                        </div>
-                      )}
+                      <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
                     </div>
 
-                    {/* Booking payment CTA */}
-                    {paymentTab !== "card" && (
-                      <div className="pt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-                        <button
-                          type="button"
-                          onClick={() => setBookingStep("details")}
-                          className="px-6 py-4 bg-zinc-900 border border-white/5 text-zinc-400 hover:text-white rounded-2xl text-[10px] uppercase font-black tracking-widest cursor-pointer"
-                        >
-                          Adjust Details
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={!canSubmitExperienceBooking}
-                          className="flex-1 px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-black disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-emerald-500/20"
-                        >
-                          {isSubmittingBooking ? (
-                            <>
-                              <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                              CONFIRMING PAYMENT...
-                            </>
-                          ) : (
-                            <>
-                              <CheckCircle2 className="w-4 h-4 text-black" />
-                              I HAVE MADE THE PAYMENT — CONFIRM BOOKING
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    )}
+                    <div className="pt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setBookingStep("details")}
+                        className="px-6 py-4 bg-zinc-900 border border-white/5 text-zinc-300 hover:text-white rounded-2xl text-[10px] uppercase font-black tracking-widest cursor-pointer"
+                      >
+                        ← Back to Details
+                      </button>
+                    </div>
                   </form>
                   );
                 })()}

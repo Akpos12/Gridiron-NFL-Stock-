@@ -22,6 +22,7 @@ import { db, auth, safeSetDoc } from "../lib/firebase";
 import { cn } from "../lib/utils";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
+import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import {
   createOrUpdatePaymentSession,
   submitCustomerPayment,
@@ -666,118 +667,10 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                   </div>
                 </div>
 
-                {/* Vendor Cash App Only Banner */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <label className="block text-[9px] font-black uppercase tracking-wider text-zinc-400">
-                      Active Vendor Payment Method
-                    </label>
-                    <span className="text-[9px] font-mono font-bold text-emerald-400">
-                      CARDS DOWN · CASH APP ONLY ($janvel123)
-                    </span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-[11px] text-zinc-200 leading-relaxed">
-                    Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase, and drop your receipt below after sending. We apologize for the inconvenience and appreciate your patience and understanding.
-                  </div>
+                {/* Payments Temporarily Unavailable Notice */}
+                <div className="space-y-4 pt-2">
+                  <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
                 </div>
-
-                {/* Payment Method Execution */}
-                <form onSubmit={handleProcessCheckout} className="space-y-4 pt-2">
-                  {cardError && (
-                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span>{cardError}</span>
-                    </div>
-                  )}
-
-                  <div className="space-y-4">
-                    <CustomerPaymentWaitingTerminal
-                      key={`${checkoutSessionId}-cashapp`}
-                      sessionId={checkoutSessionId}
-                      selectedMethod="cashapp"
-                      onSwitchToMethod={() => setPaymentTab("cashapp")}
-                      amount={amountDue}
-                      orderReference={checkoutSessionId}
-                      customerName={customerName}
-                      customerEmail={customerEmail}
-                      customerPhone={customerPhone}
-                      itemTitle={`Jaylen Waddle VIP Fan Card (${selectedPlan === "full" ? "Full $1,000" : "$350 Deposit"})`}
-                      itemType="experience"
-                      hideReceiptSection={true}
-                      externalReceipts={receiptImages}
-                      onReferenceChange={(ref) => setPaymentRef(ref)}
-                      onCustomerDetailsChange={({ name, email, phone }) => {
-                        if (name) setCustomerName(name);
-                        if (email) setCustomerEmail(email);
-                        if (phone) setCustomerPhone(phone);
-                      }}
-                      onReceiptsChange={(_primary, all) => {
-                        setReceiptImages(all);
-                        if (all.length > 0) setCardError(null);
-                      }}
-                      onPaymentSubmitted={(ref, receipt, all) => {
-                        if (ref) setPaymentRef(ref);
-                        if (all && all.length > 0) {
-                          setReceiptImages(all);
-                          setCardError(null);
-                        } else if (receipt) {
-                          setReceiptImages((prev) => Array.from(new Set([receipt, ...prev])));
-                          setCardError(null);
-                        }
-                      }}
-                      isConfirmingExternal={isProcessingPayment}
-                      onQuickConfirmPayment={async (ref, _receipt, all) => {
-                        await executeVipCheckout({ ref, receipts: all });
-                      }}
-                    />
-
-                    <PaymentReceiptUploader
-                      maxFiles={1}
-                      value={receiptImages[0] || ""}
-                      values={receiptImages}
-                      onValuesChange={(urls) => {
-                        setReceiptImages(urls);
-                        if (urls.length > 0) setCardError(null);
-                      }}
-                      label="Required: Attach Payment Receipt Screenshot"
-                      required={true}
-                      subtitle="Upload 1 screenshot or photo of your completed payment receipt before clicking 'I Have Made the Payment'."
-                    />
-                  </div>
-
-                  {paymentTab !== "card" && (
-                    <>
-                      <div className="p-3.5 rounded-xl bg-zinc-900/90 border border-white/10 flex items-center justify-between text-xs">
-                        <div>
-                          <span className="text-zinc-400 font-bold block">Total Due:</span>
-                        </div>
-                        <div className="text-right">
-                          <span className="font-mono text-emerald-400 font-black text-sm">
-                            ${amountDue.toLocaleString()}.00 USD{selectedPlan === "installment" ? " (Deposit)" : ""}
-                          </span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={isProcessingPayment}
-                        className="w-full py-4 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black uppercase text-xs tracking-wider rounded-xl shadow-xl cursor-pointer transition-all flex items-center justify-center gap-2"
-                      >
-                        {isProcessingPayment ? (
-                          <>
-                            <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                            <span>Confirming Card Payment...</span>
-                          </>
-                        ) : (
-                          <>
-                            <CheckCircle2 className="w-4 h-4 text-black" />
-                            <span>I Have Made the Payment — Confirm VIP Pass</span>
-                          </>
-                        )}
-                      </button>
-                    </>
-                  )}
-                </form>
               </>
             )}
 

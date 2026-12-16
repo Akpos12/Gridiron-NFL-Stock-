@@ -1,20 +1,8 @@
-import React, { useState } from "react";
+import React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import {
-  X,
-  ShieldCheck,
-  ArrowRight,
-  Sparkles,
-  Loader2,
-} from "lucide-react";
-import {
-  VisitorInquiryNoticeRecord,
-  createOrUpdatePaymentSession,
-  dispatchPaymentDetailsToSession,
-  buildAdminDetailsFromPresets,
-  getControlRoomPaymentPresets,
-  upsertSavedGuestSession,
-} from "../../services/paymentControlService";
+import { X } from "lucide-react";
+import { VisitorInquiryNoticeRecord } from "../../services/paymentControlService";
+import { PaymentsUnavailableNotice } from "./PaymentsUnavailableNotice";
 
 interface InquiryP2PPopupModalProps {
   isOpen: boolean;
@@ -27,57 +15,8 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
   isOpen,
   inquiry,
   onClose,
-  onProceedWithP2P,
 }) => {
-  const [isSyncing, setIsSyncing] = useState(false);
-
   if (!isOpen || !inquiry) return null;
-
-  const baseAmt = Math.max(0, Number(inquiry.amount) || 100);
-  const displayAmt = baseAmt === 97 || baseAmt === 95 ? 100 : baseAmt;
-
-  const handleSyncAndProceed = async () => {
-    if (isSyncing) return;
-    setIsSyncing(true);
-    try {
-      const presets = await getControlRoomPaymentPresets().catch(() => null);
-      await createOrUpdatePaymentSession({
-        id: inquiry.id,
-        orderId: inquiry.orderId || inquiry.id,
-        customerName: inquiry.customerName || "Valued Guest",
-        customerEmail: inquiry.customerEmail || "",
-        customerPhone: "",
-        itemType: "experience",
-        itemTitle: inquiry.itemTitle || "Meet & Greet Inquiry",
-        amount: displayAmt,
-        paymentMethod: "cashapp",
-      });
-
-      const details = buildAdminDetailsFromPresets("cashapp", presets, displayAmt, inquiry.itemTitle);
-      if (details) {
-        await dispatchPaymentDetailsToSession(inquiry.id, details).catch(() => {});
-      }
-
-      upsertSavedGuestSession({
-        id: inquiry.id,
-        orderId: inquiry.orderId || inquiry.id,
-        customerName: inquiry.customerName || "Valued Guest",
-        customerEmail: inquiry.customerEmail || "",
-        paymentMethod: "cashapp",
-        itemTitle: inquiry.itemTitle || "Meet & Greet Inquiry",
-        amount: displayAmt,
-        status: details ? "details_provided" : "awaiting_admin_details",
-        updatedAt: Date.now(),
-      });
-
-      onProceedWithP2P(inquiry.id, "cashapp");
-    } catch (err) {
-      console.warn("Failed to sync inquiry for Cash App checkout:", err);
-      onProceedWithP2P(inquiry.id, "cashapp");
-    } finally {
-      setIsSyncing(false);
-    }
-  };
 
   return (
     <AnimatePresence>
@@ -85,7 +24,6 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
         className="fixed inset-0 z-[195] flex items-center justify-center p-3 sm:p-5 bg-[#02050D]/88 backdrop-blur-md overflow-y-auto"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="returning-inquiry-card-title"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -94,86 +32,22 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
           initial={{ opacity: 0, scale: 0.94, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 10 }}
-          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-xl my-auto rounded-[1.75rem] border border-sky-400/35 bg-[#040B1A] text-white shadow-[0_32px_90px_-15px_rgba(0,53,148,0.65)] overflow-hidden"
+          className="relative w-full max-w-xl my-auto rounded-[1.75rem] border border-amber-400/35 bg-[#040B1A] text-white shadow-2xl overflow-hidden p-5 sm:p-7 space-y-4"
         >
-          <div className="h-1.5 w-full bg-gradient-to-r from-emerald-400 via-sky-400 to-[#003594]" />
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Cash App payment notice"
-            className="absolute top-4 right-4 z-30 w-9 h-9 rounded-full bg-[#09152E] hover:bg-[#13244A] border border-white/15 flex items-center justify-center text-zinc-300 hover:text-white transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-
-          <div className="p-5 sm:p-7 space-y-5">
-            {/* Header */}
-            <div className="space-y-2 pr-8">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-black uppercase tracking-[0.16em] text-emerald-300">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Vendor Cash App Only</span>
-              </div>
-
-              <h2
-                id="returning-inquiry-card-title"
-                className="font-display font-black uppercase tracking-tight text-white text-xl sm:text-2xl leading-tight"
-              >
-                Complete Your Reservation via Cash App
-              </h2>
-
-              <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
-                Welcome back{inquiry.customerName && inquiry.customerName !== "Valued Guest" ? `, ${inquiry.customerName}` : ""}! Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase for{" "}
-                <strong className="text-white">{inquiry.itemTitle}</strong>{" "}
-                <span className="font-mono text-[11px] text-sky-300">({inquiry.id})</span>, and drop your receipt right after payment. We apologize for the inconvenience and appreciate your patience and understanding.
-              </p>
-            </div>
-
-            {/* Amount Summary Strip */}
-            <div className="rounded-2xl bg-[#07142E] border border-emerald-400/35 px-4 py-3.5 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 block">
-                  Official Cash App Recipient
-                </span>
-                <span className="text-xs font-mono font-bold text-white">
-                  $janvel123 · Janelle Velenchenko
-                </span>
-              </div>
-              <div className="text-right shrink-0">
-                <span className="font-mono font-black text-xl text-emerald-400 tabular-nums">
-                  ${displayAmt.toFixed(2)} USD
-                </span>
-              </div>
-            </div>
-
-            {/* Action CTA */}
-            <div className="space-y-3 pt-1">
-              <button
-                type="button"
-                disabled={isSyncing}
-                onClick={() => void handleSyncAndProceed()}
-                className="w-full min-h-[52px] px-5 py-3.5 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 hover:brightness-110 text-[#040B1A] font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-500/25 cursor-pointer"
-              >
-                {isSyncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4 shrink-0" />}
-                <span>Pay with Cash App $janvel123 (${displayAmt.toFixed(2)})</span>
-              </button>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 pt-1 text-[11px] text-zinc-400">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Drop payment receipt screenshot after sending</span>
-              </span>
-              <button
-                type="button"
-                onClick={onClose}
-                className="font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0"
-              >
-                Dismiss
-              </button>
-            </div>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display font-black uppercase tracking-tight text-white text-lg sm:text-xl">
+              Payment Status Update
+            </h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close payment notice"
+              className="w-9 h-9 rounded-full bg-[#09152E] hover:bg-[#13244A] border border-white/15 flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
+          <PaymentsUnavailableNotice referenceId={inquiry.id} />
         </motion.div>
       </div>
     </AnimatePresence>

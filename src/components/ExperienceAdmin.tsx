@@ -273,8 +273,7 @@ export const ExperienceAdmin: React.FC = () => {
           "Official Empower Field at Mile High sideline access credential",
           "Private experience date will be announced after confirmation",
           "Digital Platinum ticket card issued upon purchase",
-          "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), or 3 Payments ($800 × 3)",
-          "Debit / Credit Card checkout supported with instant digital card verification"
+          "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), or 3 Payments ($800 × 3)"
         ],
         rating: 5.0,
         reviewsCount: 39,
@@ -312,8 +311,7 @@ export const ExperienceAdmin: React.FC = () => {
           "Direct scheduling coordination with Bo Nix's media concierge & show producers",
           "Official promotional license to use Bo Nix name & likeness for episode marketing",
           "Pre-show soundcheck & producer topic alignment window",
-          "VIP Tier option includes extended 60-min broadcast and co-branded sponsor shoutout",
-          "Secure Debit / Credit Card checkout (Visa, Mastercard & American Express accepted)"
+          "VIP Tier option includes extended 60-min broadcast and co-branded sponsor shoutout"
         ],
         rating: 5.0,
         reviewsCount: 31,
@@ -522,8 +520,7 @@ export const ExperienceAdmin: React.FC = () => {
               "Official Empower Field at Mile High sideline access credential",
               "Private experience date will be announced after confirmation",
               "Digital Platinum ticket card issued upon purchase",
-              "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), or 3 Payments ($800 × 3)",
-              "Debit / Credit Card checkout supported with instant digital card verification"
+              "Flexible installment options: Pay in Full ($2,000), 2 Payments ($1,100 × 2), or 3 Payments ($800 × 3)"
             ],
             rating: 5.0,
             reviewsCount: 39,
@@ -1023,8 +1020,7 @@ export const ExperienceAdmin: React.FC = () => {
             "Direct scheduling coordination with Bo Nix's media concierge & show producers",
             "Official promotional license to use Bo Nix name & likeness for episode marketing",
             "Pre-show soundcheck & producer topic alignment window",
-            "VIP Tier option includes extended 60-min broadcast and co-branded sponsor shoutout",
-            "Secure Debit / Credit Card checkout (Visa, Mastercard & American Express accepted)"
+            "VIP Tier option includes extended 60-min broadcast and co-branded sponsor shoutout"
           ],
           rating: 5.0,
           reviewsCount: 31

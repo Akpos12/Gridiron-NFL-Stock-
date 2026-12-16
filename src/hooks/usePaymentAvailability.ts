@@ -2,9 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ControlRoomPaymentPresets,
   PaymentMethodType,
-  buildOnrampCheckoutUrl,
   fetchPaymentGatewayStatus,
-  getConfiguredZeroKycMethods,
   mergeDefaultControlRoomPresets,
   subscribeToControlRoomPaymentPresets,
 } from "../services/paymentControlService";
@@ -65,32 +63,27 @@ export function usePaymentAvailability(options?: { hideCashApp?: boolean }): Pay
     };
   }, []);
 
-  const cardLinkConfigured = Boolean(presets?.cardPaymentLink?.trim());
+  const cardLinkConfigured = false;
   const cardAllowed = false;
 
-  const hasUsdcPreset = Boolean(presets?.usdcAddress?.trim());
-  const hasBtcpayPreset = Boolean(presets?.btcpayUrl?.trim());
-  const hasCryptoPreset = hasUsdcPreset || hasBtcpayPreset || Boolean(presets?.btcAddress?.trim());
+  const hasUsdcPreset = false;
+  const hasBtcpayPreset = false;
+  const hasCryptoPreset = false;
   const hasOnrampReady = false;
   const hasZellePreset = false;
   const hasPaypalPreset = false;
-  const hasCashAppPreset = true;
+  const hasCashAppPreset = false;
   const hasVenmoPreset = false;
   const hasBankPreset = false;
 
-  const hideCashApp = Boolean(options?.hideCashApp);
-
-  const configuredZeroKycMethods = useMemo(
-    () => getConfiguredZeroKycMethods(presets, { hideCashApp }),
-    [presets, hideCashApp]
-  );
+  const configuredZeroKycMethods = useMemo<PaymentMethodType[]>(() => [], []);
 
   const getPreferredDefaultMethod = useCallback(
     (_prefs?: {
       hideCashApp?: boolean;
       allowSlotHold?: boolean;
     }): PaymentMethodType | "slot_hold" => {
-      return "cashapp";
+      return "card";
     },
     []
   );

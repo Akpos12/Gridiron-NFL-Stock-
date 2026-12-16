@@ -19,8 +19,8 @@ const SUPPORT_FAQS: FAQItem[] = [
     a: "If a meet-and-greet enquiry cannot be scheduled within 60 days of payment verification — or if an administrator declines your request — you may request a full refund to your original payment method. Please allow 5–7 business days for processing."
   },
   {
-    q: "How are card payments protected?",
-    a: "All card payments are processed through Whop via an encrypted hosted checkout on whop.com. Card details are tokenized off-site and are never stored on this site or our servers."
+    q: "Are payments currently available?",
+    a: "Payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience."
   },
   {
     q: "Does my ticket include a game?",

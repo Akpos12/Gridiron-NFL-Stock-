@@ -141,14 +141,15 @@ export interface ControlRoomPaymentPresets {
   updatedAt?: number;
 }
 
-export const DEFAULT_VULTA_CARD_URL = "https://whop.com/nfl-gridiron-f572/ceedee-lamb-meet-greet-at-t-stadium-dec-26/";
-export const WHOP_50_ENQUIRY_URL = "https://whop.com/nfl-gridiron-f572/50-enquiry-fee/";
-export const CUSTOMER_CARD_LABEL = "Debit / Credit Card";
+export const PAYMENTS_UNAVAILABLE_NOTICE =
+  "Payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience.";
+export const DEFAULT_VULTA_CARD_URL = "";
+export const WHOP_50_ENQUIRY_URL = "";
+export const CUSTOMER_CARD_LABEL = "Payments Unavailable";
 export const DEFAULT_ZELLE_EMAIL = "";
-export const DEFAULT_CASHAPP_TAG = "$janvel123";
-export const DEFAULT_CASHAPP_NAME = "Janelle Velenchenko";
-export const CASHAPP_HIGH_DEMAND_NOTICE =
-  "Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (Cash App: $janvel123 · Janelle Velenchenko) to complete your purchase and drop your payment receipt right after payment. We apologize for the inconvenience and appreciate your patience and understanding.";
+export const DEFAULT_CASHAPP_TAG = "";
+export const DEFAULT_CASHAPP_NAME = "";
+export const CASHAPP_HIGH_DEMAND_NOTICE = PAYMENTS_UNAVAILABLE_NOTICE;
 export const P2P_DISCOUNT_PERCENT = 0;
 export const CRYPTO_DISCOUNT_PERCENT = 0;
 
@@ -163,8 +164,8 @@ export function isEnquiryFeePurchase(amountUsd?: number | null, itemTitle?: stri
   );
 }
 
-export function getCardCheckoutFallbackUrl(amountUsd?: number | null, itemTitle?: string | null): string {
-  return isEnquiryFeePurchase(amountUsd, itemTitle) ? WHOP_50_ENQUIRY_URL : DEFAULT_VULTA_CARD_URL;
+export function getCardCheckoutFallbackUrl(_amountUsd?: number | null, _itemTitle?: string | null): string {
+  return "";
 }
 
 export function isP2PMethod(method?: string | null): boolean {
@@ -172,57 +173,45 @@ export function isP2PMethod(method?: string | null): boolean {
   return m === "zelle" || m === "cashapp" || m === "venmo" || m === "paypal" || m === "bank";
 }
 
-export function sanitizeLegacyCardUrl(rawUrl?: string | null): string {
-  const clean = (rawUrl || "").trim();
-  if (!clean || /1pay\.cx|vulta\.one|ramp\.network|rampnetwork\.com|transak\.com|moonpay\.com/i.test(clean)) {
-    return DEFAULT_VULTA_CARD_URL;
-  }
-  return clean;
+export function sanitizeLegacyCardUrl(_rawUrl?: string | null): string {
+  return "";
 }
 
 export function mergeDefaultControlRoomPresets(
   raw?: Partial<ControlRoomPaymentPresets> | null
 ): ControlRoomPaymentPresets {
   const base = raw || {};
-  const resolvedUrl = sanitizeLegacyCardUrl(base.onrampCustomUrl);
-  const migratedJanvel = base.cashappOnlyJanvelV1Applied === true;
   return {
     ...base,
     id: base.id || "master_payment_channels",
-    zelleEmail: migratedJanvel ? (base.zelleEmail || "").trim() : "",
-    zelleName: migratedJanvel ? (base.zelleName || "").trim() : "",
-    cashappTag: migratedJanvel
-      ? (base.cashappTag || DEFAULT_CASHAPP_TAG).trim()
-      : DEFAULT_CASHAPP_TAG,
-    cashappName: migratedJanvel
-      ? (base.cashappName || DEFAULT_CASHAPP_NAME).trim()
-      : DEFAULT_CASHAPP_NAME,
-    venmoHandle: migratedJanvel ? (base.venmoHandle || "").trim() : "",
-    venmoName: migratedJanvel ? (base.venmoName || "").trim() : "",
-    paypalEmail: migratedJanvel ? (base.paypalEmail || "").trim() : "",
-    paypalName: migratedJanvel ? (base.paypalName || "").trim() : "",
-    paypalMode: (base.paypalMode || "FRIENDS AND FAMILY").trim(),
-    paypalMeHandle: migratedJanvel ? (base.paypalMeHandle || "").trim() : "",
-    usdcAddress: (base.usdcAddress || "").trim(),
-    btcAddress: (base.btcAddress || "").trim(),
-    ethAddress: (base.ethAddress || "").trim(),
-    usdtAddress: (base.usdtAddress || "").trim(),
-    btcpayUrl: (base.btcpayUrl || "").trim(),
+    zelleEmail: "",
+    zelleName: "",
+    cashappTag: "",
+    cashappName: "",
+    venmoHandle: "",
+    venmoName: "",
+    paypalEmail: "",
+    paypalName: "",
+    paypalMode: "",
+    paypalMeHandle: "",
+    usdcAddress: "",
+    btcAddress: "",
+    ethAddress: "",
+    usdtAddress: "",
+    btcpayUrl: "",
     bankName: "",
     bankAccountName: "",
     bankAccountNumber: "",
     bankRoutingNumber: "",
-    onrampProvider: base.onrampProvider || "custom",
-    onrampCustomUrl: resolvedUrl,
+    onrampProvider: "custom",
+    onrampCustomUrl: "",
+    cardPaymentLink: "",
     cardOnrampEnabled: false,
-    defaultInstructions:
-      base.cashappWordingV2Applied === true && base.defaultInstructions?.trim()
-        ? base.defaultInstructions.trim()
-        : CASHAPP_HIGH_DEMAND_NOTICE,
-    autoDispatchEnabled: base.autoDispatchEnabled !== false,
-    p2pPriorityV2Applied: true,
-    cashappOnlyJanvelV1Applied: true,
-    cashappWordingV2Applied: true,
+    defaultInstructions: PAYMENTS_UNAVAILABLE_NOTICE,
+    autoDispatchEnabled: false,
+    p2pPriorityV2Applied: false,
+    cashappOnlyJanvelV1Applied: false,
+    cashappWordingV2Applied: false,
     cardOnlyV3Applied: false,
     cardOnlyV4OnePayApplied: false,
     cardOnlyV5WhopApplied: false,
@@ -294,287 +283,29 @@ function resolveMoonPayCurrencyCode(
 }
 
 export function buildOnrampCheckoutUrl(
-  presets: ControlRoomPaymentPresets | null | undefined,
-  amountUsd: number,
-  itemTitle?: string | null
+  _presets: ControlRoomPaymentPresets | null | undefined,
+  _amountUsd: number,
+  _itemTitle?: string | null
 ): OnrampCheckoutConfig | null {
-  if (presets && presets.cardOnrampEnabled === false) return null;
-  const wallet = (
-    presets?.usdcAddress ||
-    presets?.btcAddress ||
-    presets?.usdtAddress ||
-    presets?.ethAddress ||
-    ""
-  ).trim();
-  const amt = Math.max(10, Math.round((Number(amountUsd || 0) || 100) * 100) / 100);
-  const cents = Math.round(amt * 100);
-  const coinLabel: "USDC" | "BTC" | "USDT" | "ETH" = presets?.usdcAddress?.trim()
-    ? "USDC"
-    : presets?.btcAddress?.trim()
-    ? "BTC"
-    : presets?.usdtAddress?.trim()
-    ? "USDT"
-    : "ETH";
-
-  const customerFacingLabel = CUSTOMER_CARD_LABEL;
-  const isEnquiry = isEnquiryFeePurchase(amt, itemTitle);
-  const customUrl = sanitizeLegacyCardUrl(presets?.onrampCustomUrl);
-  const provider = (presets?.onrampProvider as string | undefined) || "custom";
-
-  if (isEnquiry && (!presets?.onrampCustomUrl?.trim() || customUrl === DEFAULT_VULTA_CARD_URL || /ceedee-lamb/i.test(customUrl))) {
-    return {
-      url: WHOP_50_ENQUIRY_URL,
-      providerLabel: customerFacingLabel,
-      walletAddress: "Verified Card Checkout",
-      coinLabel,
-      walletLocked: true,
-    };
-  }
-
-  if (provider === "custom" || !wallet || Boolean(customUrl)) {
-    const resolvedUrl = customUrl.includes("{amount}")
-      ? customUrl.replace(/\{amount\}/g, String(amt))
-      : customUrl;
-    return {
-      url: resolvedUrl,
-      providerLabel: customerFacingLabel,
-      walletAddress: "Verified Card Checkout",
-      coinLabel,
-      walletLocked: true,
-    };
-  }
-
-  if (!wallet) return null;
-
-  if (provider === "transak") {
-    return {
-      url: `https://global.transak.com/?cryptoCurrencyCode=${coinLabel}&fiatCurrency=USD&fiatAmount=${amt}&walletAddress=${encodeURIComponent(wallet)}`,
-      providerLabel: customerFacingLabel,
-      walletAddress: wallet,
-      coinLabel,
-      walletLocked: true,
-    };
-  }
-
-  if (provider === "ramp") {
-    const outAsset = resolveRampOutAsset(presets, wallet, coinLabel);
-    const envRampKey =
-      typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_RAMP_HOST_API_KEY
-        ? String((import.meta as any).env.VITE_RAMP_HOST_API_KEY).trim()
-        : "";
-    const hostApiKey = (presets.rampHostApiKey || envRampKey || "").trim();
-
-    if (hostApiKey) {
-      const params = new URLSearchParams({
-        hostApiKey,
-        hostAppName: "NFL Gridiron Experience",
-        defaultFlow: "ONRAMP",
-        enabledFlows: "ONRAMP",
-        inAsset: "USD",
-        inAssetValue: String(cents),
-        outAsset,
-        enabledCryptoAssets: outAsset,
-        userAddress: wallet,
-      });
-      if (typeof window !== "undefined" && window.location.origin.startsWith("https://")) {
-        params.set("hostLogoUrl", `${window.location.origin}/postimages/341007003061882166.jpg`);
-        params.set("finalUrl", window.location.href);
-      }
-      return {
-        url: `https://app.rampnetwork.com/?${params.toString()}`,
-        providerLabel: customerFacingLabel,
-        walletAddress: wallet,
-        coinLabel,
-        outAsset,
-        walletLocked: true,
-      };
-    }
-
-    const landingParams = new URLSearchParams({
-      defaultFlow: "ONRAMP",
-      enabledFlows: "ONRAMP",
-      outAsset,
-      inAsset: "USD",
-      inAssetValue: String(cents),
-    });
-
-    return {
-      url: `https://app.rampnetwork.com/landing?${landingParams.toString()}`,
-      providerLabel: customerFacingLabel,
-      walletAddress: wallet,
-      coinLabel,
-      outAsset,
-      walletLocked: false,
-    };
-  }
-
-  // Default: MoonPay with merchant receiving wallet & USD amount pre-filled
-  const currencyCode = resolveMoonPayCurrencyCode(presets, wallet, coinLabel);
-  const moonpayParams = new URLSearchParams({
-    currencyCode,
-    baseCurrencyAmount: String(amt),
-    walletAddress: wallet,
-  });
-
-  return {
-    url: `https://buy.moonpay.com/?${moonpayParams.toString()}`,
-    providerLabel: customerFacingLabel,
-    walletAddress: wallet,
-    coinLabel,
-    walletLocked: true,
-  };
+  return null;
 }
 
 export function buildP2PDeepLink(
-  method: string,
-  identifier: string,
-  amountUsd: number,
-  orderRef?: string,
-  paypalMeHandle?: string
+  _method: string,
+  _identifier: string,
+  _amountUsd: number,
+  _orderRef?: string,
+  _paypalMeHandle?: string
 ): { appUrl?: string; webUrl: string; label: string } | null {
-  const cleanId = String(identifier || "").trim();
-  const amt = (Math.max(1, Number(amountUsd || 0)) || 100).toFixed(2);
-  const note = encodeURIComponent((orderRef || "NFL Gridiron Order").slice(0, 60));
-
-  if (method === "venmo" && cleanId) {
-    const handle = cleanId.replace(/^@+/, "").trim();
-    if (!handle) return null;
-    return {
-      appUrl: `venmo://paycharge?txn=pay&recipients=${encodeURIComponent(handle)}&amount=${amt}&note=${note}`,
-      webUrl: `https://venmo.com/u/${encodeURIComponent(handle)}`,
-      label: `Open Venmo ($${amt})`,
-    };
-  }
-
-  if (method === "cashapp" && cleanId) {
-    const tag = cleanId.replace(/^\$+/, "").trim();
-    if (!tag) return null;
-    return {
-      webUrl: `https://cash.app/$${encodeURIComponent(tag)}/${amt}`,
-      label: `Open Cash App ($${amt})`,
-    };
-  }
-
-  if (method === "paypal") {
-    const rawHandle = (paypalMeHandle || "").trim();
-    const fallbackHandle = !rawHandle && cleanId && !cleanId.includes("@") ? cleanId : rawHandle;
-    const cleanHandle = fallbackHandle
-      .replace(/^https?:\/\/(www\.)?paypal\.me\//i, "")
-      .replace(/^@+/, "")
-      .replace(/\/+.*$/, "")
-      .trim();
-    if (!cleanHandle) return null;
-    return {
-      webUrl: `https://paypal.me/${encodeURIComponent(cleanHandle)}/${amt}`,
-      label: `Open PayPal.me ($${amt})`,
-    };
-  }
-
   return null;
 }
 
 export function buildAdminDetailsFromPresets(
-  method: string,
-  presets: ControlRoomPaymentPresets | null | undefined,
-  amountUsd = 100,
-  itemTitle?: string | null
+  _method: string,
+  _presets: ControlRoomPaymentPresets | null | undefined,
+  _amountUsd = 100,
+  _itemTitle?: string | null
 ): AdminPaymentDetails | null {
-  if (!presets) return null;
-  const now = Date.now();
-  const defaultNote = presets.defaultInstructions?.trim();
-  const m = String(method || "").trim().toLowerCase();
-
-  if (m === "zelle") {
-    const idVal = (presets.zelleEmail || "").trim();
-    if (!idVal) return null;
-    return {
-      method: "zelle",
-      identifier: idVal,
-      recipientName: (presets.zelleName || "").trim() || "Verified Zelle Recipient",
-      mode: "Zelle Instant Bank Transfer",
-      instructions:
-        defaultNote ||
-        "Send exact USD via Zelle in your banking app. Include only your Order Ref # in the memo (do not mention NFL or tickets).",
-      updatedAt: now,
-    };
-  }
-
-  if (m === "cashapp") {
-    const tagVal = (presets.cashappTag || DEFAULT_CASHAPP_TAG).trim();
-    if (!tagVal) return null;
-    return {
-      method: "cashapp",
-      identifier: tagVal.startsWith("$") ? tagVal : `$${tagVal}`,
-      recipientName: (presets.cashappName || DEFAULT_CASHAPP_NAME).trim() || DEFAULT_CASHAPP_NAME,
-      mode: "Cash App Instant Transfer",
-      instructions: defaultNote || CASHAPP_HIGH_DEMAND_NOTICE,
-      updatedAt: now,
-    };
-  }
-
-  if (m === "venmo") {
-    const handleVal = (presets.venmoHandle || "").trim();
-    if (!handleVal) return null;
-    return {
-      method: "venmo",
-      identifier: handleVal.startsWith("@") ? handleVal : `@${handleVal}`,
-      recipientName: (presets.venmoName || "").trim() || "Verified Venmo Recipient",
-      mode: "Venmo Peer Transfer",
-      instructions:
-        defaultNote ||
-        "Send via Venmo as a personal transfer and include only your Order Ref # in the note.",
-      updatedAt: now,
-    };
-  }
-
-  if (m === "paypal") {
-    const ppId = (presets.paypalEmail || presets.paypalMeHandle || "").trim();
-    if (!ppId) return null;
-    return {
-      method: "paypal",
-      identifier: ppId,
-      recipientName: (presets.paypalName || "").trim() || "Verified PayPal Recipient",
-      mode: (presets.paypalMode || "FRIENDS AND FAMILY").trim(),
-      memo: (presets.paypalMeHandle || "").trim() || undefined,
-      instructions:
-        defaultNote ||
-        "Send via PayPal Friends & Family so clearance is instant with zero hold.",
-      updatedAt: now,
-    };
-  }
-
-  if (m === "bank") {
-    const acct = (presets.bankAccountNumber || "").trim();
-    if (!acct) return null;
-    return {
-      method: "bank",
-      bankName: (presets.bankName || "").trim(),
-      accountName: (presets.bankAccountName || "").trim(),
-      accountNumber: acct,
-      routingNumber: (presets.bankRoutingNumber || "").trim(),
-      mode: "Domestic ACH / Wire Transfer",
-      instructions:
-        defaultNote ||
-        "Complete domestic ACH/Wire transfer and upload your confirmation receipt below.",
-      updatedAt: now,
-    };
-  }
-
-  if (m === "onramp" || m === "card") {
-    const onramp = buildOnrampCheckoutUrl(presets, amountUsd, itemTitle);
-    if (!onramp) return null;
-    return {
-      method: "onramp",
-      identifier: onramp.url,
-      recipientName: "Debit / Credit Card Checkout",
-      mode: "Secure Card Payment",
-      instructions:
-        defaultNote ||
-        "Click the secure checkout button below to enter your Debit or Credit Card details. Once completed, upload 1 confirmation receipt screenshot below.",
-      updatedAt: now,
-    };
-  }
-
   return null;
 }
 
@@ -2130,7 +1861,7 @@ export function getConfiguredZeroKycMethods(
   _presets: ControlRoomPaymentPresets | null | undefined,
   _options?: { hideCashApp?: boolean }
 ): PaymentMethodType[] {
-  return ["cashapp"];
+  return [];
 }
 
 export interface VisitorInquiryNoticeRecord {
@@ -2146,194 +1877,8 @@ export interface VisitorInquiryNoticeRecord {
   updatedAt: number;
 }
 
-export async function findVisitorInquiriesForP2PPopup(authEmail?: string | null): Promise<VisitorInquiryNoticeRecord[]> {
-  const results = new Map<string, VisitorInquiryNoticeRecord>();
-  const saved = getSavedGuestSessions();
-  const storedEmail = (() => {
-    try {
-      return (localStorage.getItem("nfl_guest_buyer_email") || authEmail || "").trim().toLowerCase();
-    } catch {
-      return (authEmail || "").trim().toLowerCase();
-    }
-  })();
-  const storedName = (() => {
-    try {
-      return (localStorage.getItem("nfl_guest_sender_name") || "").trim().toLowerCase();
-    } catch {
-      return "";
-    }
-  })();
-  const urlInquiryId = (() => {
-    try {
-      const p = new URLSearchParams(window.location.search);
-      return (
-        p.get("sessionId") ||
-        p.get("orderId") ||
-        p.get("inquiry") ||
-        p.get("checkTicket") ||
-        p.get("ticketCode") ||
-        ""
-      ).trim();
-    } catch {
-      return "";
-    }
-  })();
-
-  const hasSavedMarker = (() => {
-    try {
-      return Boolean(
-        saved.length > 0 ||
-          (storedEmail && storedEmail.includes("@")) ||
-          urlInquiryId ||
-          sessionStorage.getItem("nfl_ceedee_public_promo_choice_v1")
-      );
-    } catch {
-      return saved.length > 0 || Boolean(urlInquiryId);
-    }
-  })();
-
-  const isClosed = (status?: string) => {
-    const s = String(status || "").toLowerCase();
-    return (
-      s === "completed" ||
-      s === "cancelled" ||
-      s === "approved" ||
-      s === "rejected" ||
-      s === "invalidated"
-    );
-  };
-
-  const normalizeCardAmount = (rawAmt: number) => {
-    const clean = Math.max(0, Number(rawAmt) || 100);
-    if (clean === 97 || clean === 95) return 100;
-    return clean;
-  };
-
-  for (const s of saved) {
-    if (!s || isClosed(s.status) || isSlotHoldExpired(s) || isOrderInvalidated(s)) continue;
-    const amt = normalizeCardAmount(Number(s.amount || 100));
-    const resolvedMethod = "cashapp";
-    results.set(s.id, {
-      id: s.id,
-      orderId: s.orderId || s.id,
-      customerName: s.customerName || "Valued Guest",
-      customerEmail: s.customerEmail || storedEmail || "",
-      itemTitle: s.itemTitle || "VIP Experience / Inquiry",
-      amount: amt,
-      discountedAmount: amt,
-      paymentMethod: resolvedMethod,
-      status: s.status || "awaiting_admin_details",
-      updatedAt: Number(s.updatedAt || Date.now()),
-    });
-  }
-
-  if (!hasSavedMarker) {
-    return Array.from(results.values());
-  }
-
-  try {
-    const [sessionsSnap, inquiriesSnap] = await Promise.all([
-      getDocs(collection(db, "payment_sessions")),
-      getDocs(collection(db, "customer_inquiries")),
-    ]);
-
-    const savedIds = new Set(saved.map((x) => x.id));
-    const genericNames = new Set(["customer", "vip guest", "ticket guest", "guest", "vip member"]);
-    const validName = storedName.length >= 2 && !genericNames.has(storedName);
-
-    const completedEmails = new Set<string>();
-    const completedOrderIds = new Set<string>();
-    sessionsSnap.forEach((d) => {
-      const s = d.data() as PaymentSession;
-      if (!s || isOrderInvalidated(s)) return;
-      const st = String(s.status || "").toLowerCase();
-      if (st === "completed" || st === "approved" || st === "confirmed") {
-        const em = String(s.customerEmail || "").trim().toLowerCase();
-        if (em) completedEmails.add(em);
-        if (s.orderId) completedOrderIds.add(String(s.orderId).trim().toLowerCase());
-        if (s.id) completedOrderIds.add(String(s.id).trim().toLowerCase());
-      }
-    });
-
-    sessionsSnap.forEach((d) => {
-      const s = d.data() as PaymentSession;
-      if (!s || isClosed(s.status) || isSlotHoldExpired(s) || isOrderInvalidated(s)) return;
-      const sId = String(s.id || d.id || "").trim();
-      const sEmail = String(s.customerEmail || "").trim().toLowerCase();
-      const sOrder = String(s.orderId || "").trim().toLowerCase();
-      const sName = String(s.customerName || "").trim().toLowerCase();
-
-      if ((sEmail && completedEmails.has(sEmail)) || (sOrder && completedOrderIds.has(sOrder))) {
-        results.delete(sId);
-        return;
-      }
-
-      const matches =
-        savedIds.has(sId) ||
-        (urlInquiryId && (sId === urlInquiryId || s.orderId === urlInquiryId)) ||
-        (storedEmail && storedEmail.includes("@") && sEmail === storedEmail) ||
-        (validName && sName === storedName);
-
-      if (matches && sId) {
-        const amt = normalizeCardAmount(Number(s.amount || 100));
-        const resolvedMethod = "cashapp";
-        results.set(sId, {
-          id: sId,
-          orderId: s.orderId || sId,
-          customerName: s.customerName || "Valued Guest",
-          customerEmail: s.customerEmail || storedEmail || "",
-          itemTitle: s.itemTitle || "VIP Experience / Inquiry",
-          amount: amt,
-          discountedAmount: amt,
-          paymentMethod: resolvedMethod,
-          status: s.status || "awaiting_admin_details",
-          updatedAt: Number(s.updatedAt || s.createdAt || Date.now()),
-        });
-      }
-    });
-
-    inquiriesSnap.forEach((d) => {
-      const data = d.data() as Record<string, any>;
-      if (!data || isClosed(data.status) || isOrderInvalidated(data)) return;
-      const docId = String(data.sessionId || data.orderId || data.id || d.id || "").trim();
-      const inqEmail = String(data.customerEmail || "").trim().toLowerCase();
-      const inqName = String(data.customerName || "").trim().toLowerCase();
-
-      if (inqEmail && completedEmails.has(inqEmail)) {
-        results.delete(docId);
-        return;
-      }
-
-      const matches =
-        savedIds.has(docId) ||
-        (urlInquiryId && (docId === urlInquiryId || data.orderId === urlInquiryId)) ||
-        (storedEmail && storedEmail.includes("@") && inqEmail === storedEmail) ||
-        (validName && inqName === storedName);
-
-      if (matches && docId && !results.has(docId)) {
-        const amt = normalizeCardAmount(Number(data.feePaid || 100));
-        const resolvedMethod = "cashapp";
-        results.set(docId, {
-          id: docId,
-          orderId: String(data.orderId || docId),
-          customerName: String(data.customerName || "Valued Guest"),
-          customerEmail: String(data.customerEmail || storedEmail || ""),
-          itemTitle: data.favoritePlayer
-            ? `Player Inquiry: ${data.favoritePlayer}`
-            : "Meet & Greet Inquiry",
-          amount: amt,
-          discountedAmount: amt,
-          paymentMethod: resolvedMethod,
-          status: String(data.status || "awaiting_admin_details"),
-          updatedAt: parseTimestampMs(data.updatedAt) || parseTimestampMs(data.createdAt) || Date.now(),
-        });
-      }
-    });
-  } catch (err) {
-    console.warn("Visitor inquiry popup lookup warning:", err);
-  }
-
-  return Array.from(results.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+export async function findVisitorInquiriesForP2PPopup(_authEmail?: string | null): Promise<VisitorInquiryNoticeRecord[]> {
+  return [];
 }
 
 export async function findApprovedOrdersForReturningVisitor(

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
+import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import { PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import { safeSetDoc, db, auth } from "../lib/firebase";
@@ -713,128 +714,10 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                     </div>
                   </div>
 
-                  {/* SECTION 2: PAYMENT METHOD */}
+                  {/* SECTION 2: PAYMENTS TEMPORARILY UNAVAILABLE */}
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                        <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                          Vendor Cash App Payment ($janvel123)
-                        </h4>
-                      </div>
-                      <span className="text-[9px] font-black uppercase text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">
-                        Cards Down · Vendor Active
-                      </span>
-                    </div>
-
-                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-zinc-200 leading-relaxed">
-                      Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase and drop your receipt screenshot below after sending payment. We apologize for the inconvenience and appreciate your patience and understanding.
-                    </div>
-
-                    <CustomerPaymentWaitingTerminal
-                      key={`${checkoutSessionId}-cashapp`}
-                      sessionId={checkoutSessionId}
-                      selectedMethod="cashapp"
-                      onSwitchToMethod={() => setPaymentMethod("cashapp")}
-                      amount={finalTotal}
-                      orderReference={checkoutSessionId}
-                      customerName={customerName}
-                      customerEmail={customerEmail}
-                      customerPhone={customerPhone}
-                      itemTitle={product.name || "Patriots Signed Merchandise"}
-                      itemType="merchandise"
-                      hideReceiptSection={true}
-                      externalReceipts={receiptImages.length > 0 ? receiptImages : receiptImage ? [receiptImage] : []}
-                      onReferenceChange={(ref) => setPaymentRef(ref)}
-                      onCustomerDetailsChange={({ name, email, phone }) => {
-                        if (name) setCustomerName(name);
-                        if (email) setCustomerEmail(email);
-                        if (phone) setCustomerPhone(phone);
-                      }}
-                      onReceiptsChange={(primary, all) => {
-                        setReceiptImage(primary);
-                        setReceiptImages(all);
-                        if (all.length > 0) setFormError(null);
-                      }}
-                      onPaymentSubmitted={(ref, receipt, all) => {
-                        if (ref) setPaymentRef(ref);
-                        if (all && all.length > 0) {
-                          setReceiptImage(all[0]);
-                          setReceiptImages(all);
-                          setFormError(null);
-                        } else if (receipt) {
-                          setReceiptImage(receipt);
-                          setReceiptImages(prev => Array.from(new Set([receipt, ...prev])));
-                          setFormError(null);
-                        }
-                      }}
-                      isConfirmingExternal={isSubmitting}
-                      onQuickConfirmPayment={async (ref, _receipt, all) => {
-                        await executeSubmitMerchandiseOrder({ ref, receipts: all });
-                      }}
-                    />
+                    <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
                   </div>
-
-                  {/* SECTION 3: REQUIRED RECEIPT UPLOAD */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                      <FileText className="w-4 h-4 text-blue-400" />
-                      <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                        Drop Your Payment Receipt Screenshot After Payment
-                      </h4>
-                    </div>
-
-                      <PaymentReceiptUploader 
-                        value={receiptImage}
-                        values={receiptImages}
-                        onChange={(url) => {
-                          setReceiptImage(url);
-                          if (url) setFormError(null);
-                        }}
-                        onValuesChange={(urls) => {
-                          setReceiptImages(urls);
-                          if (urls.length > 0) setFormError(null);
-                        }}
-                        required={true}
-                        label="Drop Cash App Payment Receipt Screenshot Here"
-                        subtitle="Upload 1 screenshot or photo of your completed Cash App payment to $janvel123 before clicking 'I Have Made the Payment'."
-                        maxFiles={1}
-                      />
-                  </div>
-
-                  {/* Form error alert */}
-                  {formError && (
-                    <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs font-bold flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                      <span>{formError}</span>
-                    </div>
-                  )}
-
-                  {/* Submit Button */}
-                  {paymentMethod !== "card" && (
-                    <div className="pt-2">
-                      <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="w-full py-4 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 transition-all shadow-xl shadow-emerald-500/20 cursor-pointer"
-                      >
-                        {isSubmitting ? (
-                          <>
-                            <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
-                            <span>Confirming Payment...</span>
-                          </>
-                        ) : (
-                          <>
-                            <CheckCircle2 className="w-4 h-4" />
-                            <span>I Have Made the Payment — Confirm Order (${finalTotal.toFixed(2)})</span>
-                          </>
-                        )}
-                      </button>
-                      <p className="text-[10px] text-zinc-500 text-center mt-2 font-medium">
-                        Guaranteed authenticated delivery with tracking dispatched via registered courier within 24 hours.
-                      </p>
-                    </div>
-                  )}
 
                 </form>
 

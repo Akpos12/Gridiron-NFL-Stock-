@@ -1680,7 +1680,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-black uppercase text-sky-400">Primary Card Payment Link (Optional · Currently Paused)</span>
                     <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase text-amber-300">
-                      P2P Primary
+                      Payments Paused
                     </span>
                   </div>
                   <label className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300 cursor-pointer">
@@ -1713,7 +1713,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                   />
                 </div>
                 <p className="text-[10px] text-zinc-400 leading-snug">
-                  Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment — customers are directed to use the P2P payment option (Cash App: {DEFAULT_CASHAPP_TAG} · {DEFAULT_CASHAPP_NAME}) and upload their payment receipt after paying.
+                  {CASHAPP_HIGH_DEMAND_NOTICE}
                 </p>
               </div>
 

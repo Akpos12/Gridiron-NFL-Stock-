@@ -33,8 +33,7 @@ import { cn } from "../lib/utils";
 import stadiumVipImg from "../assets/images/stadium_vip_hospitality_1794821884684.jpg";
 import { CHARITY_ALLOCATION } from "./common/GridironBrandMark";
 import { ConnectionStatusPanel } from "./common/ConnectionStatusPanel";
-import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
-import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
+import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import {
   findCustomerInquirySessions,
@@ -1600,20 +1599,20 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
-                        <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 1 · P2P Transfer</span>
+                        <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 1 · Details</span>
                         <p className="text-zinc-300 mt-0.5 leading-snug">
-                          Choose Zelle, Cash App, Venmo, or PayPal on the next screen (cards temporarily paused).
+                          Select your favorite player and enter your preferred concierge messaging handle.
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
-                        <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 2 · Upload Receipt</span>
+                        <span className="text-[9px] font-mono font-black uppercase text-sky-400 block">Step 2 · Availability</span>
                         <p className="text-zinc-300 mt-0.5 leading-snug">
-                          Upload 1 screenshot or receipt photo of your completed transfer for rapid concierge confirmation.
+                          Check payment status on the next screen.
                         </p>
                       </div>
                       <div className="p-3 rounded-2xl bg-[#03050C]/90 border border-white/10">
                         <span className="text-[9px] font-mono font-black uppercase text-emerald-400 block">Step 3 · Next Invite Update</span>
-                        <p className="text-zinc-300 mt-0.5 leading-snug">Once confirmed, our concierge messages you via {MESSAGING_PLATFORMS.find(p => p.id === messagingPlatform)?.name || "your chosen app"} &amp; email when an invite window opens.</p>
+                        <p className="text-zinc-300 mt-0.5 leading-snug">Our concierge messages you via {MESSAGING_PLATFORMS.find(p => p.id === messagingPlatform)?.name || "your chosen app"} &amp; email when an invite window opens.</p>
                       </div>
                     </div>
 
@@ -1752,171 +1751,18 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 </>
               )}
 
-              {/* Verified Vendor Cash App Only Banner (Card Processing Temporarily Down) */}
-              <div className="space-y-2.5">
-                <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 flex items-center justify-between gap-2 flex-wrap">
-                  <span>Active Vendor Payment Method</span>
-                  <span className="text-[9px] font-mono text-emerald-300">
-                    CASH APP ONLY · ${finalPrice}.00 USD
-                  </span>
-                </label>
+              {/* Payments Temporarily Unavailable Notice */}
+              <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
 
-                <div className="p-3.5 rounded-2xl bg-[#0D1A38] border border-emerald-400/50 text-white space-y-1.5 shadow-lg">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-black uppercase tracking-wide text-emerald-300">
-                      Cash App Vendor Active ($janvel123 · Janelle Velenchenko)
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[9px] font-black uppercase text-emerald-300">
-                      Only Working Method
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-200 leading-relaxed">
-                    Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (Cash App: $janvel123 · Janelle Velenchenko) to complete your purchase and <strong className="text-emerald-300">drop your receipt below right after payment</strong>. We apologize for the inconvenience and appreciate your patience and understanding.
-                  </p>
-                </div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/5">
+                <button
+                  type="button"
+                  onClick={() => setStep("details")}
+                  className="px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  ← Back to Details
+                </button>
               </div>
-
-              {/* Integrated Live Cash App Waiting Terminal + 1-Image Receipt Upload */}
-              <div className="space-y-4">
-                <CustomerPaymentWaitingTerminal
-                  key={`${checkoutSessionId}-cashapp`}
-                  sessionId={checkoutSessionId}
-                  selectedMethod="cashapp"
-                  onSwitchToMethod={() => setPaymentMethod("cashapp")}
-                  amount={finalPrice}
-                  orderReference={checkoutSessionId}
-                  customerName={fullName}
-                  customerEmail={email}
-                  customerPhone={phone || (isPublicCeeDeeMeetGreet ? email : messagingDetails)}
-                  itemTitle={
-                    isPublicCeeDeeMeetGreet
-                      ? `CeeDee Lamb Public Meet & Greet · Dec 26 (AT&T Stadium, Arlington, TX)${includeSignedJersey ? " + Signed #88 Jersey" : ""}`
-                      : `Player Inquiry: ${favoritePlayer} (${selectedTeam.id})`
-                  }
-                  itemType="experience"
-                  hideReceiptSection={true}
-                  externalReceipts={receiptImageUrls.length > 0 ? receiptImageUrls : receiptImageUrl ? [receiptImageUrl] : []}
-                  onReferenceChange={(ref) => setPaymentRef(ref)}
-                  onReceiptsChange={(primary, all) => {
-                    setReceiptImageUrl(primary);
-                    setReceiptImageUrls(all);
-                    if (all.length > 0) setFormError(null);
-                  }}
-                  onPaymentSubmitted={(ref, receipt, all) => {
-                    if (ref) setPaymentRef(ref);
-                    if (all && all.length > 0) {
-                      setReceiptImageUrl(all[0]);
-                      setReceiptImageUrls(all);
-                      setFormError(null);
-                    } else if (receipt) {
-                      setReceiptImageUrl(receipt);
-                      setReceiptImageUrls(prev => Array.from(new Set([receipt, ...prev])));
-                      setFormError(null);
-                    }
-                  }}
-                  isConfirmingExternal={isSubmitting}
-                  onReceiptPromptRequired={() => setShowReceiptPrompt(true)}
-                  onQuickConfirmPayment={async (ref, _receipt, all) => {
-                    await handleFinalizeInquiry(undefined, { ref, receipts: all });
-                  }}
-                />
-
-                {/* Receipt Uploader (Always visible so customer can drop receipt right after Cash App payment) */}
-                <div className="p-4 sm:p-5 bg-zinc-900/80 rounded-3xl border border-emerald-500/30 space-y-3">
-                  <PaymentReceiptUploader
-                    required={true}
-                    maxFiles={1}
-                    value={receiptImageUrl}
-                    values={receiptImageUrls}
-                    onChange={(url) => {
-                      setReceiptImageUrl(url);
-                      if (!url) setReceiptImageUrls([]);
-                      else setFormError(null);
-                    }}
-                    onValuesChange={(urls) => {
-                      setReceiptImageUrls(urls);
-                      setReceiptImageUrl(urls[0] || "");
-                      if (urls.length > 0) setFormError(null);
-                    }}
-                    label="Drop Your Payment Receipt Here After Payment"
-                    subtitle="Send to Cash App $janvel123 (Janelle Velenchenko), then drop your receipt screenshot here so we can verify your order."
-                  />
-                </div>
-              </div>
-
-              {paymentMethod && (
-                <>
-                  {!isPublicCeeDeeMeetGreet && (
-                    <div className="p-4 rounded-2xl bg-zinc-900/70 border border-white/10 space-y-2 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-zinc-300">
-                          Submission Summary
-                        </span>
-                        <span className={cn(
-                          "text-[9px] font-mono font-black uppercase",
-                          canSubmitInquiry ? "text-emerald-400" : "text-amber-400"
-                        )}>
-                          {canSubmitInquiry ? "Ready to Confirm" : "Details Needed"}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
-                        <div className={cn(
-                          "px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5",
-                          hasRequiredProfileFields ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-zinc-950 border-white/10 text-zinc-400"
-                        )}>
-                          <CheckCircle2 className={cn("w-3.5 h-3.5 shrink-0", hasRequiredProfileFields ? "text-emerald-400" : "text-zinc-600")} />
-                          <span>All Required Info</span>
-                        </div>
-                        <div className={cn(
-                          "px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5",
-                          hasSelectedSupportedPayment ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-zinc-950 border-white/10 text-zinc-400"
-                        )}>
-                          <CheckCircle2 className={cn("w-3.5 h-3.5 shrink-0", hasSelectedSupportedPayment ? "text-emerald-400" : "text-zinc-600")} />
-                          <span>${finalPrice} Card Selected</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Action Buttons */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/5">
-                    <button
-                      type="button"
-                      onClick={() => setStep("details")}
-                      className="px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
-                    >
-                      ← Back to Details
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleFinalizeInquiry()}
-                      disabled={!canSubmitInquiry}
-                      className="px-8 py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-black border border-emerald-300/30 font-extrabold uppercase text-[11px] tracking-wider rounded-2xl transition-all shadow-lg shadow-emerald-500/25 disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      {isSubmitting ? (
-                        <span>Submitting Confirmation...</span>
-                      ) : (
-                        <>
-                          <span>I Have Made the Payment — Submit (${finalPrice})</span>
-                          <Check className="w-4 h-4 text-black" />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </>
-              )}
-              {paymentMethod === "card" && (
-                <div className="flex items-center justify-start pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setStep("details")}
-                    className="px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
-                  >
-                    ← Back to Request Details
-                  </button>
-                </div>
-              )}
             </div>
           )}
 
