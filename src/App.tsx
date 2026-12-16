@@ -420,9 +420,9 @@ const WalletModal = ({
 
             <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-400/35 text-[11px] text-zinc-200 leading-relaxed">
               <strong className="text-amber-300 uppercase tracking-wider block mb-0.5">
-                Vendor Cash App Only ($janvel123 · Janelle Velenchenko)
+                P2P Payment Option · Cash App ($janvel123 · Janelle Velenchenko)
               </strong>
-              Card payments are temporarily down due to many people trying to make a purchase — only verified vendor Cash App details are currently working. Drop your receipt screenshot below right after payment.
+              Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option to complete your purchase, and drop your receipt screenshot below right after payment. We apologize for the inconvenience and appreciate your patience and understanding.
             </div>
 
             {/* Dynamic Real-Time Payment Terminal for Deposits */}

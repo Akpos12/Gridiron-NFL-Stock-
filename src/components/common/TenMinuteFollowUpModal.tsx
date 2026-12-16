@@ -110,7 +110,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
               <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5 text-[11px] text-emerald-200">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>
-                  <strong className="text-white">$0.00 charged</strong> — Card payments are down due to many people trying to make purchases, so only our verified vendor Cash App (<strong className="text-white">$janvel123 · Janelle Velenchenko</strong>) is currently working.
+                  <strong className="text-white">$0.00 charged</strong> — Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">$janvel123 · Janelle Velenchenko</strong>) to complete your purchase. We apologize for the inconvenience and appreciate your patience and understanding.
                 </span>
               </div>
 

@@ -542,7 +542,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
         >
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 border-y border-white/[0.08] text-[15px] leading-[1.6] font-normal text-[#94A3B8]">
             <span className="text-white font-semibold">
-              Card payments are down due to high demand — only vendor Cash App ($janvel123 · Janelle Velenchenko) is currently working. Drop your receipt after payment.
+              Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (Cash App: $janvel123 · Janelle Velenchenko) to complete your purchase and drop your receipt after payment. We apologize for the inconvenience and appreciate your patience and understanding.
             </span>
             <span>Off-field, club level. Game ticket not included.</span>
             <span>Full refund if the event does not happen.</span>

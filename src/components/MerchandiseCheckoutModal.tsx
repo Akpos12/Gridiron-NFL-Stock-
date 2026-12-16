@@ -728,7 +728,7 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-zinc-200 leading-relaxed">
-                      Card payments are temporarily down due to many people trying to make a purchase — only verified vendor <strong className="text-white">Cash App ($janvel123 · Janelle Velenchenko)</strong> is currently working. Drop your receipt screenshot below after sending payment.
+                      Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase and drop your receipt screenshot below after sending payment. We apologize for the inconvenience and appreciate your patience and understanding.
                     </div>
 
                     <CustomerPaymentWaitingTerminal

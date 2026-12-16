@@ -222,7 +222,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   CEEDÉE LAMB PUBLIC MEET &amp; GREET
                 </h2>
                 <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1.5 leading-relaxed max-w-2xl">
-                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium. Choose <strong className="text-white">Public Meet &amp; Greet ($100 · reg. $200)</strong> or <strong className="text-white">Signed Jersey Option ($350 · reg. $450)</strong>. Card payments are down due to high demand — pay via verified vendor <strong className="text-emerald-300">Cash App ($janvel123)</strong> &amp; drop your receipt after payment.
+                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium. Choose <strong className="text-white">Public Meet &amp; Greet ($100 · reg. $200)</strong> or <strong className="text-white">Signed Jersey Option ($350 · reg. $450)</strong>. Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment — in the meantime, we recommend using the P2P payment option (<strong className="text-emerald-300">Cash App: $janvel123</strong>) to complete your purchase and drop your receipt after payment.
                 </p>
               </div>
 

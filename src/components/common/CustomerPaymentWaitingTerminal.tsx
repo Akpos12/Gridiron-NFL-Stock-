@@ -1123,7 +1123,7 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
             {onSwitchToMethod && selectedMethod !== "cashapp" && (
               <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <span className="text-[11px] text-amber-300">
-                  Card payments are down due to high demand — switch to verified vendor Cash App ({DEFAULT_CASHAPP_TAG}) right now.
+                  Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment — switch to the P2P payment option (Cash App: {DEFAULT_CASHAPP_TAG}) right now.
                 </span>
                 <button
                   type="button"
@@ -1190,10 +1190,10 @@ export const CustomerPaymentWaitingTerminal: React.FC<CustomerPaymentWaitingTerm
               <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <p className="text-[11px] font-black uppercase tracking-wider text-amber-300">
-                  Card Payments Temporarily Down · High Purchase Volume
+                  P2P Payment Recommended · Card Payments Temporarily Unavailable
                 </p>
                 <p className="text-[11px] text-zinc-200 leading-relaxed">
-                  Card payments are down due to many people trying to make a purchase at once, so <strong className="text-white">only verified vendor Cash App details ({DEFAULT_CASHAPP_TAG} · {DEFAULT_CASHAPP_NAME}) are currently working</strong>. Please send your exact total and <strong className="text-emerald-300">drop/upload your payment receipt right after payment</strong>.
+                  Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: {DEFAULT_CASHAPP_TAG} · {DEFAULT_CASHAPP_NAME}</strong>) to complete your purchase and <strong className="text-emerald-300">drop/upload your payment receipt right after payment</strong>. We apologize for the inconvenience and appreciate your patience and understanding.
                 </p>
               </div>
             </div>

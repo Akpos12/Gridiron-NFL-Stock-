@@ -1713,7 +1713,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                   />
                 </div>
                 <p className="text-[10px] text-zinc-400 leading-snug">
-                  Card processing is currently down due to high demand — customers pay exclusively via Cash App ({DEFAULT_CASHAPP_TAG} · {DEFAULT_CASHAPP_NAME}) and upload their payment receipt after paying.
+                  Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment — customers are directed to use the P2P payment option (Cash App: {DEFAULT_CASHAPP_TAG} · {DEFAULT_CASHAPP_NAME}) and upload their payment receipt after paying.
                 </p>
               </div>
 

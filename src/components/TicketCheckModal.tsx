@@ -1283,7 +1283,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             {!isExpired && (
                               <div className="space-y-2.5">
                                 <p className="text-xs text-zinc-200 leading-relaxed">
-                                  Card payments are down due to high demand — complete your <strong className="text-white font-mono">${Number(selectedTicket.amount || 100).toLocaleString()}.00 USD</strong> payment via verified vendor <strong className="text-emerald-300">Cash App ($janvel123 · Janelle Velenchenko)</strong> and drop your receipt right after payment.
+                                  Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-emerald-300">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your <strong className="text-white font-mono">${Number(selectedTicket.amount || 100).toLocaleString()}.00 USD</strong> purchase, and drop your receipt right after payment. We apologize for the inconvenience and appreciate your patience and understanding.
                                 </p>
                                 <button
                                   type="button"
@@ -1313,7 +1313,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                   Vendor Cash App Payment ($janvel123 · Janelle Velenchenko)
                                 </h4>
                                 <p className="text-[11px] text-amber-300 font-medium">
-                                  Card payments temporarily down due to high demand · Vendor Cash App active
+                                  Card payments temporarily unavailable · P2P payment option active
                                 </p>
                               </div>
                             </div>
@@ -1322,7 +1322,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                             </span>
                           </div>
                           <p className="text-xs text-zinc-300 leading-relaxed">
-                            Card payments are down due to many people trying to make a purchase — only verified vendor Cash App details (<strong className="text-white">$janvel123 · Janelle Velenchenko</strong>) are currently working. Tap below to load your Cash App payment screen and drop your receipt right after sending:
+                            Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase, and drop your receipt right after sending. We apologize for the inconvenience and appreciate your patience and understanding.
                           </p>
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             <button
@@ -1507,7 +1507,7 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                 if (urls.length > 0) setSessionPaymentFeedback(null);
                               }}
                               label="Drop Your Payment Receipt Screenshot After Payment"
-                              subtitle="Card payments are down due to high demand. After sending via Cash App ($janvel123 · Janelle Velenchenko), drop 1 receipt screenshot here and click 'I Have Made the Payment'."
+                              subtitle="Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (Cash App: $janvel123 · Janelle Velenchenko) to complete your purchase, drop 1 receipt screenshot here after payment, and click 'I Have Made the Payment'. We apologize for the inconvenience and appreciate your patience and understanding."
                             />
                             {sessionPaymentFeedback && (
                               <div className={cn(

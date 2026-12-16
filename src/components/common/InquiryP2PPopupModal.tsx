@@ -124,9 +124,9 @@ export const InquiryP2PPopupModal: React.FC<InquiryP2PPopupModalProps> = ({
               </h2>
 
               <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
-                Welcome back{inquiry.customerName && inquiry.customerName !== "Valued Guest" ? `, ${inquiry.customerName}` : ""}! Card payments are currently down due to many people trying to make a purchase, so <strong className="text-white">only our verified vendor Cash App ($janvel123 · Janelle Velenchenko)</strong> is currently working for{" "}
+                Welcome back{inquiry.customerName && inquiry.customerName !== "Valued Guest" ? `, ${inquiry.customerName}` : ""}! Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase for{" "}
                 <strong className="text-white">{inquiry.itemTitle}</strong>{" "}
-                <span className="font-mono text-[11px] text-sky-300">({inquiry.id})</span>. Drop your receipt screenshot right after payment!
+                <span className="font-mono text-[11px] text-sky-300">({inquiry.id})</span>, and drop your receipt right after payment. We apologize for the inconvenience and appreciate your patience and understanding.
               </p>
             </div>
 

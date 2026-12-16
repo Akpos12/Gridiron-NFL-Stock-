@@ -677,7 +677,7 @@ export const JaylenWaddleVipFanCardModal: React.FC<JaylenWaddleVipFanCardModalPr
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-[11px] text-zinc-200 leading-relaxed">
-                    Card payments are temporarily down due to high demand — only verified vendor <strong className="text-white">Cash App ($janvel123 · Janelle Velenchenko)</strong> is currently working. Drop your payment receipt below after sending.
+                    Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase, and drop your receipt below after sending. We apologize for the inconvenience and appreciate your patience and understanding.
                   </div>
                 </div>
 

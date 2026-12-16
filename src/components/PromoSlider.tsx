@@ -24,7 +24,7 @@ const DEFAULT_BANNERS: PromoBanner[] = [
     id: "promo-ceedee-dec26",
     title: "CEEDÉE LAMB PUBLIC MEET & GREET · DEC 26 · $100 (WAS $200)",
     subtitle: "AT&T STADIUM · CLUB LEVEL · ARLINGTON, TX",
-    description: "Headlined by CeeDee Lamb with special guest Cowboys players & Dallas Cowboys Cheerleaders. Public Meet & Greet is $100 (was $200 — returns to $200 in 4 days) · Signed Jersey Option is $350 (was $450 — returns to $450 in 4 days). Card payments are down due to high demand — pay via vendor Cash App ($janvel123) & drop your receipt after payment.",
+    description: "Headlined by CeeDee Lamb with special guest Cowboys players & Dallas Cowboys Cheerleaders. Public Meet & Greet is $100 (was $200 — returns to $200 in 4 days) · Signed Jersey Option is $350 (was $450 — returns to $450 in 4 days). Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment — please use our P2P payment option (Cash App: $janvel123) and drop your receipt after payment.",
     imageUrl: "/assets/aistudio/IMG_1832_f33e4b9e.jpeg",
     badge: "DEC 26 · CASH APP ($janvel123) · $100 & $350",
     linkText: "TAKE A SPOT — $100",

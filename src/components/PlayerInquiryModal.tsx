@@ -1771,7 +1771,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-zinc-200 leading-relaxed">
-                    Card payments are currently down due to many people trying to make a purchase — only verified vendor Cash App details are currently working. Please send payment and <strong className="text-emerald-300">drop your receipt below right after payment</strong>.
+                    Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (Cash App: $janvel123 · Janelle Velenchenko) to complete your purchase and <strong className="text-emerald-300">drop your receipt below right after payment</strong>. We apologize for the inconvenience and appreciate your patience and understanding.
                   </p>
                 </div>
               </div>

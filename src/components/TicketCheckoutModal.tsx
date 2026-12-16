@@ -1626,9 +1626,9 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
 
                 <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-zinc-200 leading-relaxed">
                   <strong className="text-amber-300 uppercase tracking-wider text-[10px] block mb-0.5">
-                    High Purchase Demand Notice
+                    P2P Payment Notice
                   </strong>
-                  Card payments are temporarily down due to many people trying to make a purchase — only verified vendor Cash App (<strong className="text-white">$janvel123 · Janelle Velenchenko</strong>) is currently working. Drop your receipt screenshot below right after payment.
+                  Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (<strong className="text-white">Cash App: $janvel123 · Janelle Velenchenko</strong>) to complete your purchase and drop your receipt screenshot below right after payment. We apologize for the inconvenience and appreciate your patience and understanding.
                 </div>
 
                 {/* Selected Payment Details Display */}

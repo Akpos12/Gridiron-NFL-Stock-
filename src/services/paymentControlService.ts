@@ -130,6 +130,7 @@ export interface ControlRoomPaymentPresets {
   cardOnlyV4OnePayApplied?: boolean;
   cardOnlyV5WhopApplied?: boolean;
   cashappOnlyJanvelV1Applied?: boolean;
+  cashappWordingV2Applied?: boolean;
   cardPaymentLink?: string;
   cardLabel?: string;
   defaultInstructions?: string;
@@ -147,7 +148,7 @@ export const DEFAULT_ZELLE_EMAIL = "";
 export const DEFAULT_CASHAPP_TAG = "$janvel123";
 export const DEFAULT_CASHAPP_NAME = "Janelle Velenchenko";
 export const CASHAPP_HIGH_DEMAND_NOTICE =
-  "Card payments are currently down due to many people trying to make a purchase — only verified vendor Cash App details ($janvel123 · Janelle Velenchenko) are currently working. Please upload/drop your payment receipt screenshot right after payment.";
+  "Card payments are temporarily unavailable due to an unusually high volume of people trying to make payments at the moment. In the meantime, we recommend using the P2P payment option (Cash App: $janvel123 · Janelle Velenchenko) to complete your purchase and drop your payment receipt right after payment. We apologize for the inconvenience and appreciate your patience and understanding.";
 export const P2P_DISCOUNT_PERCENT = 0;
 export const CRYPTO_DISCOUNT_PERCENT = 0;
 
@@ -214,12 +215,14 @@ export function mergeDefaultControlRoomPresets(
     onrampProvider: base.onrampProvider || "custom",
     onrampCustomUrl: resolvedUrl,
     cardOnrampEnabled: false,
-    defaultInstructions: migratedJanvel
-      ? (base.defaultInstructions || CASHAPP_HIGH_DEMAND_NOTICE).trim()
-      : CASHAPP_HIGH_DEMAND_NOTICE,
+    defaultInstructions:
+      base.cashappWordingV2Applied === true && base.defaultInstructions?.trim()
+        ? base.defaultInstructions.trim()
+        : CASHAPP_HIGH_DEMAND_NOTICE,
     autoDispatchEnabled: base.autoDispatchEnabled !== false,
     p2pPriorityV2Applied: true,
     cashappOnlyJanvelV1Applied: true,
+    cashappWordingV2Applied: true,
     cardOnlyV3Applied: false,
     cardOnlyV4OnePayApplied: false,
     cardOnlyV5WhopApplied: false,
