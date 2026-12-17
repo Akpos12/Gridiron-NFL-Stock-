@@ -1,7 +1,8 @@
 import React from "react";
 import { CreditCard, ExternalLink, Lock, ShieldCheck } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { CEEDEE_CARD_CHECKOUT_URL } from "../../services/paymentControlService";
+import { CHECKOUT_PAUSED, CEEDEE_CARD_CHECKOUT_URL } from "../../services/paymentControlService";
+import { PaymentsUnavailableNotice } from "./PaymentsUnavailableNotice";
 
 interface CeeDeeCardPaymentBoxProps {
   className?: string;
@@ -24,6 +25,16 @@ export const CeeDeeCardPaymentBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
   subtitle,
   onProceed,
 }) => {
+  if (CHECKOUT_PAUSED || !CEEDEE_CARD_CHECKOUT_URL) {
+    return (
+      <PaymentsUnavailableNotice
+        className={className}
+        compact={compact}
+        referenceId={referenceId}
+      />
+    );
+  }
+
   const resolvedAmount =
     typeof amountUsd === "number" && amountUsd > 0
       ? amountUsd

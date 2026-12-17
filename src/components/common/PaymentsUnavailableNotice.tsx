@@ -1,7 +1,7 @@
 import React from "react";
 import { AlertCircle } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { PAYMENTS_UNAVAILABLE_NOTICE } from "../../services/paymentControlService";
+import { CHECKOUT_PAUSED, PAYMENTS_UNAVAILABLE_NOTICE } from "../../services/paymentControlService";
 
 interface PaymentsUnavailableNoticeProps {
   className?: string;
@@ -30,7 +30,7 @@ export const PaymentsUnavailableNotice: React.FC<PaymentsUnavailableNoticeProps>
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
-              Payments Currently Unavailable
+              {CHECKOUT_PAUSED ? "Checkout Paused" : "Payments Currently Unavailable"}
             </span>
             {referenceId && (
               <span className="text-[10px] font-mono text-zinc-300">

@@ -45,7 +45,12 @@ import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingT
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
-import { isCeeDeePublicMeetGreetItem, PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
+import {
+  CHECKOUT_PAUSED,
+  isCeeDeePublicMeetGreetItem,
+  PaymentMethodType,
+  submitCustomerPayment,
+} from "../services/paymentControlService";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { PlayerInquiryModal } from "./PlayerInquiryModal";
@@ -2347,14 +2352,27 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                                 {privatePricing.summaryText}
                               </span>
                             </div>
-                            <button
-                              type="button"
-                              onClick={handleBookingDetailsConfirm}
-                              className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-blue-600/20 shrink-0"
-                            >
-                              Proceed to Checkout — {formatCurrency(privatePricing.dueTodayTotal)}
-                              <ArrowRight className="w-4 h-4" />
-                            </button>
+                            {CHECKOUT_PAUSED ? (
+                              <div className="space-y-2 max-w-md w-full">
+                                <PaymentsUnavailableNotice compact />
+                                <button
+                                  type="button"
+                                  disabled
+                                  className="w-full px-8 py-4 bg-zinc-800/80 border border-white/10 text-zinc-400 rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                                >
+                                  Checkout Paused
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={handleBookingDetailsConfirm}
+                                className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-blue-600/20 shrink-0"
+                              >
+                                Proceed to Checkout — {formatCurrency(privatePricing.dueTodayTotal)}
+                                <ArrowRight className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         );
                       }
@@ -2387,14 +2405,27 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                               )}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={handleBookingDetailsConfirm}
-                            className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-blue-600/20 shrink-0"
-                          >
-                            Proceed to Checkout — {formatCurrency(totalEff)}
-                            <ArrowRight className="w-4 h-4" />
-                          </button>
+                          {CHECKOUT_PAUSED ? (
+                            <div className="space-y-2 max-w-md w-full">
+                              <PaymentsUnavailableNotice compact />
+                              <button
+                                type="button"
+                                disabled
+                                className="w-full px-8 py-4 bg-zinc-800/80 border border-white/10 text-zinc-400 rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                              >
+                                Checkout Paused
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handleBookingDetailsConfirm}
+                              className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-2 transform active:scale-95 duration-100 cursor-pointer shadow-lg shadow-blue-600/20 shrink-0"
+                            >
+                              Proceed to Checkout — {formatCurrency(totalEff)}
+                              <ArrowRight className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       );
                     })()}

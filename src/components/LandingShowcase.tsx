@@ -13,8 +13,11 @@ import {
   KineticSectionTitle,
 } from "./common/KineticMotion";
 import type { LegalTabId } from "./LegalPoliciesModal";
+import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import {
+  CHECKOUT_PAUSED,
   CEEDEE_CARD_CHECKOUT_URL,
+  PAYMENTS_UNAVAILABLE_NOTICE,
   createOrUpdatePaymentSession,
   findCustomerInquirySessions,
   getSavedGuestSessions,
@@ -412,6 +415,11 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
     e.preventDefault();
     setInquiryError(null);
 
+    if (CHECKOUT_PAUSED) {
+      setInquiryError(PAYMENTS_UNAVAILABLE_NOTICE);
+      return;
+    }
+
     const trimmedPlayer = inquiryPlayer.trim();
     const trimmedName = inquiryName.trim();
     const trimmedEmail = inquiryEmail.trim();
@@ -525,6 +533,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
         {/* 2. TIER CARDS */}
         <section aria-label="Admission tiers" className="space-y-8">
+          {CHECKOUT_PAUSED && (
+            <PaymentsUnavailableNotice />
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             {/* Card 1: Public Meet & Greet ($200 -> $100 for 4 days) */}
             <ConvergeItem index={0} columns={2} immediate className="h-full">
@@ -562,16 +573,27 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </ul>
                 </div>
 
-                <a
-                  href={CEEDEE_CARD_CHECKOUT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
-                  className={TIER_BTN_CLASS}
-                >
-                  <span>Take a spot — $100</span>
-                  <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                </a>
+                {CHECKOUT_PAUSED ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                  >
+                    <Lock className="w-4 h-4 shrink-0" />
+                    <span>Checkout Paused — $100</span>
+                  </button>
+                ) : (
+                  <a
+                    href={CEEDEE_CARD_CHECKOUT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
+                    className={TIER_BTN_CLASS}
+                  >
+                    <span>Take a spot — $100</span>
+                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
+                  </a>
+                )}
               </div>
             </ConvergeItem>
 
@@ -613,16 +635,27 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </ul>
                 </div>
 
-                <a
-                  href={CEEDEE_CARD_CHECKOUT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => handleTrackSelarStart("jersey", 350, "Signed #88 Jersey Option ($350)")}
-                  className={TIER_BTN_CLASS}
-                >
-                  <span>Secure your slot — $350</span>
-                  <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                </a>
+                {CHECKOUT_PAUSED ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                  >
+                    <Lock className="w-4 h-4 shrink-0" />
+                    <span>Checkout Paused — $350</span>
+                  </button>
+                ) : (
+                  <a
+                    href={CEEDEE_CARD_CHECKOUT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => handleTrackSelarStart("jersey", 350, "Signed #88 Jersey Option ($350)")}
+                    className={TIER_BTN_CLASS}
+                  >
+                    <span>Secure your slot — $350</span>
+                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
+                  </a>
+                )}
               </div>
             </ConvergeItem>
           </div>
@@ -763,15 +796,22 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
         >
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 border-y border-white/[0.08] text-[15px] leading-[1.6] font-normal text-[#94A3B8]">
-            <a
-              href={CEEDEE_CARD_CHECKOUT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
-              className="text-sky-300 hover:text-white font-semibold underline underline-offset-4 transition-colors"
-            >
-              Card payment open for CeeDee Lamb Experience ($100 · $350 Signed Jersey)
-            </a>
+            {CHECKOUT_PAUSED ? (
+              <span className="text-amber-300 font-semibold inline-flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5" />
+                <span>All checkouts are temporarily paused right now</span>
+              </span>
+            ) : (
+              <a
+                href={CEEDEE_CARD_CHECKOUT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
+                className="text-sky-300 hover:text-white font-semibold underline underline-offset-4 transition-colors"
+              >
+                Card payment open for CeeDee Lamb Experience ($100 · $350 Signed Jersey)
+              </a>
+            )}
             <button
               type="button"
               onClick={onOpenTicketCheck}
@@ -1260,7 +1300,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
 
                     {/* Primary Meet & Greet CTA Button */}
-                    {isQuickPublicCeeDee ? (
+                    {CHECKOUT_PAUSED ? (
+                      <div className="space-y-3">
+                        <PaymentsUnavailableNotice compact />
+                        <button
+                          type="button"
+                          disabled
+                          className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                        >
+                          <Lock className="w-4 h-4 shrink-0" />
+                          <span>Checkout Temporarily Paused</span>
+                        </button>
+                      </div>
+                    ) : isQuickPublicCeeDee ? (
                       <a
                         href={CEEDEE_CARD_CHECKOUT_URL}
                         target="_blank"

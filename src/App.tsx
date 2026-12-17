@@ -120,6 +120,8 @@ import { CharityPage } from "./components/CharityPage";
 import { PaymentsUnavailableNotice } from "./components/common/PaymentsUnavailableNotice";
 import { ApprovedPassWelcomeModal } from "./components/ApprovedPassWelcomeModal";
 import {
+  CHECKOUT_PAUSED,
+  PAYMENTS_UNAVAILABLE_NOTICE,
   getSavedGuestSessions,
   subscribeToAwaitingPaymentSessions,
   playGuestNotificationChime,
@@ -1611,33 +1613,49 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const chosen = {
-                    ...selectedProduct,
-                    selectedSize: selectedProduct.sizes ? selectedProductSize : undefined,
-                  };
-                  setSelectedPatriotsMerch(chosen);
-                  setSelectedProduct(null);
-                }}
-                className="w-full py-3.5 min-h-[46px] bg-[#2563EB] hover:bg-blue-500 transition-all text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-xl shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <ShoppingBag className="w-4 h-4" />
-                Checkout Now — ${Number(selectedProduct.price).toFixed(2)}
-              </button>
+              {CHECKOUT_PAUSED ? (
+                <div className="space-y-2.5">
+                  <PaymentsUnavailableNotice compact />
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full py-3.5 min-h-[46px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-bold text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 cursor-not-allowed"
+                  >
+                    <Lock className="w-4 h-4" />
+                    Checkout Paused
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chosen = {
+                        ...selectedProduct,
+                        selectedSize: selectedProduct.sizes ? selectedProductSize : undefined,
+                      };
+                      setSelectedPatriotsMerch(chosen);
+                      setSelectedProduct(null);
+                    }}
+                    className="w-full py-3.5 min-h-[46px] bg-[#2563EB] hover:bg-blue-500 transition-all text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-xl shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                    Checkout Now — ${Number(selectedProduct.price).toFixed(2)}
+                  </button>
 
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleStorePurchase(selectedProduct, selectedProduct.category);
-                    setSelectedProduct(null);
-                  }}
-                  className="w-full py-3 bg-zinc-900 hover:bg-zinc-800 border border-white/10 transition-colors text-zinc-200 font-bold text-[11px] uppercase tracking-wider rounded-xl cursor-pointer"
-                >
-                  Pay With Exchange Balance (${Number(balance || 0).toFixed(2)})
-                </button>
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleStorePurchase(selectedProduct, selectedProduct.category);
+                        setSelectedProduct(null);
+                      }}
+                      className="w-full py-3 bg-zinc-900 hover:bg-zinc-800 border border-white/10 transition-colors text-zinc-200 font-bold text-[11px] uppercase tracking-wider rounded-xl cursor-pointer"
+                    >
+                      Pay With Exchange Balance (${Number(balance || 0).toFixed(2)})
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -4818,6 +4836,9 @@ export default function App() {
   };
 
   const handleStorePurchase = async (item: any, type: string) => {
+    if (CHECKOUT_PAUSED) {
+      return;
+    }
     if (!user) { setShowLogin(true); return; }
     if (balance < item.price) return alert("Insufficient balance for this purchase.");
 

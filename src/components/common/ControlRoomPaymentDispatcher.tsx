@@ -49,7 +49,8 @@ import {
   DEFAULT_VULTA_CARD_URL,
   DEFAULT_CASHAPP_TAG,
   DEFAULT_CASHAPP_NAME,
-  CASHAPP_HIGH_DEMAND_NOTICE
+  CASHAPP_HIGH_DEMAND_NOTICE,
+  CHECKOUT_PAUSED
 } from "../../services/paymentControlService";
 import {
   approveControlRoomSession,
@@ -665,16 +666,24 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
         </div>
       </div>
 
-      {/* Disguised Card-Only Checkout Status Banner */}
-      <div className="p-4 rounded-2xl border bg-emerald-500/10 border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+      {/* Checkout Status Banner */}
+      <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+        CHECKOUT_PAUSED
+          ? "bg-amber-500/10 border-amber-500/35"
+          : "bg-emerald-500/10 border-emerald-500/30"
+      }`}>
         <div className="flex items-start gap-2.5">
-          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+          <ShieldCheck className={`w-4 h-4 shrink-0 mt-0.5 ${CHECKOUT_PAUSED ? "text-amber-400" : "text-emerald-400"}`} />
           <div className="space-y-0.5">
             <p className="font-black uppercase tracking-wider text-white">
-              Selar Card Checkout Active · Confirm Payment &amp; Issue CeeDee VIP Tickets
+              {CHECKOUT_PAUSED
+                ? "All Public Checkouts Paused · Admin Ticket Issue & Download Pass Active"
+                : "Selar Card Checkout Active · Confirm Payment & Issue CeeDee VIP Tickets"}
             </p>
             <p className="text-[11px] text-zinc-300 leading-snug">
-              When you receive a Selar card payment, click <strong className="text-emerald-300">Yes, Payment Has Been Received</strong> on a live request below (or <strong className="text-emerald-300">Create &amp; Issue CeeDee VIP Ticket</strong> for any direct Selar buyer) to generate their ticket and show them instructions to click <strong className="text-white">Download Pass</strong>.
+              {CHECKOUT_PAUSED
+                ? "Public checkout is currently paused across the site. Existing buyers can still download their passes, and you can still create or approve VIP tickets below."
+                : <>When you receive a Selar card payment, click <strong className="text-emerald-300">Yes, Payment Has Been Received</strong> on a live request below (or <strong className="text-emerald-300">Create &amp; Issue CeeDee VIP Ticket</strong> for any direct Selar buyer) to generate their ticket and show them instructions to click <strong className="text-white">Download Pass</strong>.</>}
             </p>
           </div>
         </div>
