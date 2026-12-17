@@ -69,13 +69,13 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
     return (
       <div
         className={cn(
-          "rounded-[12px] border border-white/[0.08] bg-[#080F22] p-4 space-y-2.5",
+          "rounded-[14px] border border-white/[0.1] bg-[#080F22] p-4 sm:p-5 space-y-3",
           className
         )}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]">
           <div className="flex items-center gap-2 text-white font-semibold">
-            <Ticket className="w-4 h-4 text-[#94A3B8] shrink-0" />
+            <Ticket className="w-4 h-4 text-[#60A5FA] shrink-0" />
             {stats.loaded ? (
               <span className="tabular-nums">
                 {stats.claimedCount} of {stats.totalSlots} claimed
@@ -91,8 +91,8 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 text-[14px] font-mono text-[#94A3B8] tabular-nums">
-            <Clock className="w-4 h-4 text-[#94A3B8] shrink-0" />
+          <div className="flex items-center gap-1.5 text-[13px] font-mono text-[#CBD5E1] tabular-nums">
+            <Clock className="w-4 h-4 text-[#60A5FA] shrink-0" />
             {countdown.expired ? (
               <span>Event day · AT&amp;T Stadium</span>
             ) : (
@@ -103,9 +103,9 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
           </div>
         </div>
 
-        <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+        <div className="h-2 w-full rounded-full bg-white/[0.08] overflow-hidden">
           <div
-            className="h-full rounded-full bg-white/75"
+            className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#60A5FA] transition-all duration-500"
             style={{ width: `${Math.max(stats.loaded ? 4 : 0, stats.percentFilled)}%` }}
           />
         </div>
@@ -116,13 +116,13 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
   return (
     <div
       className={cn(
-        "rounded-[12px] border border-white/[0.08] bg-[#080F22] p-5 space-y-3",
+        "rounded-[14px] border border-white/[0.1] bg-[#080F22] p-5 space-y-3",
         className
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 text-[15px]">
         <span className="inline-flex items-center gap-2 font-semibold text-white">
-          <Ticket className="w-4 h-4 text-[#94A3B8] shrink-0" />
+          <Ticket className="w-4 h-4 text-[#60A5FA] shrink-0" />
           {stats.loaded ? (
             <span className="tabular-nums">
               {stats.claimedCount} of {stats.totalSlots} claimed · {stats.remainingSlots} remaining
@@ -131,16 +131,16 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
             <span>Checking confirmed slot availability</span>
           )}
         </span>
-        <span className="font-mono text-[14px] text-[#94A3B8] tabular-nums">
+        <span className="font-mono text-[14px] text-[#CBD5E1] tabular-nums">
           {countdown.expired
             ? "Event day · AT&T Stadium"
             : `${countdown.days}d ${pad2(countdown.hours)}h ${pad2(countdown.minutes)}m ${pad2(countdown.seconds)}s left`}
         </span>
       </div>
 
-      <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+      <div className="h-2 w-full rounded-full bg-white/[0.08] overflow-hidden">
         <div
-          className="h-full rounded-full bg-white/75"
+          className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#60A5FA] transition-all duration-500"
           style={{ width: `${Math.max(stats.loaded ? 4 : 0, stats.percentFilled)}%` }}
         />
       </div>

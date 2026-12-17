@@ -45,23 +45,25 @@ export const SupportTrustSection: React.FC<SupportTrustSectionProps> = ({
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   return (
-    <div className={cn("space-y-8", compact ? "" : "max-w-[1120px] mx-auto px-6 py-14 md:py-24")}>
-      <div className="space-y-3">
-        <p className="text-[14px] font-normal text-[#94A3B8]">
-          Customer support &amp; frequently asked questions
-        </p>
-        <h2
-          className="text-[26px] sm:text-[32px] font-semibold tracking-tight text-white leading-[1.2]"
-          style={{ textWrap: "balance" }}
-        >
-          Support &amp; FAQ
-        </h2>
-        <p className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]">
+    <div className={cn("space-y-8", compact ? "" : "max-w-[1140px] mx-auto px-6 py-12 md:py-20")}>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2 border-b border-white/[0.08]">
+        <div className="space-y-2">
+          <p className="text-[13px] font-medium text-[#93C5FD]">
+            Customer support &amp; frequently asked questions
+          </p>
+          <h2
+            className="text-[26px] sm:text-[32px] font-semibold tracking-tight text-white leading-[1.2]"
+            style={{ textWrap: "balance" }}
+          >
+            Support &amp; FAQ
+          </h2>
+        </div>
+        <p className="text-[15px] leading-[1.6] font-normal text-[#94A3B8] max-w-[48ch]">
           Contact our concierge desk, track an existing enquiry, retrieve verified passes, or review common questions below.
         </p>
       </div>
 
-      <div className="rounded-[12px] bg-[#080F22] border border-white/[0.08] p-6 shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] space-y-8">
+      <div className="rounded-[14px] bg-[#080F22] border border-white/[0.1] p-6 sm:p-8 shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] space-y-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Contact Details & Support Actions */}
           <div className="lg:col-span-5 space-y-6">

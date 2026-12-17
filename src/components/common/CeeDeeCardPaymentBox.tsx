@@ -114,12 +114,14 @@ export const CeeDeeCardPaymentBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
         <ExternalLink className="w-4 h-4 shrink-0 opacity-90" />
       </a>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-zinc-300">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-zinc-300 leading-snug">
         <span className="inline-flex items-center gap-1.5">
-          <Lock className="w-3 h-3 text-sky-300 shrink-0" />
-          <span>Secure Vulta Card Checkout · KYC verification ensures event management knows actual attendees for AT&amp;T Stadium entry</span>
+          <Lock className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+          <span>
+            Secure <strong className="text-white">Vulta</strong> Checkout · <strong className="text-white">KYC</strong> verifies attendees for AT&amp;T Stadium entry
+          </span>
         </span>
-        <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
+        <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold shrink-0">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
           <span>CeeDee Lamb Experience</span>
         </span>

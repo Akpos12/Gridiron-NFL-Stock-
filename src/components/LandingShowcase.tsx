@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { AlertCircle, ArrowRight, CheckCircle2, Clock, Download, Lock, Search } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, CheckCircle2, Clock, Download, Lock, Search, ShieldCheck } from "lucide-react";
 import { NFL_TEAMS, getLogoUrl } from "../constants";
 import { SupportTrustSection } from "./SupportTrustSection";
 import { CHARITY_ALLOCATION, GridironBrandMark } from "./common/GridironBrandMark";
@@ -300,7 +300,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
       await submitCustomerPayment(
         createdSessionId,
-        `CARD-100-${cleanName.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "GUEST"}`,
+        `CARD-${isJersey ? "350" : "100"}-${cleanName.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "GUEST"}`,
         undefined,
         undefined,
         {
@@ -480,25 +480,25 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
         <div className="stadium-ambient-glow absolute top-[35%] -left-48 w-[520px] h-[520px] rounded-full bg-[radial-gradient(circle,rgba(30,64,175,0.08)_0%,transparent_68%)]" />
       </div>
 
-      <main className="relative z-10 max-w-[1120px] mx-auto px-6 py-14 md:py-24 space-y-14 md:space-y-24">
+      <main className="relative z-10 max-w-[1140px] mx-auto px-6 py-12 md:py-20 space-y-16 md:space-y-24">
         {/* 1. HERO */}
-        <section id="ceedee-public-spotlight" className="space-y-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-7 space-y-8">
+        <section id="ceedee-public-spotlight" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-7 space-y-6">
               <div className="space-y-4">
                 <motion.p
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: 0.04, ease: EDITORIAL_EASE }}
-                  className="text-[15px] font-normal text-[#94A3B8]"
+                  className="text-[14px] font-medium text-[#93C5FD] tracking-wide"
                 >
-                  Saturday, December 26 · AT&amp;T Stadium
+                  Saturday, December 26, 2026 · 11:00am–3:00pm · AT&amp;T Stadium, Club Level
                 </motion.p>
 
                 <KineticHeadline
                   text="CEEDÉE LAMB PUBLIC MEET & GREET"
-                  className="font-display font-semibold uppercase tracking-tight leading-[0.98] text-white"
-                  style={{ fontSize: "clamp(2.25rem, 4.5vw, 3.75rem)", textWrap: "balance" }}
+                  className="font-display font-semibold uppercase tracking-tight leading-[0.96] text-white"
+                  style={{ fontSize: "clamp(2.35rem, 4.6vw, 3.85rem)", textWrap: "balance" }}
                   delay={0.08}
                 />
 
@@ -506,7 +506,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.65, delay: 0.42, ease: EDITORIAL_EASE }}
-                  className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]"
+                  className="text-[16px] sm:text-[17px] leading-[1.65] font-normal text-[#94A3B8] max-w-[58ch]"
                 >
                   Get ready for an unforgettable fan experience on Saturday, December 26, 2026 from 11:00am–3:00pm at AT&amp;T Stadium, Club Level, Arlington, TX. Headlined by CeeDee Lamb with special guest Dallas Cowboys players and Dallas Cowboys Cheerleaders. Limited to 75 attendees.
                 </motion.p>
@@ -521,43 +521,80 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </motion.div>
             </div>
 
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-5 space-y-3">
               <HeroPhotoStage
                 primarySrc="/assets/aistudio/IMG_1832_f33e4b9e.jpeg"
                 primaryAlt="CeeDee Lamb Dallas Cowboys #88 December 26"
                 accentTopSrc="/postimages/1ef0abb32f5e7cb84b338bbb020c200cjetas.jpg"
                 accentBottomSrc="/postimages/f2318507a5fadb58268812cf8e9a3510.jpg"
               />
+              <p className="text-[13px] text-[#94A3B8] text-center">
+                AT&amp;T Stadium · Arlington, TX · Limited to 75 attendees
+              </p>
             </div>
           </div>
         </section>
 
-        {/* 2. TIER CARDS */}
+        {/* 2. ADMISSION TIERS & CHECKOUT VERIFICATION */}
         <section aria-label="Admission tiers" className="space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2 border-b border-white/[0.08]">
+            <div className="space-y-1.5">
+              <p className="text-[13px] font-medium text-[#93C5FD]">
+                December 26 Admission Passes
+              </p>
+              <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-tight text-white leading-[1.15]">
+                Choose your pass tier
+              </h2>
+            </div>
+            <p className="text-[14px] text-[#94A3B8]">
+              Instant card checkout via Vulta · Digital pass available in Download Pass
+            </p>
+          </div>
+
+          {/* Official AT&T Stadium & Vulta Partnership & KYC Notice */}
+          <div className="p-5 sm:p-6 rounded-[14px] bg-[#080F22] border border-white/[0.12] grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+            <div className="lg:col-span-5 space-y-1.5">
+              <div className="inline-flex items-center gap-2 text-[13px] font-bold text-[#93C5FD]">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Official AT&amp;T Stadium &amp; Vulta Partnership Checkout</span>
+              </div>
+              <h3 className="text-[18px] sm:text-[20px] font-bold text-white leading-snug">
+                Secure Card Payments via Vulta — Built for Verified Attendee Entry
+              </h3>
+            </div>
+            <div className="lg:col-span-7 text-[14px] sm:text-[15px] text-[#CBD5E1] leading-[1.6] lg:border-l lg:border-white/[0.08] lg:pl-6">
+              To ensure complete safety and seamless club-level entry at AT&amp;T Stadium, this experience is proudly presented in <strong className="text-white font-bold">official partnership with Vulta</strong>. Any quick identity verification (<strong className="text-white font-bold">KYC</strong>) requested during checkout is established so that <strong className="text-white font-bold">event management knows the exact, actual persons coming</strong> and can issue verified digital passes instantly.
+            </div>
+          </div>
+
           {CHECKOUT_PAUSED && (
             <PaymentsUnavailableNotice />
           )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             {/* Card 1: Public Meet & Greet ($200 -> $100 for 4 days) */}
             <ConvergeItem index={0} columns={2} immediate className="h-full">
-              <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-[#2563EB] shadow-[0_12px_32px_-12px_rgba(37,99,235,0.28)] flex flex-col justify-between space-y-6 transition-all duration-150 hover:-translate-y-[3px] hover:shadow-[0_18px_40px_-14px_rgba(37,99,235,0.42)]">
-                <div className="space-y-4">
-                  <div className="space-y-2">
+              <div className="h-full p-7 rounded-[14px] bg-[#080F22] border border-[#2563EB]/80 shadow-[0_14px_36px_-14px_rgba(37,99,235,0.3)] flex flex-col justify-between space-y-7 transition-all duration-150 hover:-translate-y-[3px] hover:border-[#3B82F6]">
+                <div className="space-y-5">
+                  <div className="space-y-2.5">
+                    <p className="text-[12px] font-semibold text-[#93C5FD]">
+                      General Meet &amp; Greet Access
+                    </p>
                     <div className="flex items-start justify-between gap-3">
-                      <h2 className="text-[20px] font-semibold text-white leading-snug">
+                      <h3 className="text-[22px] font-semibold text-white leading-snug">
                         Public Meet &amp; Greet
-                      </h2>
-                      <div className="flex items-baseline gap-2 shrink-0 tabular-nums">
+                      </h3>
+                      <div className="flex items-baseline gap-2.5 shrink-0 tabular-nums">
                         <span className="text-[16px] font-medium text-[#94A3B8] line-through">
                           $200
                         </span>
-                        <span className="text-[24px] font-bold text-white leading-none">
+                        <span className="text-[28px] font-bold text-white leading-none">
                           $100
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 text-[13px] font-mono text-[#93C5FD] tabular-nums">
+                    <div className="flex items-center gap-2 text-[13px] font-mono text-[#93C5FD] tabular-nums pt-0.5">
                       <Clock className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
                       <span>
                         {priceCountdown.expired
@@ -567,11 +604,22 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
                   </div>
 
-                  <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
-                    <li>Group line format</li>
-                    <li>One photo with the player</li>
-                    <li>Signed 8x10 included</li>
-                  </ul>
+                  <div className="border-t border-white/[0.08] pt-5">
+                    <ul className="space-y-2.5 text-[15px] leading-[1.55] font-normal text-[#CBD5E1]">
+                      <li className="flex items-center gap-2.5">
+                        <Check className="w-4 h-4 text-[#60A5FA] shrink-0" />
+                        <span>Group line format</span>
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="w-4 h-4 text-[#60A5FA] shrink-0" />
+                        <span>One photo with the player</span>
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="w-4 h-4 text-[#60A5FA] shrink-0" />
+                        <span>Signed 8x10 included</span>
+                      </li>
+                    </ul>
+                  </div>
                 </div>
 
                 {CHECKOUT_PAUSED ? (
@@ -600,24 +648,27 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
             {/* Card 2: Signed Jersey Option ($450 -> $350 for 4 days) */}
             <ConvergeItem index={1} columns={2} immediate className="h-full">
-              <div className="h-full p-6 rounded-[12px] bg-[#080F22] border border-white/[0.08] hover:border-[#2563EB]/50 shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] flex flex-col justify-between space-y-6 transition-all duration-150 hover:-translate-y-[3px]">
-                <div className="space-y-4">
-                  <div className="space-y-2">
+              <div className="h-full p-7 rounded-[14px] bg-[#080F22] border border-white/[0.1] hover:border-[#2563EB]/60 shadow-[0_12px_32px_-12px_rgba(3,7,18,0.65)] flex flex-col justify-between space-y-7 transition-all duration-150 hover:-translate-y-[3px]">
+                <div className="space-y-5">
+                  <div className="space-y-2.5">
+                    <p className="text-[12px] font-semibold text-emerald-300">
+                      VIP Meet &amp; Greet + Autographed #88 Jersey
+                    </p>
                     <div className="flex items-start justify-between gap-3">
-                      <h2 className="text-[20px] font-semibold text-white leading-snug">
+                      <h3 className="text-[22px] font-semibold text-white leading-snug">
                         Signed Jersey Option
-                      </h2>
-                      <div className="flex items-baseline gap-2 shrink-0 tabular-nums">
+                      </h3>
+                      <div className="flex items-baseline gap-2.5 shrink-0 tabular-nums">
                         <span className="text-[16px] font-medium text-[#94A3B8] line-through">
                           $450
                         </span>
-                        <span className="text-[24px] font-bold text-white leading-none">
+                        <span className="text-[28px] font-bold text-white leading-none">
                           $350
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 text-[13px] font-mono text-[#93C5FD] tabular-nums">
+                    <div className="flex items-center gap-2 text-[13px] font-mono text-[#93C5FD] tabular-nums pt-0.5">
                       <Clock className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
                       <span>
                         {priceCountdown.expired
@@ -627,13 +678,30 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
                   </div>
 
-                  <ul className="space-y-2 text-[15px] leading-[1.6] font-normal text-[#94A3B8] list-disc list-inside">
-                    <li>Group line format</li>
-                    <li>One photo with the player</li>
-                    <li>Signed 8x10 included</li>
-                    <li>Signed jersey included</li>
-                    <li>Pro photo emailed after</li>
-                  </ul>
+                  <div className="border-t border-white/[0.08] pt-5">
+                    <ul className="space-y-2.5 text-[15px] leading-[1.55] font-normal text-[#CBD5E1]">
+                      <li className="flex items-center gap-2.5">
+                        <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Group line format</span>
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>One photo with the player</span>
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Signed 8x10 included</span>
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Signed jersey included</span>
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Pro photo emailed after</span>
+                      </li>
+                    </ul>
+                  </div>
                 </div>
 
                 {CHECKOUT_PAUSED ? (
@@ -790,15 +858,14 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
         {/* 3. TRUST STRIP */}
         <motion.section
           aria-label="Checkout and event guarantees"
-          className="space-y-8"
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.4 }}
           transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
         >
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 border-y border-white/[0.08] text-[15px] leading-[1.6] font-normal text-[#94A3B8]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-5 border-y border-white/[0.08] text-[14px] leading-[1.5] font-normal text-[#94A3B8] items-center">
             {CHECKOUT_PAUSED ? (
-              <span className="text-amber-300 font-semibold inline-flex items-center gap-1.5">
+              <span className="text-amber-300 font-semibold inline-flex items-center gap-1.5 sm:col-span-2">
                 <Lock className="w-3.5 h-3.5" />
                 <span>All checkouts are temporarily paused right now</span>
               </span>
@@ -809,31 +876,34 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
-                  className="text-sky-300 hover:text-white font-semibold underline underline-offset-4 transition-colors"
+                  className="text-white hover:text-[#93C5FD] font-semibold inline-flex items-center gap-1.5 transition-colors"
                 >
-                  Card payment open for CeeDee Lamb Experience ($100)
+                  <span>Card Checkout · Meet &amp; Greet ($100)</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
                 </a>
                 <a
                   href={CEEDEE_JERSEY_CHECKOUT_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => handleTrackSelarStart("jersey", 350, "Signed #88 Jersey Option ($350)")}
-                  className="text-sky-300 hover:text-white font-semibold underline underline-offset-4 transition-colors"
+                  className="text-white hover:text-emerald-300 font-semibold inline-flex items-center gap-1.5 transition-colors"
                 >
-                  Signed #88 Jersey ($350)
+                  <span>Card Checkout · Signed #88 Jersey ($350)</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 </a>
               </>
             )}
             <button
               type="button"
               onClick={onOpenTicketCheck}
-              className="text-emerald-300 hover:text-white font-semibold underline underline-offset-4 transition-colors cursor-pointer inline-flex items-center gap-1"
+              className="text-emerald-300 hover:text-white font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 text-left"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4 shrink-0" />
               <span>Already paid? Click Download Pass</span>
             </button>
-            <span>Off-field, club level. Game ticket not included.</span>
-            <span>Full refund if the event does not happen.</span>
+            <span className="text-[#94A3B8]">
+              Club level · Game ticket not included · Full refund if event does not happen
+            </span>
           </div>
         </motion.section>
 
@@ -1384,54 +1454,59 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           </div>
         </section>
 
-        {/* 5. CHARITY STRIP (Three clean lines linking to /charity) */}
+        {/* 5. CHARITY STRIP */}
         <motion.section
           id="charitable-initiative"
-          className="space-y-8"
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.4 }}
           transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
         >
-          <div className="py-6 border-y border-white/[0.08] space-y-2">
-            <p className="text-[17px] leading-[1.6] font-semibold text-white max-w-[65ch]">
-              $25 of every $50 enquiry goes to Boys &amp; Girls Clubs of America.
-            </p>
-            <p className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]">
-              Pooled and transferred monthly.
-            </p>
-            <div>
-              <a
-                href="/charity"
-                onClick={(e) => {
-                  if (onNavigateToCharity) {
-                    e.preventDefault();
-                    onNavigateToCharity();
-                  }
-                }}
-                className="group/link inline-flex items-center gap-1.5 min-h-[44px] text-[15px] font-semibold text-white hover:text-[#94A3B8] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-[12px]"
-              >
-                <span>Read the full policy</span>
-                <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover/link:translate-x-1">→</span>
-              </a>
+          <div className="py-7 border-y border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-[17px] leading-[1.5] font-semibold text-white">
+                $25 of every $50 enquiry goes to Boys &amp; Girls Clubs of America.
+              </p>
+              <p className="text-[15px] leading-[1.5] font-normal text-[#94A3B8]">
+                Pooled and transferred monthly with full allocation transparency.
+              </p>
             </div>
+            <a
+              href="/charity"
+              onClick={(e) => {
+                if (onNavigateToCharity) {
+                  e.preventDefault();
+                  onNavigateToCharity();
+                }
+              }}
+              className="group/link inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-[12px] bg-[#080F22] border border-white/[0.08] hover:border-white/20 text-[14px] font-semibold text-white transition-colors duration-150 shrink-0 self-start md:self-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+            >
+              <span>Read the full policy</span>
+              <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover/link:translate-x-1">→</span>
+            </a>
           </div>
         </motion.section>
 
-        {/* 6. OTHER PLAYERS (Demoted strip: 6 cards, photos converge cleanly together, no prices/chrome) */}
+        {/* 6. OTHER PLAYERS */}
         <section id="featured-experiences" className="space-y-8">
-          <div className="space-y-3">
-            <KineticSectionTitle
-              text="Other players, by availability"
-              className="text-[26px] sm:text-[32px] font-semibold tracking-tight text-white leading-[1.2]"
-              style={{ textWrap: "balance" }}
-            />
-            <p className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]">
-              Priced by player. Enquire and we&apos;ll quote.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-2 border-b border-white/[0.08]">
+            <div className="space-y-2">
+              <KineticSectionTitle
+                text="Other players, by availability"
+                className="text-[26px] sm:text-[32px] font-semibold tracking-tight text-white leading-[1.2]"
+                style={{ textWrap: "balance" }}
+              />
+              <p className="text-[16px] leading-[1.6] font-normal text-[#94A3B8] max-w-[60ch]">
+                Priced by player. Enquire and we&apos;ll quote.
+              </p>
+            </div>
+            <a href="#custom-player-inquiry" className={`${PRIMARY_BTN_CLASS} shrink-0`}>
+              <span>Request an experience</span>
+              <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover/btn:translate-x-0.5">→</span>
+            </a>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
             {OTHER_PLAYERS_ROSTER.map((player, idx) => (
               <ConvergeItem
                 key={player.id}
@@ -1439,7 +1514,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 columns={3}
                 className="group space-y-3 transition-transform duration-150 hover:-translate-y-[2px]"
               >
-                <div className="relative aspect-video w-full overflow-hidden rounded-[12px] bg-[#080F22]">
+                <div className="relative aspect-video w-full overflow-hidden rounded-[12px] bg-[#080F22] border border-white/[0.08]">
                   <img
                     src={player.imageUrl}
                     alt={`${player.name} — ${player.teamName}`}
@@ -1457,45 +1532,51 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     {player.name}
                   </h3>
                   <div className="flex items-center gap-2 text-[14px] font-normal text-[#94A3B8]">
-                    <div className="w-6 h-6 shrink-0 flex items-center justify-center">
+                    <div className="w-5 h-5 shrink-0 flex items-center justify-center">
                       <img
                         src={getLogoUrl(player.teamId)}
                         alt={player.teamName}
-                        className="w-6 h-6 object-contain"
+                        className="w-5 h-5 object-contain"
                       />
                     </div>
                     <span>{player.teamName}</span>
                   </div>
-                  <p className="text-[15px] leading-[1.6] font-normal text-[#94A3B8] truncate">
+                  <p className="text-[14px] leading-[1.55] font-normal text-[#94A3B8] truncate">
                     {player.description}
                   </p>
                 </div>
               </ConvergeItem>
             ))}
           </div>
+        </section>
 
-          <div>
-            <a href="#custom-player-inquiry" className={PRIMARY_BTN_CLASS}>
-              <span>Request an experience</span>
+        {/* 7. ARENA SHOP */}
+        <section id="arena-shop" className="space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-2 border-b border-white/[0.08]">
+            <div className="space-y-2">
+              <KineticSectionTitle
+                text="Arena Shop"
+                className="text-[26px] sm:text-[32px] font-semibold tracking-tight text-white leading-[1.2]"
+                style={{ textWrap: "balance" }}
+              />
+              <p className="text-[16px] leading-[1.6] font-normal text-[#94A3B8] max-w-[60ch]">
+                Official memorabilia and apparel, separate from the December 26 event.
+              </p>
+            </div>
+            <a
+              href="/shop"
+              onClick={(e) => {
+                e.preventDefault();
+                onDiscoverGameDay();
+              }}
+              className={`${PRIMARY_BTN_CLASS} shrink-0`}
+            >
+              <span>Browse the shop</span>
               <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover/btn:translate-x-0.5">→</span>
             </a>
           </div>
-        </section>
 
-        {/* 7. ARENA SHOP (Compact demoted strip after roster, before support+FAQ) */}
-        <section id="arena-shop" className="space-y-8">
-          <div className="space-y-3">
-            <KineticSectionTitle
-              text="Arena Shop"
-              className="text-[26px] sm:text-[32px] font-semibold tracking-tight text-white leading-[1.2]"
-              style={{ textWrap: "balance" }}
-            />
-            <p className="text-[17px] leading-[1.6] font-normal text-[#94A3B8] max-w-[65ch]">
-              Separate from the December 26 event.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
             {arenaShopStripItems.map((item, idx) => (
               <ConvergeItem
                 key={item.id}
@@ -1503,7 +1584,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 columns={3}
                 className="group space-y-3 transition-transform duration-150 hover:-translate-y-[2px]"
               >
-                <div className="relative aspect-video w-full overflow-hidden rounded-[12px] bg-[#080F22]">
+                <div className="relative aspect-video w-full overflow-hidden rounded-[12px] bg-[#080F22] border border-white/[0.08]">
                   <img
                     src={item.image}
                     alt={item.name}
@@ -1525,20 +1606,6 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 </div>
               </ConvergeItem>
             ))}
-          </div>
-
-          <div>
-            <a
-              href="/shop"
-              onClick={(e) => {
-                e.preventDefault();
-                onDiscoverGameDay();
-              }}
-              className={PRIMARY_BTN_CLASS}
-            >
-              <span>Browse the shop</span>
-              <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover/btn:translate-x-0.5">→</span>
-            </a>
           </div>
         </section>
 
