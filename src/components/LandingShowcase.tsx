@@ -17,6 +17,7 @@ import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import {
   CHECKOUT_PAUSED,
   CEEDEE_CARD_CHECKOUT_URL,
+  CEEDEE_JERSEY_CHECKOUT_URL,
   PAYMENTS_UNAVAILABLE_NOTICE,
   createOrUpdatePaymentSession,
   findCustomerInquirySessions,
@@ -635,14 +636,27 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </ul>
                 </div>
 
-                <button
-                  type="button"
-                  disabled
-                  className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
-                >
-                  <Lock className="w-4 h-4 shrink-0" />
-                  <span>{CHECKOUT_PAUSED ? "Checkout Paused — $350" : "Temporarily Unavailable — $350"}</span>
-                </button>
+                {CHECKOUT_PAUSED ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                  >
+                    <Lock className="w-4 h-4 shrink-0" />
+                    <span>Checkout Paused — $350</span>
+                  </button>
+                ) : (
+                  <a
+                    href={CEEDEE_JERSEY_CHECKOUT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => handleTrackSelarStart("jersey", 350, "Signed #88 Jersey Option ($350)")}
+                    className={TIER_BTN_CLASS}
+                  >
+                    <span>Secure your slot — $350</span>
+                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
+                  </a>
+                )}
               </div>
             </ConvergeItem>
           </div>
@@ -706,8 +720,8 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
                   <ol className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[14px] text-[#CBD5E1]">
                     <li className="p-3.5 rounded-[12px] bg-[#040711] border border-white/[0.08]">
-                      <strong className="text-white block mb-1">1. Finish $100 Card Payment</strong>
-                      Complete your $100 card checkout in the payment window we just opened.
+                      <strong className="text-white block mb-1">1. Finish Card Payment</strong>
+                      Complete your card checkout in the payment window we just opened.
                     </li>
                     <li className="p-3.5 rounded-[12px] bg-[#040711] border border-white/[0.08]">
                       <strong className="text-white block mb-1">2. Link Your Email Below</strong>
@@ -789,15 +803,26 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 <span>All checkouts are temporarily paused right now</span>
               </span>
             ) : (
-              <a
-                href={CEEDEE_CARD_CHECKOUT_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
-                className="text-sky-300 hover:text-white font-semibold underline underline-offset-4 transition-colors"
-              >
-                Card payment open for CeeDee Lamb Experience ($100)
-              </a>
+              <>
+                <a
+                  href={CEEDEE_CARD_CHECKOUT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
+                  className="text-sky-300 hover:text-white font-semibold underline underline-offset-4 transition-colors"
+                >
+                  Card payment open for CeeDee Lamb Experience ($100)
+                </a>
+                <a
+                  href={CEEDEE_JERSEY_CHECKOUT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => handleTrackSelarStart("jersey", 350, "Signed #88 Jersey Option ($350)")}
+                  className="text-sky-300 hover:text-white font-semibold underline underline-offset-4 transition-colors"
+                >
+                  Signed #88 Jersey ($350)
+                </a>
+              </>
             )}
             <button
               type="button"

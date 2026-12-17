@@ -23,7 +23,8 @@ import {
 import { PaymentReceiptUploader } from "./common/PaymentReceiptUploader";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
 import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
-import { PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
+import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
+import { isCeeDeeJerseyItem, PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
 import { usePaymentAvailability } from "../hooks/usePaymentAvailability";
 import { safeSetDoc, db, auth } from "../lib/firebase";
 import { doc, onSnapshot, serverTimestamp } from "firebase/firestore";
@@ -714,9 +715,19 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                     </div>
                   </div>
 
-                  {/* SECTION 2: PAYMENTS TEMPORARILY UNAVAILABLE */}
+                  {/* SECTION 2: CARD CHECKOUT FOR CEEDEE JERSEY / UNAVAILABLE OTHERWISE */}
                   <div className="space-y-4">
-                    <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
+                    {isCeeDeeJerseyItem(product?.name) ? (
+                      <CeeDeeCardPaymentBox
+                        amountUsd={finalTotal}
+                        includeJersey={true}
+                        referenceId={checkoutSessionId}
+                        label={`Pay with Card — $${finalTotal.toFixed(2)} (CeeDee Lamb #88 Jersey)`}
+                        subtitle="Debit / Credit Card · CeeDee Lamb #88 Dallas Cowboys Jersey"
+                      />
+                    ) : (
+                      <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
+                    )}
                   </div>
 
                 </form>

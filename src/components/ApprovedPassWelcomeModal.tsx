@@ -23,7 +23,11 @@ import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { isCeeDeeMeetGreetRecord } from "../utils/ceedeeOrderInvalidation";
 import { cn } from "../lib/utils";
 import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
-import { CHECKOUT_PAUSED, CEEDEE_CARD_CHECKOUT_URL } from "../services/paymentControlService";
+import {
+  CHECKOUT_PAUSED,
+  CEEDEE_CARD_CHECKOUT_URL,
+  CEEDEE_JERSEY_CHECKOUT_URL,
+} from "../services/paymentControlService";
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
 
 interface ApprovedPassWelcomeModalProps {
@@ -424,14 +428,27 @@ export const ApprovedPassWelcomeModal: React.FC<ApprovedPassWelcomeModalProps> =
                         </div>
                       ) : (
                         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => setJerseyYesSelected(true)}
-                            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/15 text-zinc-200 font-extrabold uppercase text-xs tracking-wider inline-flex items-center gap-2 cursor-pointer"
-                          >
-                            <span>Yes — I&apos;d Love a Signed Jersey</span>
-                            <ArrowRight className="w-4 h-4" />
-                          </button>
+                          {CHECKOUT_PAUSED || !CEEDEE_JERSEY_CHECKOUT_URL ? (
+                            <button
+                              type="button"
+                              onClick={() => setJerseyYesSelected(true)}
+                              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/15 text-zinc-200 font-extrabold uppercase text-xs tracking-wider inline-flex items-center gap-2 cursor-pointer"
+                            >
+                              <span>Yes — I&apos;d Love a Signed Jersey</span>
+                              <ArrowRight className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <a
+                              href={CEEDEE_JERSEY_CHECKOUT_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => setJerseyYesSelected(true)}
+                              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:brightness-110 text-black font-extrabold uppercase text-xs tracking-wider inline-flex items-center gap-2 shadow-lg cursor-pointer"
+                            >
+                              <span>Yes — I&apos;d Love a Signed Jersey</span>
+                              <ArrowRight className="w-4 h-4" />
+                            </a>
+                          )}
 
                           <button
                             type="button"

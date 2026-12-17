@@ -152,6 +152,7 @@ export const CHECKOUT_PAUSED = false;
 export const PAYMENTS_UNAVAILABLE_NOTICE =
   "Payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience.";
 export const CEEDEE_CARD_CHECKOUT_URL = "https://vulta.one/pay/link/066aa4ca-64ce-4c46-a6c6-6fdfefc9c2dd";
+export const CEEDEE_JERSEY_CHECKOUT_URL = "https://vulta.one/pay/link/077a26fe-e915-4224-8742-213912194fb7";
 export const DEFAULT_VULTA_CARD_URL = "https://vulta.one/pay/link/066aa4ca-64ce-4c46-a6c6-6fdfefc9c2dd";
 export const WHOP_50_ENQUIRY_URL = "";
 export const CUSTOMER_CARD_LABEL = "Debit / Credit Card";
@@ -173,9 +174,20 @@ export function isEnquiryFeePurchase(amountUsd?: number | null, itemTitle?: stri
   );
 }
 
+export function isCeeDeeJerseyItem(itemTitle?: string | null): boolean {
+  const titleLower = String(itemTitle || "").toLowerCase();
+  return titleLower.includes("ceedee") && titleLower.includes("jersey");
+}
+
 export function getCardCheckoutFallbackUrl(amountUsd?: number | null, itemTitle?: string | null): string {
   if (CHECKOUT_PAUSED) return "";
   const amt = Math.round(Number(amountUsd || 100));
+  if (
+    isCeeDeeJerseyItem(itemTitle) ||
+    (isCeeDeePublicMeetGreetItem(itemTitle) && (amt === 350 || amt === 250))
+  ) {
+    return CEEDEE_JERSEY_CHECKOUT_URL;
+  }
   if (isCeeDeePublicMeetGreetItem(itemTitle) && amt === 100) {
     return CEEDEE_CARD_CHECKOUT_URL;
   }

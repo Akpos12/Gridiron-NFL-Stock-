@@ -1,7 +1,11 @@
 import React from "react";
 import { CreditCard, ExternalLink, Lock, ShieldCheck } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { CHECKOUT_PAUSED, CEEDEE_CARD_CHECKOUT_URL } from "../../services/paymentControlService";
+import {
+  CHECKOUT_PAUSED,
+  CEEDEE_CARD_CHECKOUT_URL,
+  CEEDEE_JERSEY_CHECKOUT_URL,
+} from "../../services/paymentControlService";
 import { PaymentsUnavailableNotice } from "./PaymentsUnavailableNotice";
 
 interface CeeDeeCardPaymentBoxProps {
@@ -32,7 +36,16 @@ export const CeeDeeCardPaymentBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
       ? 350
       : 100;
 
-  if (CHECKOUT_PAUSED || !CEEDEE_CARD_CHECKOUT_URL || includeJersey || Math.round(resolvedAmount) !== 100) {
+  const isJerseyCheckout = Boolean(
+    includeJersey || Math.round(resolvedAmount) === 350 || Math.round(resolvedAmount) === 250
+  );
+  const targetCheckoutUrl = isJerseyCheckout
+    ? CEEDEE_JERSEY_CHECKOUT_URL
+    : Math.round(resolvedAmount) === 100
+    ? CEEDEE_CARD_CHECKOUT_URL
+    : "";
+
+  if (CHECKOUT_PAUSED || !targetCheckoutUrl) {
     return (
       <PaymentsUnavailableNotice
         className={className}
@@ -47,8 +60,8 @@ export const CeeDeeCardPaymentBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
 
   const resolvedSubtitle =
     subtitle ||
-    (includeJersey
-      ? "Debit / Credit Card · CeeDee Lamb Public Meet & Greet + Signed #88 Jersey"
+    (isJerseyCheckout
+      ? "Debit / Credit Card · CeeDee Lamb #88 Signed Jersey"
       : "Debit / Credit Card · CeeDee Lamb Public Meet & Greet (Dec 26th)");
 
   return (
@@ -87,7 +100,7 @@ export const CeeDeeCardPaymentBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
       </div>
 
       <a
-        href={CEEDEE_CARD_CHECKOUT_URL}
+        href={targetCheckoutUrl}
         target="_blank"
         rel="noopener noreferrer"
         onClick={onProceed}
