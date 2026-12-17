@@ -25,7 +25,14 @@ export const CeeDeeCardPaymentBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
   subtitle,
   onProceed,
 }) => {
-  if (CHECKOUT_PAUSED || !CEEDEE_CARD_CHECKOUT_URL) {
+  const resolvedAmount =
+    typeof amountUsd === "number" && amountUsd > 0
+      ? amountUsd
+      : includeJersey
+      ? 350
+      : 100;
+
+  if (CHECKOUT_PAUSED || !CEEDEE_CARD_CHECKOUT_URL || includeJersey || Math.round(resolvedAmount) !== 100) {
     return (
       <PaymentsUnavailableNotice
         className={className}
@@ -34,13 +41,6 @@ export const CeeDeeCardPaymentBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
       />
     );
   }
-
-  const resolvedAmount =
-    typeof amountUsd === "number" && amountUsd > 0
-      ? amountUsd
-      : includeJersey
-      ? 350
-      : 100;
 
   const buttonLabel =
     label || `Pay with Card — $${resolvedAmount.toFixed(2)}`;

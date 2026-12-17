@@ -1354,7 +1354,7 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         Looking for a different player inquiry?
                       </button>
 
-                      {CHECKOUT_PAUSED || !CEEDEE_CARD_CHECKOUT_URL ? (
+                      {CHECKOUT_PAUSED || !CEEDEE_CARD_CHECKOUT_URL || includeSignedJersey || Math.round(finalPrice) !== 100 ? (
                         <div className="w-full">
                           <PaymentsUnavailableNotice compact />
                         </div>

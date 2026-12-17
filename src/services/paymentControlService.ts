@@ -148,11 +148,11 @@ export interface ControlRoomPaymentPresets {
   updatedAt?: number;
 }
 
-export const CHECKOUT_PAUSED = true;
+export const CHECKOUT_PAUSED = false;
 export const PAYMENTS_UNAVAILABLE_NOTICE =
-  "All checkouts are temporarily paused right now. New ticket, experience, and merchandise payments cannot be completed at this moment — please try again later. Already paid? Click Download Pass at the top of the page to get your ticket.";
-export const CEEDEE_CARD_CHECKOUT_URL = "";
-export const DEFAULT_VULTA_CARD_URL = "";
+  "Payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience.";
+export const CEEDEE_CARD_CHECKOUT_URL = "https://vulta.one/pay/link/066aa4ca-64ce-4c46-a6c6-6fdfefc9c2dd";
+export const DEFAULT_VULTA_CARD_URL = "https://vulta.one/pay/link/066aa4ca-64ce-4c46-a6c6-6fdfefc9c2dd";
 export const WHOP_50_ENQUIRY_URL = "";
 export const CUSTOMER_CARD_LABEL = "Debit / Credit Card";
 export const DEFAULT_ZELLE_EMAIL = "";
@@ -173,9 +173,10 @@ export function isEnquiryFeePurchase(amountUsd?: number | null, itemTitle?: stri
   );
 }
 
-export function getCardCheckoutFallbackUrl(_amountUsd?: number | null, itemTitle?: string | null): string {
+export function getCardCheckoutFallbackUrl(amountUsd?: number | null, itemTitle?: string | null): string {
   if (CHECKOUT_PAUSED) return "";
-  if (isCeeDeePublicMeetGreetItem(itemTitle)) {
+  const amt = Math.round(Number(amountUsd || 100));
+  if (isCeeDeePublicMeetGreetItem(itemTitle) && amt === 100) {
     return CEEDEE_CARD_CHECKOUT_URL;
   }
   return "";

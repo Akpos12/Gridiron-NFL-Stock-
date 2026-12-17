@@ -183,7 +183,7 @@ export const CeeDeeTicketCreatorModal: React.FC<CeeDeeTicketCreatorModalProps> =
     e.preventDefault();
     setActionError(null);
     if (!buyerName.trim()) {
-      setActionError("Enter the customer's full name as shown on their Selar payment receipt.");
+      setActionError("Enter the customer's full name as shown on their payment receipt.");
       return;
     }
 
@@ -497,7 +497,7 @@ export const CeeDeeTicketCreatorModal: React.FC<CeeDeeTicketCreatorModalProps> =
                     type="text"
                     value={customNote}
                     onChange={(e) => setCustomNote(e.target.value)}
-                    placeholder="e.g. Verified Selar order #1234"
+                    placeholder="e.g. Verified Vulta order #1234"
                     className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
                   />
                 </div>

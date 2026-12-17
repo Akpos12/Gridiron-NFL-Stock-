@@ -165,7 +165,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
           cardOnrampEnabled: false,
           onrampProvider: data.onrampProvider || "custom",
           onrampCustomUrl:
-            data.onrampCustomUrl?.trim() && !/vulta\.one|1pay\.cx/i.test(data.onrampCustomUrl)
+            data.onrampCustomUrl?.trim() && !/selar\.com|1pay\.cx/i.test(data.onrampCustomUrl)
               ? data.onrampCustomUrl.trim()
               : DEFAULT_VULTA_CARD_URL,
           cardOnlyV3Applied: false,
@@ -678,12 +678,12 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
             <p className="font-black uppercase tracking-wider text-white">
               {CHECKOUT_PAUSED
                 ? "All Public Checkouts Paused · Admin Ticket Issue & Download Pass Active"
-                : "Selar Card Checkout Active · Confirm Payment & Issue CeeDee VIP Tickets"}
+                : "$100 Card Checkout Active · Confirm Payment & Issue CeeDee VIP Tickets"}
             </p>
             <p className="text-[11px] text-zinc-300 leading-snug">
               {CHECKOUT_PAUSED
                 ? "Public checkout is currently paused across the site. Existing buyers can still download their passes, and you can still create or approve VIP tickets below."
-                : <>When you receive a Selar card payment, click <strong className="text-emerald-300">Yes, Payment Has Been Received</strong> on a live request below (or <strong className="text-emerald-300">Create &amp; Issue CeeDee VIP Ticket</strong> for any direct Selar buyer) to generate their ticket and show them instructions to click <strong className="text-white">Download Pass</strong>.</>}
+                : <>When you receive a $100 card payment, click <strong className="text-emerald-300">Yes, Payment Has Been Received</strong> on a live request below (or <strong className="text-emerald-300">Create &amp; Issue CeeDee VIP Ticket</strong> for any direct buyer) to generate their ticket and show them instructions to click <strong className="text-white">Download Pass</strong>.</>}
             </p>
           </div>
         </div>
