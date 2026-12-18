@@ -677,12 +677,12 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
           <div className="space-y-0.5">
             <p className="font-black uppercase tracking-wider text-white">
               {CHECKOUT_PAUSED
-                ? "All Public Checkouts Paused · Admin Ticket Issue & Download Pass Active"
+                ? "All Payments Paused · No Public CeeDee Tickets Available"
                 : "$100 & $350 (Signed Jersey) Card Checkouts Active · Issue CeeDee VIP Tickets"}
             </p>
             <p className="text-[11px] text-zinc-300 leading-snug">
               {CHECKOUT_PAUSED
-                ? "Public checkout is currently paused across the site. Existing buyers can still download their passes, and you can still create or approve VIP tickets below."
+                ? "All payments are currently paused sitewide and public visitors see that no CeeDee Lamb tickets are currently available. Existing buyers can still download their passes, and you can still create or approve VIP tickets below."
                 : <>When you receive a $100 ticket or $350 Signed Jersey payment, click <strong className="text-emerald-300">Yes, Payment Has Been Received</strong> on a live request below (or <strong className="text-emerald-300">Create &amp; Issue CeeDee VIP Ticket</strong> for any direct buyer) to generate their ticket and show them instructions to click <strong className="text-white">Download Pass</strong>.</>}
             </p>
           </div>

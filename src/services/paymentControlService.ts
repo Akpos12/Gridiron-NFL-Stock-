@@ -148,9 +148,11 @@ export interface ControlRoomPaymentPresets {
   updatedAt?: number;
 }
 
-export const CHECKOUT_PAUSED = false;
+export const CHECKOUT_PAUSED = true;
 export const PAYMENTS_UNAVAILABLE_NOTICE =
-  "Payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later. We apologize for the inconvenience and appreciate your patience.";
+  "All payments are currently paused. Please check back later or contact our concierge desk if you have an existing order.";
+export const CEEDEE_NO_TICKETS_NOTICE =
+  "There are no available tickets for the CeeDee Lamb Meet & Greet currently, and all payments are paused. If you already completed a purchase, click Download Pass to access your ticket.";
 export const CEEDEE_CARD_CHECKOUT_URL = "https://vulta.one/pay/link/066aa4ca-64ce-4c46-a6c6-6fdfefc9c2dd";
 export const CEEDEE_JERSEY_CHECKOUT_URL = "https://vulta.one/pay/link/077a26fe-e915-4224-8742-213912194fb7";
 export const DEFAULT_VULTA_CARD_URL = "https://vulta.one/pay/link/066aa4ca-64ce-4c46-a6c6-6fdfefc9c2dd";

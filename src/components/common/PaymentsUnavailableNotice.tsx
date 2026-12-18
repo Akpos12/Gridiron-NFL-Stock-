@@ -7,13 +7,21 @@ interface PaymentsUnavailableNoticeProps {
   className?: string;
   compact?: boolean;
   referenceId?: string;
+  title?: string;
+  message?: string;
 }
 
 export const PaymentsUnavailableNotice: React.FC<PaymentsUnavailableNoticeProps> = ({
   className,
   compact = false,
   referenceId,
+  title,
+  message,
 }) => {
+  const resolvedTitle =
+    title || (CHECKOUT_PAUSED ? "All Payments Paused" : "Payments Currently Unavailable");
+  const resolvedMessage = message || PAYMENTS_UNAVAILABLE_NOTICE;
+
   return (
     <div
       role="status"
@@ -30,7 +38,7 @@ export const PaymentsUnavailableNotice: React.FC<PaymentsUnavailableNoticeProps>
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
-              {CHECKOUT_PAUSED ? "Checkout Paused" : "Payments Currently Unavailable"}
+              {resolvedTitle}
             </span>
             {referenceId && (
               <span className="text-[10px] font-mono text-zinc-300">
@@ -39,7 +47,7 @@ export const PaymentsUnavailableNotice: React.FC<PaymentsUnavailableNoticeProps>
             )}
           </div>
           <p className={cn("text-zinc-200 leading-relaxed", compact ? "text-xs" : "text-xs sm:text-sm")}>
-            {PAYMENTS_UNAVAILABLE_NOTICE}
+            {resolvedMessage}
           </p>
         </div>
       </div>

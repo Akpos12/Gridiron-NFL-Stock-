@@ -5,6 +5,7 @@ import {
   CHECKOUT_PAUSED,
   CEEDEE_CARD_CHECKOUT_URL,
   CEEDEE_JERSEY_CHECKOUT_URL,
+  CEEDEE_NO_TICKETS_NOTICE,
 } from "../../services/paymentControlService";
 import { PaymentsUnavailableNotice } from "./PaymentsUnavailableNotice";
 
@@ -51,6 +52,8 @@ export const CeeDeeCardPaymentBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
         className={className}
         compact={compact}
         referenceId={referenceId}
+        title="No Tickets Available Currently"
+        message={CEEDEE_NO_TICKETS_NOTICE}
       />
     );
   }

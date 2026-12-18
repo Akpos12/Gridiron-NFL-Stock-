@@ -18,6 +18,7 @@ import {
   CHECKOUT_PAUSED,
   CEEDEE_CARD_CHECKOUT_URL,
   CEEDEE_JERSEY_CHECKOUT_URL,
+  CEEDEE_NO_TICKETS_NOTICE,
   PAYMENTS_UNAVAILABLE_NOTICE,
   createOrUpdatePaymentSession,
   findCustomerInquirySessions,
@@ -547,7 +548,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </h2>
             </div>
             <p className="text-[14px] text-[#94A3B8]">
-              Instant card checkout via Vulta · Digital pass available in Download Pass
+              {CHECKOUT_PAUSED
+                ? "All payments paused · No CeeDee Lamb tickets available currently"
+                : "Instant card checkout via Vulta · Digital pass available in Download Pass"}
             </p>
           </div>
 
@@ -568,7 +571,10 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           </div>
 
           {CHECKOUT_PAUSED && (
-            <PaymentsUnavailableNotice />
+            <PaymentsUnavailableNotice
+              title="No Tickets Available Currently"
+              message={CEEDEE_NO_TICKETS_NOTICE}
+            />
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
@@ -629,7 +635,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
                   >
                     <Lock className="w-4 h-4 shrink-0" />
-                    <span>Checkout Paused — $100</span>
+                    <span>No Tickets Available Currently</span>
                   </button>
                 ) : (
                   <a
@@ -711,7 +717,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
                   >
                     <Lock className="w-4 h-4 shrink-0" />
-                    <span>Checkout Paused — $350</span>
+                    <span>No Tickets Available Currently</span>
                   </button>
                 ) : (
                   <a
@@ -866,8 +872,8 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-5 border-y border-white/[0.08] text-[14px] leading-[1.5] font-normal text-[#94A3B8] items-center">
             {CHECKOUT_PAUSED ? (
               <span className="text-amber-300 font-semibold inline-flex items-center gap-1.5 sm:col-span-2">
-                <Lock className="w-3.5 h-3.5" />
-                <span>All checkouts are temporarily paused right now</span>
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span>No CeeDee Lamb tickets available currently · All payments paused</span>
               </span>
             ) : (
               <>
@@ -1384,14 +1390,18 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     {/* Primary Meet & Greet CTA Button */}
                     {CHECKOUT_PAUSED ? (
                       <div className="space-y-3">
-                        <PaymentsUnavailableNotice compact />
+                        <PaymentsUnavailableNotice
+                          compact
+                          title={isQuickPublicCeeDee ? "No Tickets Available Currently" : "All Payments Paused"}
+                          message={isQuickPublicCeeDee ? CEEDEE_NO_TICKETS_NOTICE : PAYMENTS_UNAVAILABLE_NOTICE}
+                        />
                         <button
                           type="button"
                           disabled
                           className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
                         >
                           <Lock className="w-4 h-4 shrink-0" />
-                          <span>Checkout Temporarily Paused</span>
+                          <span>{isQuickPublicCeeDee ? "No Tickets Available Currently" : "All Payments Paused"}</span>
                         </button>
                       </div>
                     ) : isQuickPublicCeeDee ? (

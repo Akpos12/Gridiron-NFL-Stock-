@@ -14,6 +14,7 @@ import {
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
 import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
+import { CHECKOUT_PAUSED } from "../services/paymentControlService";
 import { cn } from "../lib/utils";
 
 export const CEEDEE_REGULAR_TICKET_USD = 100;
@@ -209,7 +210,16 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   CEEDÉE LAMB PUBLIC MEET &amp; GREET
                 </h2>
                 <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1.5 leading-relaxed max-w-2xl">
-                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium. Choose <strong className="text-white">Public Meet &amp; Greet ($100 · reg. $200)</strong> or <strong className="text-white">Signed Jersey Option ($350 · reg. $450)</strong>. Card payments accepted via Visa, Mastercard, or American Express.
+                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium.{" "}
+                  {CHECKOUT_PAUSED ? (
+                    <strong className="text-amber-300">
+                      There are no available tickets currently, and all payments are paused. Existing buyers can use Download Pass to access their pass.
+                    </strong>
+                  ) : (
+                    <>
+                      Choose <strong className="text-white">Public Meet &amp; Greet ($100 · reg. $200)</strong> or <strong className="text-white">Signed Jersey Option ($350 · reg. $450)</strong>. Card payments accepted via Visa, Mastercard, or American Express.
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -225,8 +235,15 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD]">
                       Public Meet &amp; Greet
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black uppercase text-emerald-300">
-                      Card Payment Open
+                    <span
+                      className={cn(
+                        "px-2 py-0.5 rounded border text-[10px] font-black uppercase",
+                        CHECKOUT_PAUSED
+                          ? "bg-amber-500/20 border-amber-400/40 text-amber-300"
+                          : "bg-emerald-500/20 border-emerald-400/40 text-emerald-300"
+                      )}
+                    >
+                      {CHECKOUT_PAUSED ? "No Tickets Available" : "Card Payment Open"}
                     </span>
                   </div>
 
@@ -255,7 +272,11 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   </div>
                   <div className="flex items-center gap-2 text-[#E2E8F0]">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#7DD3FC] shrink-0" />
-                    <span>Instant checkout · Limited to 75 attendees</span>
+                    <span>
+                      {CHECKOUT_PAUSED
+                        ? "All payments paused · No tickets available currently"
+                        : "Instant checkout · Limited to 75 attendees"}
+                    </span>
                   </div>
                 </div>
               </div>

@@ -20,7 +20,7 @@ const SUPPORT_FAQS: FAQItem[] = [
   },
   {
     q: "Are payments currently available?",
-    a: "Card payments are available for the CeeDee Lamb Public Meet & Greet experience ($100 general or $350 signed jersey option). For other experiences, merchandise, and custom player enquiries, payments cannot be made right now due to a high volume of customers attempting to complete their purchases. Please try again later."
+    a: "All payments are currently paused across the site, and there are no available tickets for the CeeDee Lamb Public Meet & Greet currently. If you already completed a purchase, you can still access your pass using Download Pass or reach out to our concierge desk."
   },
   {
     q: "Does my ticket include a game?",

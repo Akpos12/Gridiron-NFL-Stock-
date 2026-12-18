@@ -40,6 +40,7 @@ import {
   CHECKOUT_PAUSED,
   CEEDEE_CARD_CHECKOUT_URL,
   CEEDEE_JERSEY_CHECKOUT_URL,
+  CEEDEE_NO_TICKETS_NOTICE,
   findCustomerInquirySessions,
   getSavedGuestSessions,
   PaymentSession,
@@ -1364,7 +1365,11 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                         if (CHECKOUT_PAUSED || !checkoutUrl) {
                           return (
                             <div className="w-full">
-                              <PaymentsUnavailableNotice compact />
+                              <PaymentsUnavailableNotice
+                                compact
+                                title="No Tickets Available Currently"
+                                message={CEEDEE_NO_TICKETS_NOTICE}
+                              />
                             </div>
                           );
                         }

@@ -1,7 +1,7 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X } from "lucide-react";
-import { isCeeDeePublicMeetGreetItem } from "../../services/paymentControlService";
+import { CHECKOUT_PAUSED, isCeeDeePublicMeetGreetItem } from "../../services/paymentControlService";
 import { PaymentsUnavailableNotice } from "./PaymentsUnavailableNotice";
 import { CeeDeeCardPaymentBox } from "./CeeDeeCardPaymentBox";
 
@@ -42,7 +42,13 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
           >
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-black uppercase text-white tracking-wide">
-                {isCeeDee ? "Complete Card Payment" : "Payment Status Notice"}
+                {CHECKOUT_PAUSED
+                  ? isCeeDee
+                    ? "No Tickets Available Currently"
+                    : "All Payments Paused"
+                  : isCeeDee
+                    ? "Complete Card Payment"
+                    : "Payment Status Notice"}
               </h3>
               <button
                 type="button"
