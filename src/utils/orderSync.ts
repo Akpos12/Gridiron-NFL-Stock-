@@ -1194,7 +1194,7 @@ export function buildMessagingDispatchLinks(params: {
     const digits = handle.replace(/[^\d]/g, "");
     href = digits
       ? `https://wa.me/${digits}?text=${encodedText}`
-      : `https://wa.me/?text=${encodedText}`;
+      : "https://wa.me/message/WJWFZMEGWUS3A1";
     actionLabel = "Send via WhatsApp";
   } else if (normalizedPlatform.includes("telegram")) {
     const cleanHandle = handle.replace(/^@+/, "").trim();

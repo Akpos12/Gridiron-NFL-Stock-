@@ -188,15 +188,14 @@ export function buildWhatsAppTicketMessage(params: {
   return lines.join("\n");
 }
 
-export function buildWhatsAppTicketRedirectUrl(params: {
-  gmail: string;
-  quantity: number;
-  ticketLabel: string;
+export function buildWhatsAppTicketRedirectUrl(_params?: {
+  gmail?: string;
+  quantity?: number;
+  ticketLabel?: string;
   unitPrice?: number;
   referenceId?: string;
 }): string {
-  const message = buildWhatsAppTicketMessage(params);
-  return `${WHATSAPP_TICKET_URL}?text=${encodeURIComponent(message)}`;
+  return WHATSAPP_TICKET_URL;
 }
 
 export function openWhatsAppUrl(url: string): void {

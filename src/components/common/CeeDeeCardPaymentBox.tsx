@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -14,9 +14,8 @@ import {
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import {
+  WHATSAPP_TICKET_URL,
   buildWhatsAppTicketMessage,
-  buildWhatsAppTicketRedirectUrl,
-  openWhatsAppUrl,
   recordWhatsAppTicketRequest,
 } from "../../services/paymentControlService";
 
@@ -70,6 +69,7 @@ export const WhatsAppTicketRedirectBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
     quantity: number;
   } | null>(null);
   const [copiedForm, setCopiedForm] = useState(false);
+  const whatsappAnchorRef = useRef<HTMLAnchorElement | null>(null);
 
   useEffect(() => {
     if (initialGmail !== undefined && initialGmail !== gmail && initialGmail.trim()) {
@@ -119,27 +119,20 @@ export const WhatsAppTicketRedirectBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
     onGmailChange?.(val);
   };
 
-  const handleContinueToWhatsApp = () => {
+  const validateAndPrepare = (): boolean => {
     const cleanGmail = gmail.trim();
     const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanGmail);
     if (!isValidEmail) {
-      setErrorMsg("Please enter a valid Gmail address (e.g. yourname@gmail.com).");
-      return;
+      setErrorMsg("Please enter your Gmail address (e.g. yourname@gmail.com) before continuing.");
+      return false;
     }
 
     if (!Number.isFinite(quantity) || quantity < 1) {
       setErrorMsg("Please enter the number of tickets you want to buy (at least 1).");
-      return;
+      return false;
     }
 
     const message = buildWhatsAppTicketMessage({
-      gmail: cleanGmail,
-      quantity,
-      ticketLabel: resolvedTicketLabel,
-      unitPrice: resolvedUnitPrice,
-      referenceId,
-    });
-    const url = buildWhatsAppTicketRedirectUrl({
       gmail: cleanGmail,
       quantity,
       ticketLabel: resolvedTicketLabel,
@@ -162,8 +155,23 @@ export const WhatsAppTicketRedirectBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
     });
 
     onProceed?.();
-    setRedirectInfo({ url, message, gmail: cleanGmail, quantity });
-    openWhatsAppUrl(url);
+    setRedirectInfo({
+      url: WHATSAPP_TICKET_URL,
+      message,
+      gmail: cleanGmail,
+      quantity,
+    });
+    return true;
+  };
+
+  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!validateAndPrepare()) {
+      e.preventDefault();
+    }
+  };
+
+  const handleEnterTrigger = () => {
+    whatsappAnchorRef.current?.click();
   };
 
   const handleCopyMessage = () => {
@@ -192,7 +200,7 @@ export const WhatsAppTicketRedirectBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
           </div>
           <div className="min-w-0">
             <p className="text-[12px] font-semibold uppercase tracking-wider text-emerald-300">
-              Purchase Ticket via WhatsApp
+              NFL Gridiron Company · Official WhatsApp
             </p>
             <p className="text-xs sm:text-sm text-[#CBD5E1] mt-0.5 leading-snug">
               {resolvedSubtitle}
@@ -228,7 +236,7 @@ export const WhatsAppTicketRedirectBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                handleContinueToWhatsApp();
+                handleEnterTrigger();
               }
             }}
             className="w-full min-h-[46px] bg-[#040711] border border-white/[0.12] focus:border-[#2563EB] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#94A3B8]/60 focus:outline-none"
@@ -263,7 +271,7 @@ export const WhatsAppTicketRedirectBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  handleContinueToWhatsApp();
+                  handleEnterTrigger();
                 }
               }}
               className="w-full bg-transparent text-center font-mono font-bold text-sm text-white focus:outline-none tabular-nums"
@@ -298,9 +306,12 @@ export const WhatsAppTicketRedirectBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={handleContinueToWhatsApp}
+      <a
+        ref={whatsappAnchorRef}
+        href={WHATSAPP_TICKET_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={handleLinkClick}
         className={cn(
           "w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-black font-bold inline-flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer",
           compact ? "min-h-[46px] px-4 py-2.5 text-sm" : "min-h-[50px] px-5 py-3 text-sm sm:text-[15px]"
@@ -309,37 +320,54 @@ export const WhatsAppTicketRedirectBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
         <MessageCircle className="w-4 h-4 shrink-0" />
         <span>{label || "Continue to WhatsApp"}</span>
         <ArrowRight className="w-4 h-4 shrink-0" />
-      </button>
+      </a>
 
       {redirectInfo && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/35 space-y-2.5 text-xs">
-          <div className="flex items-center gap-2 text-emerald-300 font-semibold">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>
-              Redirecting to WhatsApp for {redirectInfo.quantity} {redirectInfo.quantity === 1 ? "ticket" : "tickets"} ({redirectInfo.gmail})
-            </span>
-          </div>
-          <pre className="p-2.5 rounded-lg bg-[#040711] border border-white/10 text-[11px] font-mono text-[#CBD5E1] whitespace-pre-wrap break-words">
-            {redirectInfo.message}
-          </pre>
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={redirectInfo.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-xs inline-flex items-center gap-1.5"
-            >
-              <span>Open WhatsApp Chat</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-            <button
-              type="button"
-              onClick={handleCopyMessage}
-              className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#040711] hover:bg-white/10 border border-white/15 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              {copiedForm ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedForm ? "Copied Form" : "Copy Form Details"}</span>
-            </button>
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/35 space-y-3 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+            <div className="space-y-2 flex-1 min-w-0">
+              <div className="flex items-center gap-2 text-emerald-300 font-semibold">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>
+                  Form copied &amp; redirecting to NFL Gridiron Company WhatsApp ({redirectInfo.quantity}{" "}
+                  {redirectInfo.quantity === 1 ? "ticket" : "tickets"})
+                </span>
+              </div>
+              <pre className="p-2.5 rounded-lg bg-[#040711] border border-white/10 text-[11px] font-mono text-[#CBD5E1] whitespace-pre-wrap break-words">
+                {redirectInfo.message}
+              </pre>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={WHATSAPP_TICKET_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-xs inline-flex items-center gap-1.5"
+                >
+                  <span>Open WhatsApp Chat</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyMessage}
+                  className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#040711] hover:bg-white/10 border border-white/15 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {copiedForm ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedForm ? "Copied Form" : "Copy Form Details"}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="shrink-0 flex flex-col items-center gap-1 bg-white rounded-xl p-2 border border-white/20 self-start sm:self-center">
+              <img
+                src="/assets/aistudio/image_ab487a91.png"
+                alt="NFL Gridiron Company WhatsApp Business QR Code"
+                className="w-24 h-24 object-contain"
+                referrerPolicy="no-referrer"
+              />
+              <span className="text-[10px] font-semibold text-zinc-800">
+                Scan on phone
+              </span>
+            </div>
           </div>
         </div>
       )}
