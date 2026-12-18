@@ -14,7 +14,6 @@ import {
 import ceedeeSignedJerseyImg from "../assets/images/ceedee_lamb_signed_jersey_1795712835942.jpg";
 import { CeeDeeLiveAvailabilityBar } from "./common/CeeDeeLiveAvailabilityBar";
 import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
-import { CHECKOUT_PAUSED } from "../services/paymentControlService";
 import { cn } from "../lib/utils";
 
 export const CEEDEE_REGULAR_TICKET_USD = 100;
@@ -210,16 +209,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   CEEDÉE LAMB PUBLIC MEET &amp; GREET
                 </h2>
                 <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1.5 leading-relaxed max-w-2xl">
-                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium.{" "}
-                  {CHECKOUT_PAUSED ? (
-                    <strong className="text-amber-300">
-                      There are no available tickets currently, and all payments are paused. Existing buyers can use Download Pass to access their pass.
-                    </strong>
-                  ) : (
-                    <>
-                      Choose <strong className="text-white">Public Meet &amp; Greet ($100 · reg. $200)</strong> or <strong className="text-white">Signed Jersey Option ($350 · reg. $450)</strong>. Card payments accepted via Visa, Mastercard, or American Express.
-                    </>
-                  )}
+                  Headlined by CeeDee Lamb with special guest Dallas Cowboys players &amp; Dallas Cowboys Cheerleaders at AT&amp;T Stadium. Choose <strong className="text-white">Public Meet &amp; Greet ($100 · reg. $200)</strong> or <strong className="text-white">Signed Jersey Option ($350 · reg. $450)</strong>, then enter your Gmail address and number of tickets to continue on WhatsApp.
                 </p>
               </div>
 
@@ -235,15 +225,8 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                     <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[#93C5FD]">
                       Public Meet &amp; Greet
                     </span>
-                    <span
-                      className={cn(
-                        "px-2 py-0.5 rounded border text-[10px] font-black uppercase",
-                        CHECKOUT_PAUSED
-                          ? "bg-amber-500/20 border-amber-400/40 text-amber-300"
-                          : "bg-emerald-500/20 border-emerald-400/40 text-emerald-300"
-                      )}
-                    >
-                      {CHECKOUT_PAUSED ? "No Tickets Available" : "Card Payment Open"}
+                    <span className="px-2 py-0.5 rounded border text-[10px] font-black uppercase bg-emerald-500/20 border-emerald-400/40 text-emerald-300">
+                      WhatsApp Concierge
                     </span>
                   </div>
 
@@ -272,11 +255,7 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                   </div>
                   <div className="flex items-center gap-2 text-[#E2E8F0]">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#7DD3FC] shrink-0" />
-                    <span>
-                      {CHECKOUT_PAUSED
-                        ? "All payments paused · No tickets available currently"
-                        : "Instant checkout · Limited to 75 attendees"}
-                    </span>
+                    <span>Direct WhatsApp confirmation · Limited to 75 attendees</span>
                   </div>
                 </div>
               </div>
@@ -360,12 +339,12 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
               </div>
             </div>
 
-            {/* 3. Guest Name, Gmail & Order Total */}
+            {/* 3. Order Total & WhatsApp Redirect Form */}
             <div className="rounded-2xl bg-[#061229]/90 border border-[#60A5FA]/30 p-4 sm:p-5 space-y-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-white/10">
                 <div>
                   <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-white">
-                    Your Registration Details &amp; Total
+                    Order Summary
                   </h3>
                   <p className="text-[11px] text-[#94A3B8]">
                     {includeJersey
@@ -375,12 +354,12 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                 </div>
                 <div className="flex items-baseline gap-2 sm:text-right">
                   <span className="text-lg font-mono font-black text-white tabular-nums">
-                    ${regularTotal.toFixed(2)} USD
+                    ${regularTotal.toFixed(2)} USD / ticket
                   </span>
                 </div>
               </div>
 
-              {/* Itemized Price Breakdown Before Checkout */}
+              {/* Itemized Price Breakdown */}
               <div className="rounded-xl bg-[#030816]/90 border border-white/10 p-3.5 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between text-[#CBD5E1]">
                   <span>General Meet &amp; Greet Ticket (Dec 26th)</span>
@@ -407,72 +386,23 @@ export const CeeDeePublicPromoOfferModal: React.FC<CeeDeePublicPromoOfferModalPr
                 <div className="pt-2 mt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
                   <span className="font-black uppercase tracking-wider text-amber-300 text-[11px]">
                     {includeJersey
-                      ? "Combined Ticket + Signed Jersey Total"
-                      : "Total Due"}
+                      ? "Combined Ticket + Signed Jersey Rate"
+                      : "Per-Ticket Rate"}
                   </span>
                   <span className="font-mono font-black text-base text-emerald-300 tabular-nums">
                     ${regularTotal.toFixed(2)} USD
                   </span>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="promo-customer-name"
-                    className="text-[10px] font-black uppercase tracking-wider text-[#CBD5E1] flex items-center gap-1.5"
-                  >
-                    <User className="w-3.5 h-3.5 text-[#60A5FA]" />
-                    Full Name <span className="text-rose-400">*</span>
-                  </label>
-                  <input
-                    ref={nameInputRef}
-                    id="promo-customer-name"
-                    type="text"
-                    required
-                    autoComplete="name"
-                    placeholder="Enter your full name"
-                    value={customerName}
-                    onChange={(e) => handleNameChange(e.target.value)}
-                    className="w-full min-h-[46px] bg-[#030816] border border-[#B0B7BC]/30 focus:border-[#60A5FA] rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold placeholder-[#64748B] focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="promo-customer-gmail"
-                    className="text-[10px] font-black uppercase tracking-wider text-[#CBD5E1] flex items-center gap-1.5"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-[#60A5FA]" />
-                    Gmail Address <span className="text-rose-400">*</span>
-                  </label>
-                  <input
-                    ref={emailInputRef}
-                    id="promo-customer-gmail"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    placeholder="yourname@gmail.com"
-                    value={customerEmail}
-                    onChange={(e) => handleEmailChange(e.target.value)}
-                    className="w-full min-h-[46px] bg-[#030816] border border-[#B0B7BC]/30 focus:border-[#60A5FA] rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold placeholder-[#64748B] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {validationError && (
-                <div className="flex items-center gap-2 text-xs font-bold text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{validationError}</span>
-                </div>
-              )}
             </div>
 
-            {/* 4. CeeDee Lamb Card Payment */}
+            {/* 4. Gmail & Number of Tickets -> WhatsApp Redirect */}
             <div className="space-y-3">
               <CeeDeeCardPaymentBox
                 amountUsd={regularTotal}
                 includeJersey={includeJersey}
+                initialGmail={customerEmail}
+                onGmailChange={handleEmailChange}
                 onProceed={persistLocalCustomerDetails}
               />
             </div>

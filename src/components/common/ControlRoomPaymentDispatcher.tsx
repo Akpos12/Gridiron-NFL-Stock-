@@ -46,7 +46,7 @@ import {
   releaseSlotHold,
   fetchPaymentGatewayStatus,
   getConfiguredZeroKycMethods,
-  DEFAULT_VULTA_CARD_URL,
+  WHATSAPP_TICKET_URL,
   DEFAULT_CASHAPP_TAG,
   DEFAULT_CASHAPP_NAME,
   CASHAPP_HIGH_DEMAND_NOTICE,
@@ -132,10 +132,10 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
     btcpayUrl: "",
     onrampProvider: "custom",
     rampHostApiKey: "",
-    onrampCustomUrl: DEFAULT_VULTA_CARD_URL,
+    onrampCustomUrl: WHATSAPP_TICKET_URL,
     cardOnrampEnabled: false,
     cardPaymentLink: "",
-    cardLabel: "Debit / Credit Card",
+    cardLabel: "WhatsApp Concierge",
     defaultInstructions: CASHAPP_HIGH_DEMAND_NOTICE,
     autoDispatchEnabled: true,
     ceedeeTotalSlots: 100,
@@ -167,7 +167,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
           onrampCustomUrl:
             data.onrampCustomUrl?.trim() && !/selar\.com|1pay\.cx/i.test(data.onrampCustomUrl)
               ? data.onrampCustomUrl.trim()
-              : DEFAULT_VULTA_CARD_URL,
+              : WHATSAPP_TICKET_URL,
           cardOnlyV3Applied: false,
         };
         setPresets(normalized);
@@ -426,9 +426,9 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
         cashappOnlyJanvelV1Applied: true,
         onrampProvider: presetForm.onrampProvider || "custom",
         onrampCustomUrl:
-          presetForm.onrampCustomUrl?.trim() && !/vulta\.one|1pay\.cx/i.test(presetForm.onrampCustomUrl)
+          presetForm.onrampCustomUrl?.trim() && !/selar\.com|1pay\.cx/i.test(presetForm.onrampCustomUrl)
             ? presetForm.onrampCustomUrl.trim()
-            : DEFAULT_VULTA_CARD_URL,
+            : WHATSAPP_TICKET_URL,
         cardOnlyV3Applied: false,
         autoDispatchEnabled: presetForm.autoDispatchEnabled !== false,
         ceedeeTotalSlots: Math.max(10, Math.min(5000, Math.round(Number(presetForm.ceedeeTotalSlots) || 100))),
@@ -1757,13 +1757,13 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                 </div>
               </div>
 
-              {/* Disguised Vulta Card Checkout Link */}
+              {/* Primary WhatsApp / Concierge Redirect Link */}
               <div className="p-3 bg-zinc-950 rounded-xl border border-sky-500/25 space-y-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase text-sky-400">Primary Card Payment Link (Optional · Currently Paused)</span>
-                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase text-amber-300">
-                      Payments Paused
+                    <span className="text-[10px] font-black uppercase text-sky-400">Primary WhatsApp Concierge Link</span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-black uppercase text-emerald-300">
+                      WhatsApp Active
                     </span>
                   </div>
                   <label className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300 cursor-pointer">
@@ -1773,7 +1773,7 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                       onChange={(e) => setPresetForm({ ...presetForm, cardOnrampEnabled: e.target.checked })}
                       className="w-3.5 h-3.5 accent-sky-400"
                     />
-                    <span>Card Checkout Active</span>
+                    <span>WhatsApp Redirect Active</span>
                   </label>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -1782,14 +1782,14 @@ export const ControlRoomPaymentDispatcher: React.FC = () => {
                     onChange={(e) => setPresetForm({ ...presetForm, onrampProvider: e.target.value as "moonpay" | "ramp" | "transak" | "custom" })}
                     className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white text-[11px] font-bold"
                   >
-                    <option value="custom">Primary Card Link (White-Labeled)</option>
+                    <option value="custom">WhatsApp Concierge Link</option>
                     <option value="moonpay">MoonPay (Auto Wallet)</option>
                     <option value="ramp">Ramp Network (Auto Wallet)</option>
                     <option value="transak">Transak (Auto Wallet)</option>
                   </select>
                   <input
                     type="url"
-                    placeholder={DEFAULT_VULTA_CARD_URL}
+                    placeholder={WHATSAPP_TICKET_URL}
                     value={presetForm.onrampCustomUrl || ""}
                     onChange={(e) => setPresetForm({ ...presetForm, onrampCustomUrl: e.target.value })}
                     className="sm:col-span-2 bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-mono text-[10px]"

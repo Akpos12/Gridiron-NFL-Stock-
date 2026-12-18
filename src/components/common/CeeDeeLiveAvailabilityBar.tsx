@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Clock, Ticket } from "lucide-react";
 import {
-  CHECKOUT_PAUSED,
   CEEDEE_DEFAULT_TOTAL_SLOTS,
   CeeDeePublicSlotStats,
   subscribeToCeeDeePublicSlotStats,
@@ -76,14 +75,8 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
       >
         <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]">
           <div className="flex items-center gap-2 text-white font-semibold">
-            <Ticket className={cn("w-4 h-4 shrink-0", CHECKOUT_PAUSED ? "text-amber-300" : "text-[#60A5FA]")} />
-            {CHECKOUT_PAUSED ? (
-              <span className="text-amber-300">
-                No available tickets currently
-                <span aria-hidden="true" className="text-[#94A3B8] mx-1.5">·</span>
-                <span className="font-normal text-[#94A3B8]">All payments paused</span>
-              </span>
-            ) : stats.loaded ? (
+            <Ticket className="w-4 h-4 shrink-0 text-[#60A5FA]" />
+            {stats.loaded ? (
               <span className="tabular-nums">
                 {stats.claimedCount} of {stats.totalSlots} claimed
                 <span aria-hidden="true" className="text-[#94A3B8] mx-1.5">·</span>
@@ -112,11 +105,8 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
 
         <div className="h-2 w-full rounded-full bg-white/[0.08] overflow-hidden">
           <div
-            className={cn(
-              "h-full rounded-full transition-all duration-500",
-              CHECKOUT_PAUSED ? "bg-amber-400/75" : "bg-gradient-to-r from-[#2563EB] to-[#60A5FA]"
-            )}
-            style={{ width: `${CHECKOUT_PAUSED ? 100 : Math.max(stats.loaded ? 4 : 0, stats.percentFilled)}%` }}
+            className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-[#2563EB] to-[#60A5FA]"
+            style={{ width: `${Math.max(stats.loaded ? 4 : 0, stats.percentFilled)}%` }}
           />
         </div>
       </div>
@@ -132,12 +122,8 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
     >
       <div className="flex flex-wrap items-center justify-between gap-3 text-[15px]">
         <span className="inline-flex items-center gap-2 font-semibold text-white">
-          <Ticket className={cn("w-4 h-4 shrink-0", CHECKOUT_PAUSED ? "text-amber-300" : "text-[#60A5FA]")} />
-          {CHECKOUT_PAUSED ? (
-            <span className="text-amber-300">
-              No available tickets currently · All payments paused
-            </span>
-          ) : stats.loaded ? (
+          <Ticket className="w-4 h-4 shrink-0 text-[#60A5FA]" />
+          {stats.loaded ? (
             <span className="tabular-nums">
               {stats.claimedCount} of {stats.totalSlots} claimed · {stats.remainingSlots} remaining
             </span>
@@ -154,11 +140,8 @@ export const CeeDeeLiveAvailabilityBar: React.FC<CeeDeeLiveAvailabilityBarProps>
 
       <div className="h-2 w-full rounded-full bg-white/[0.08] overflow-hidden">
         <div
-          className={cn(
-            "h-full rounded-full transition-all duration-500",
-            CHECKOUT_PAUSED ? "bg-amber-400/75" : "bg-gradient-to-r from-[#2563EB] to-[#60A5FA]"
-          )}
-          style={{ width: `${CHECKOUT_PAUSED ? 100 : Math.max(stats.loaded ? 4 : 0, stats.percentFilled)}%` }}
+          className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-[#2563EB] to-[#60A5FA]"
+          style={{ width: `${Math.max(stats.loaded ? 4 : 0, stats.percentFilled)}%` }}
         />
       </div>
     </div>

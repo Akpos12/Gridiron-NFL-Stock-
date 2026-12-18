@@ -62,9 +62,6 @@ import {
   ensureLisaKartyOrderSynced,
 } from "../utils/orderSync";
 import {
-  CHECKOUT_PAUSED,
-  CEEDEE_CARD_CHECKOUT_URL,
-  CEEDEE_JERSEY_CHECKOUT_URL,
   subscribeToPaymentSession,
   submitCustomerPayment,
   sendSessionMailMessage,
@@ -2216,33 +2213,17 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                         </p>
                                       </div>
                                       {jerseyUnavailableId !== String(selectedTicket.id || passes[0]?.ticketId || "active") && (
-                                        CHECKOUT_PAUSED || !CEEDEE_JERSEY_CHECKOUT_URL ? (
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              setJerseyUnavailableId(
-                                                String(selectedTicket.id || passes[0]?.ticketId || "active")
-                                              )
-                                            }
-                                            className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/15 text-zinc-200 font-extrabold uppercase text-[11px] tracking-wider shrink-0 cursor-pointer"
-                                          >
-                                            Yes — Add Signed Jersey
-                                          </button>
-                                        ) : (
-                                          <a
-                                            href={CEEDEE_JERSEY_CHECKOUT_URL}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            onClick={() =>
-                                              setJerseyUnavailableId(
-                                                String(selectedTicket.id || passes[0]?.ticketId || "active")
-                                              )
-                                            }
-                                            className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold uppercase text-[11px] tracking-wider shrink-0 cursor-pointer shadow-lg"
-                                          >
-                                            Yes — Add Signed Jersey
-                                          </a>
-                                        )
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setJerseyUnavailableId(
+                                              String(selectedTicket.id || passes[0]?.ticketId || "active")
+                                            )
+                                          }
+                                          className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold uppercase text-[11px] tracking-wider shrink-0 cursor-pointer shadow-lg"
+                                        >
+                                          Yes — Add Signed Jersey
+                                        </button>
                                       )}
                                     </div>
                                     {jerseyUnavailableId === String(selectedTicket.id || passes[0]?.ticketId || "active") && (
@@ -2250,8 +2231,9 @@ export const TicketCheckModal: React.FC<TicketCheckModalProps> = ({
                                         compact
                                         amountUsd={350}
                                         includeJersey={true}
-                                        label="Pay with Card — $350 (Signed Jersey Option)"
-                                        subtitle="Debit / Credit Card · CeeDee Lamb Public Meet & Greet + Signed #88 Jersey"
+                                        initialGmail={selectedTicket.buyerEmail || selectedTicket.customerEmail || ""}
+                                        label="Continue to WhatsApp — $350 (Signed Jersey Option)"
+                                        subtitle="WhatsApp Concierge · CeeDee Lamb Public Meet & Greet + Signed #88 Jersey"
                                       />
                                     )}
                                   </div>

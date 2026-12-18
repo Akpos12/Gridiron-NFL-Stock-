@@ -42,7 +42,7 @@ import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import { QRCodeSVG } from "qrcode.react";
 import { SEAHAWKS_PATRIOTS_SEATS, SeatListing, SEAHAWKS_PATRIOTS_IMAGES } from "../data/seahawksPatriotsSeats";
 import { CustomerPaymentWaitingTerminal } from "./common/CustomerPaymentWaitingTerminal";
-import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
+import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
 import { PaymentMethodType, submitCustomerPayment } from "../services/paymentControlService";
 
 export interface GameTicket {
@@ -1614,9 +1614,17 @@ export const TicketCheckoutModal: React.FC<TicketCheckoutModalProps> = ({
                 </div>
               </div>
 
-              {/* Step 4: Payments Temporarily Unavailable */}
+              {/* Step 4: Gmail & Number of Tickets -> WhatsApp Redirect */}
               <div className="space-y-3">
-                <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
+                <CeeDeeCardPaymentBox
+                  amountUsd={currentPricePerTicket}
+                  ticketTitle={`${game.name} — ${passName || selectedTier.replace(/_/g, " ").toUpperCase()}`}
+                  initialGmail={buyerEmail}
+                  initialQuantity={quantity}
+                  onGmailChange={(g) => setBuyerEmail(g)}
+                  onQuantityChange={(q) => setQuantity(Math.max(1, Math.min(20, q)))}
+                  referenceId={checkoutSessionId}
+                />
               </div>
 
               {/* Order Total & Submit Bar */}

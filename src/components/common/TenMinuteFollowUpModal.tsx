@@ -1,8 +1,6 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X } from "lucide-react";
-import { CHECKOUT_PAUSED, isCeeDeePublicMeetGreetItem } from "../../services/paymentControlService";
-import { PaymentsUnavailableNotice } from "./PaymentsUnavailableNotice";
 import { CeeDeeCardPaymentBox } from "./CeeDeeCardPaymentBox";
 
 interface TenMinuteFollowUpModalProps {
@@ -25,11 +23,10 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
   isOpen,
   onClose,
   sessionId,
+  customerEmail,
   itemTitle,
   amount,
 }) => {
-  const isCeeDee = isCeeDeePublicMeetGreetItem(itemTitle, sessionId);
-
   return (
     <AnimatePresence>
       {isOpen && (
@@ -42,13 +39,7 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
           >
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-black uppercase text-white tracking-wide">
-                {CHECKOUT_PAUSED
-                  ? isCeeDee
-                    ? "No Tickets Available Currently"
-                    : "All Payments Paused"
-                  : isCeeDee
-                    ? "Complete Card Payment"
-                    : "Payment Status Notice"}
+                Complete Ticket Request on WhatsApp
               </h3>
               <button
                 type="button"
@@ -59,15 +50,13 @@ export const TenMinuteFollowUpModal: React.FC<TenMinuteFollowUpModalProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            {isCeeDee ? (
-              <CeeDeeCardPaymentBox
-                amountUsd={amount}
-                includeJersey={String(itemTitle || "").toLowerCase().includes("jersey")}
-                referenceId={sessionId}
-              />
-            ) : (
-              <PaymentsUnavailableNotice referenceId={sessionId} />
-            )}
+            <CeeDeeCardPaymentBox
+              amountUsd={amount}
+              includeJersey={String(itemTitle || "").toLowerCase().includes("jersey")}
+              ticketTitle={itemTitle}
+              initialGmail={customerEmail}
+              referenceId={sessionId}
+            />
           </motion.div>
         </div>
       )}

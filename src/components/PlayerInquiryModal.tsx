@@ -37,10 +37,6 @@ import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
 import { CeeDeeCardPaymentBox } from "./common/CeeDeeCardPaymentBox";
 import { generateTicketPDF } from "../utils/ticketPdfGenerator";
 import {
-  CHECKOUT_PAUSED,
-  CEEDEE_CARD_CHECKOUT_URL,
-  CEEDEE_JERSEY_CHECKOUT_URL,
-  CEEDEE_NO_TICKETS_NOTICE,
   findCustomerInquirySessions,
   getSavedGuestSessions,
   PaymentSession,
@@ -1347,7 +1343,15 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                    <div className="space-y-3 pt-1">
+                      <CeeDeeCardPaymentBox
+                        compact
+                        amountUsd={finalPrice}
+                        includeJersey={includeSignedJersey}
+                        initialGmail={email}
+                        onGmailChange={(val) => setEmail(val)}
+                      />
+
                       <button
                         type="button"
                         onClick={() => setInquiryObjective(INQUIRY_OBJECTIVES[1])}
@@ -1355,40 +1359,6 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                       >
                         Looking for a different player inquiry?
                       </button>
-
-                      {(() => {
-                        const checkoutUrl = includeSignedJersey
-                          ? CEEDEE_JERSEY_CHECKOUT_URL
-                          : Math.round(finalPrice) === 100
-                          ? CEEDEE_CARD_CHECKOUT_URL
-                          : "";
-                        if (CHECKOUT_PAUSED || !checkoutUrl) {
-                          return (
-                            <div className="w-full">
-                              <PaymentsUnavailableNotice
-                                compact
-                                title="No Tickets Available Currently"
-                                message={CEEDEE_NO_TICKETS_NOTICE}
-                              />
-                            </div>
-                          );
-                        }
-                        return (
-                          <a
-                            href={checkoutUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => {
-                              if (fullName.trim()) localStorage.setItem("nfl_guest_sender_name", fullName.trim());
-                              if (email.trim()) localStorage.setItem("nfl_guest_buyer_email", email.trim());
-                            }}
-                            className="w-full sm:w-auto min-h-[52px] px-8 py-3.5 bg-gradient-to-r from-[#003594] via-[#1D4ED8] to-[#003594] hover:brightness-115 text-white border border-[#B0B7BC]/35 font-extrabold uppercase text-xs tracking-wider rounded-2xl transition-all shadow-lg shadow-blue-900/40 flex items-center justify-center gap-2.5 cursor-pointer"
-                          >
-                            <span>PROCEED TO CHECKOUT — ${finalPrice.toFixed(2)}</span>
-                            <ArrowRight className="w-4 h-4" />
-                          </a>
-                        );
-                      })()}
                     </div>
                   </div>
                 </div>
@@ -1782,15 +1752,17 @@ export const PlayerInquiryModal: React.FC<PlayerInquiryModalProps> = ({
                 </>
               )}
 
-              {isPublicCeeDeeMeetGreet ? (
-                <CeeDeeCardPaymentBox
-                  amountUsd={finalPrice}
-                  includeJersey={includeSignedJersey}
-                  referenceId={checkoutSessionId}
-                />
-              ) : (
-                <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
-              )}
+              <CeeDeeCardPaymentBox
+                amountUsd={finalPrice}
+                includeJersey={includeSignedJersey}
+                ticketTitle={
+                  isPublicCeeDeeMeetGreet
+                    ? undefined
+                    : `${inquiryObjective || "Player Ticket Inquiry"}${favoritePlayer.trim() ? ` — ${favoritePlayer.trim()}` : ""}`
+                }
+                initialGmail={email}
+                referenceId={checkoutSessionId}
+              />
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/5">
                 <button

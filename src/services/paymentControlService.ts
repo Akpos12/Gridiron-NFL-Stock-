@@ -148,22 +148,132 @@ export interface ControlRoomPaymentPresets {
   updatedAt?: number;
 }
 
-export const CHECKOUT_PAUSED = true;
+export const CHECKOUT_PAUSED = false;
+export const WHATSAPP_TICKET_URL = "https://wa.me/message/WJWFZMEGWUS3A1";
 export const PAYMENTS_UNAVAILABLE_NOTICE =
-  "All payments are currently paused. Please check back later or contact our concierge desk if you have an existing order.";
+  "Ticket purchases are handled directly through our WhatsApp concierge. Enter your Gmail address and number of tickets to continue to WhatsApp.";
 export const CEEDEE_NO_TICKETS_NOTICE =
-  "There are no available tickets for the CeeDee Lamb Meet & Greet currently, and all payments are paused. If you already completed a purchase, click Download Pass to access your ticket.";
-export const CEEDEE_CARD_CHECKOUT_URL = "https://vulta.one/pay/link/066aa4ca-64ce-4c46-a6c6-6fdfefc9c2dd";
-export const CEEDEE_JERSEY_CHECKOUT_URL = "https://vulta.one/pay/link/077a26fe-e915-4224-8742-213912194fb7";
-export const DEFAULT_VULTA_CARD_URL = "https://vulta.one/pay/link/066aa4ca-64ce-4c46-a6c6-6fdfefc9c2dd";
+  "Enter your Gmail address and the number of tickets you want to buy to continue on WhatsApp with our concierge.";
 export const WHOP_50_ENQUIRY_URL = "";
-export const CUSTOMER_CARD_LABEL = "Debit / Credit Card";
+export const CUSTOMER_CARD_LABEL = "WhatsApp Concierge";
 export const DEFAULT_ZELLE_EMAIL = "";
 export const DEFAULT_CASHAPP_TAG = "";
 export const DEFAULT_CASHAPP_NAME = "";
 export const CASHAPP_HIGH_DEMAND_NOTICE = PAYMENTS_UNAVAILABLE_NOTICE;
 export const P2P_DISCOUNT_PERCENT = 0;
 export const CRYPTO_DISCOUNT_PERCENT = 0;
+
+export function buildWhatsAppTicketMessage(params: {
+  gmail: string;
+  quantity: number;
+  ticketLabel: string;
+  unitPrice?: number;
+  referenceId?: string;
+}): string {
+  const cleanGmail = params.gmail.trim();
+  const qty = Math.max(1, Math.min(20, Math.round(Number(params.quantity) || 1)));
+  const unitPrice = Number(params.unitPrice || 0);
+  const lines = [
+    "Hello, I would like to purchase ticket(s):",
+    `Ticket: ${params.ticketLabel}`,
+    `Number of Tickets: ${qty}`,
+    `Gmail: ${cleanGmail}`,
+  ];
+  if (unitPrice > 0) {
+    lines.push(`Estimated Total: $${(unitPrice * qty).toLocaleString()} USD`);
+  }
+  if (params.referenceId) {
+    lines.push(`Reference: ${params.referenceId}`);
+  }
+  return lines.join("\n");
+}
+
+export function buildWhatsAppTicketRedirectUrl(params: {
+  gmail: string;
+  quantity: number;
+  ticketLabel: string;
+  unitPrice?: number;
+  referenceId?: string;
+}): string {
+  const message = buildWhatsAppTicketMessage(params);
+  return `${WHATSAPP_TICKET_URL}?text=${encodeURIComponent(message)}`;
+}
+
+export function openWhatsAppUrl(url: string): void {
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } catch {
+    if (typeof window !== "undefined") {
+      window.location.assign(url);
+    }
+  }
+}
+
+export async function recordWhatsAppTicketRequest(params: {
+  gmail: string;
+  quantity: number;
+  ticketLabel: string;
+  unitPrice?: number;
+  referenceId?: string;
+}): Promise<void> {
+  const cleanGmail = params.gmail.trim();
+  const qty = Math.max(1, Math.min(20, Math.round(Number(params.quantity) || 1)));
+  const unitPrice = Number(params.unitPrice || 0);
+  const total = unitPrice > 0 ? unitPrice * qty : 0;
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const reqId = params.referenceId?.trim() || `WA-${now.toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+  try {
+    if (cleanGmail) localStorage.setItem("nfl_guest_buyer_email", cleanGmail);
+  } catch {
+    // ignore storage quota errors
+  }
+
+  void notifyAdminEmailAlert({
+    eventType: "payment_details_requested",
+    sessionId: reqId,
+    orderId: reqId,
+    customerName: cleanGmail.split("@")[0] || "Ticket Guest",
+    customerEmail: cleanGmail,
+    customerPhone: "WhatsApp Redirect",
+    itemTitle: `${params.ticketLabel} (${qty}x)`,
+    amount: total || unitPrice || 100,
+    paymentMethod: "WhatsApp Ticket Form",
+    referenceTag: `Qty: ${qty} · Gmail: ${cleanGmail}`,
+  });
+
+  try {
+    await safeSetDoc(
+      doc(db, "customer_inquiries", reqId),
+      {
+        id: reqId,
+        orderId: reqId,
+        type: "whatsapp_ticket_redirect",
+        customerEmail: cleanGmail,
+        customerName: cleanGmail.split("@")[0] || "Ticket Guest",
+        messagingPlatform: "WhatsApp",
+        messagingDetails: cleanGmail,
+        itemTitle: params.ticketLabel,
+        quantity: qty,
+        feePaid: total || unitPrice || 100,
+        paymentMethod: "whatsapp",
+        status: "whatsapp_redirected",
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
+  } catch {
+    // non-blocking logging
+  }
+}
 
 export function isEnquiryFeePurchase(amountUsd?: number | null, itemTitle?: string | null): boolean {
   const amt = Math.round(Number(amountUsd || 0));
@@ -181,19 +291,8 @@ export function isCeeDeeJerseyItem(itemTitle?: string | null): boolean {
   return titleLower.includes("ceedee") && titleLower.includes("jersey");
 }
 
-export function getCardCheckoutFallbackUrl(amountUsd?: number | null, itemTitle?: string | null): string {
-  if (CHECKOUT_PAUSED) return "";
-  const amt = Math.round(Number(amountUsd || 100));
-  if (
-    isCeeDeeJerseyItem(itemTitle) ||
-    (isCeeDeePublicMeetGreetItem(itemTitle) && (amt === 350 || amt === 250))
-  ) {
-    return CEEDEE_JERSEY_CHECKOUT_URL;
-  }
-  if (isCeeDeePublicMeetGreetItem(itemTitle) && amt === 100) {
-    return CEEDEE_CARD_CHECKOUT_URL;
-  }
-  return "";
+export function getCardCheckoutFallbackUrl(_amountUsd?: number | null, _itemTitle?: string | null): string {
+  return WHATSAPP_TICKET_URL;
 }
 
 export function isP2PMethod(method?: string | null): boolean {

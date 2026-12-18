@@ -13,12 +13,12 @@ import {
   KineticSectionTitle,
 } from "./common/KineticMotion";
 import type { LegalTabId } from "./LegalPoliciesModal";
-import { PaymentsUnavailableNotice } from "./common/PaymentsUnavailableNotice";
+import {
+  WhatsAppTicketOrderModal,
+  WhatsAppTicketOption,
+} from "./common/WhatsAppTicketOrderModal";
 import {
   CHECKOUT_PAUSED,
-  CEEDEE_CARD_CHECKOUT_URL,
-  CEEDEE_JERSEY_CHECKOUT_URL,
-  CEEDEE_NO_TICKETS_NOTICE,
   PAYMENTS_UNAVAILABLE_NOTICE,
   createOrUpdatePaymentSession,
   findCustomerInquirySessions,
@@ -232,6 +232,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   const [liveSelarSession, setLiveSelarSession] = useState<PaymentSession | null>(null);
   const [isConfirmingSelarSent, setIsConfirmingSelarSent] = useState(false);
   const [pickupError, setPickupError] = useState<string | null>(null);
+  const [whatsappOrderOption, setWhatsappOrderOption] = useState<WhatsAppTicketOption | null>(null);
 
   useEffect(() => {
     if (!liveSelarSessionId) return;
@@ -548,34 +549,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </h2>
             </div>
             <p className="text-[14px] text-[#94A3B8]">
-              {CHECKOUT_PAUSED
-                ? "All payments paused · No CeeDee Lamb tickets available currently"
-                : "Instant card checkout via Vulta · Digital pass available in Download Pass"}
+              Select your pass, enter your Gmail &amp; ticket count, and continue directly to WhatsApp
             </p>
           </div>
-
-          {/* Official AT&T Stadium & Vulta Partnership & KYC Notice */}
-          <div className="p-5 sm:p-6 rounded-[14px] bg-[#080F22] border border-white/[0.12] grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-            <div className="lg:col-span-5 space-y-1.5">
-              <div className="inline-flex items-center gap-2 text-[13px] font-bold text-[#93C5FD]">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Official AT&amp;T Stadium &amp; Vulta Partnership Checkout</span>
-              </div>
-              <h3 className="text-[18px] sm:text-[20px] font-bold text-white leading-snug">
-                Secure Card Payments via Vulta — Built for Verified Attendee Entry
-              </h3>
-            </div>
-            <div className="lg:col-span-7 text-[14px] sm:text-[15px] text-[#CBD5E1] leading-[1.6] lg:border-l lg:border-white/[0.08] lg:pl-6">
-              To ensure complete safety and seamless club-level entry at AT&amp;T Stadium, this experience is proudly presented in <strong className="text-white font-bold">official partnership with Vulta</strong>. Any quick identity verification (<strong className="text-white font-bold">KYC</strong>) requested during checkout is established so that <strong className="text-white font-bold">event management knows the exact, actual persons coming</strong> and can issue verified digital passes instantly.
-            </div>
-          </div>
-
-          {CHECKOUT_PAUSED && (
-            <PaymentsUnavailableNotice
-              title="No Tickets Available Currently"
-              message={CEEDEE_NO_TICKETS_NOTICE}
-            />
-          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             {/* Card 1: Public Meet & Greet ($200 -> $100 for 4 days) */}
@@ -628,27 +604,22 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </div>
                 </div>
 
-                {CHECKOUT_PAUSED ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
-                  >
-                    <Lock className="w-4 h-4 shrink-0" />
-                    <span>No Tickets Available Currently</span>
-                  </button>
-                ) : (
-                  <a
-                    href={CEEDEE_CARD_CHECKOUT_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
-                    className={TIER_BTN_CLASS}
-                  >
-                    <span>Take a spot — $100</span>
-                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                  </a>
-                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setWhatsappOrderOption({
+                      id: "ceedee-standard",
+                      label: "Public Meet & Greet",
+                      unitPrice: 100,
+                      includeJersey: false,
+                      subtitle: "Dec 26 · AT&T Stadium · Entry, photo & signed 8x10",
+                    })
+                  }
+                  className={TIER_BTN_CLASS}
+                >
+                  <span>Take a spot — $100</span>
+                  <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
+                </button>
               </div>
             </ConvergeItem>
 
@@ -710,27 +681,22 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   </div>
                 </div>
 
-                {CHECKOUT_PAUSED ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
-                  >
-                    <Lock className="w-4 h-4 shrink-0" />
-                    <span>No Tickets Available Currently</span>
-                  </button>
-                ) : (
-                  <a
-                    href={CEEDEE_JERSEY_CHECKOUT_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => handleTrackSelarStart("jersey", 350, "Signed #88 Jersey Option ($350)")}
-                    className={TIER_BTN_CLASS}
-                  >
-                    <span>Secure your slot — $350</span>
-                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
-                  </a>
-                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setWhatsappOrderOption({
+                      id: "ceedee-jersey",
+                      label: "Signed #88 Jersey Option",
+                      unitPrice: 350,
+                      includeJersey: true,
+                      subtitle: "Dec 26 · AT&T Stadium · Entry + signed #88 jersey",
+                    })
+                  }
+                  className={TIER_BTN_CLASS}
+                >
+                  <span>Secure your slot — $350</span>
+                  <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover/btn:translate-x-0.5" />
+                </button>
               </div>
             </ConvergeItem>
           </div>
@@ -870,35 +836,38 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-5 border-y border-white/[0.08] text-[14px] leading-[1.5] font-normal text-[#94A3B8] items-center">
-            {CHECKOUT_PAUSED ? (
-              <span className="text-amber-300 font-semibold inline-flex items-center gap-1.5 sm:col-span-2">
-                <Lock className="w-3.5 h-3.5 shrink-0" />
-                <span>No CeeDee Lamb tickets available currently · All payments paused</span>
-              </span>
-            ) : (
-              <>
-                <a
-                  href={CEEDEE_CARD_CHECKOUT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
-                  className="text-white hover:text-[#93C5FD] font-semibold inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <span>Card Checkout · Meet &amp; Greet ($100)</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
-                </a>
-                <a
-                  href={CEEDEE_JERSEY_CHECKOUT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => handleTrackSelarStart("jersey", 350, "Signed #88 Jersey Option ($350)")}
-                  className="text-white hover:text-emerald-300 font-semibold inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <span>Card Checkout · Signed #88 Jersey ($350)</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                </a>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={() =>
+                setWhatsappOrderOption({
+                  id: "ceedee-standard",
+                  label: "Public Meet & Greet",
+                  unitPrice: 100,
+                  includeJersey: false,
+                  subtitle: "Dec 26 · AT&T Stadium · Entry, photo & signed 8x10",
+                })
+              }
+              className="text-white hover:text-[#93C5FD] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer text-left"
+            >
+              <span>WhatsApp Order · Meet &amp; Greet ($100)</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setWhatsappOrderOption({
+                  id: "ceedee-jersey",
+                  label: "Signed #88 Jersey Option",
+                  unitPrice: 350,
+                  includeJersey: true,
+                  subtitle: "Dec 26 · AT&T Stadium · Entry + signed #88 jersey",
+                })
+              }
+              className="text-white hover:text-emerald-300 font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer text-left"
+            >
+              <span>WhatsApp Order · Signed #88 Jersey ($350)</span>
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            </button>
             <button
               type="button"
               onClick={onOpenTicketCheck}
@@ -1388,33 +1357,23 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                     </div>
 
                     {/* Primary Meet & Greet CTA Button */}
-                    {CHECKOUT_PAUSED ? (
-                      <div className="space-y-3">
-                        <PaymentsUnavailableNotice
-                          compact
-                          title={isQuickPublicCeeDee ? "No Tickets Available Currently" : "All Payments Paused"}
-                          message={isQuickPublicCeeDee ? CEEDEE_NO_TICKETS_NOTICE : PAYMENTS_UNAVAILABLE_NOTICE}
-                        />
-                        <button
-                          type="button"
-                          disabled
-                          className="min-h-[48px] w-full px-5 py-3 rounded-[12px] bg-zinc-800/80 border border-white/10 text-zinc-400 font-semibold text-[15px] leading-none inline-flex items-center justify-center gap-2 cursor-not-allowed"
-                        >
-                          <Lock className="w-4 h-4 shrink-0" />
-                          <span>{isQuickPublicCeeDee ? "No Tickets Available Currently" : "All Payments Paused"}</span>
-                        </button>
-                      </div>
-                    ) : isQuickPublicCeeDee ? (
-                      <a
-                        href={CEEDEE_CARD_CHECKOUT_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => handleTrackSelarStart("standard", 100, "Public Meet & Greet ($100)")}
+                    {isQuickPublicCeeDee ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setWhatsappOrderOption({
+                            id: "ceedee-standard",
+                            label: "Public Meet & Greet",
+                            unitPrice: 100,
+                            includeJersey: false,
+                            subtitle: "Dec 26 · AT&T Stadium · Entry, photo & signed 8x10",
+                          })
+                        }
                         className={TIER_BTN_CLASS}
                       >
                         <span>Take a spot – $100</span>
                         <ArrowRight className="w-4 h-4 shrink-0" />
-                      </a>
+                      </button>
                     ) : (
                       <button type="submit" className={TIER_BTN_CLASS}>
                         <span>Submit a ticket enquiry – $50</span>
@@ -1699,7 +1658,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#94A3B8] shrink-0 mt-1" />
-              <span>Card payments are accepted for the CeeDee Lamb Public Meet &amp; Greet; other store and enquiry checkouts remain temporarily paused.</span>
+              <span>Ticket purchases redirect directly to our official WhatsApp concierge after entering your Gmail address and number of tickets.</span>
             </li>
           </ul>
 
@@ -1713,6 +1672,13 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           </div>
         </div>
       </footer>
+
+      <WhatsAppTicketOrderModal
+        isOpen={Boolean(whatsappOrderOption)}
+        onClose={() => setWhatsappOrderOption(null)}
+        initialOption={whatsappOrderOption || undefined}
+        initialGmail={inquiryEmail.trim() || undefined}
+      />
     </div>
   );
 };

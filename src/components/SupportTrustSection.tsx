@@ -19,8 +19,8 @@ const SUPPORT_FAQS: FAQItem[] = [
     a: "If a meet-and-greet enquiry cannot be scheduled within 60 days of payment verification — or if an administrator declines your request — you may request a full refund to your original payment method. Please allow 5–7 business days for processing."
   },
   {
-    q: "Are payments currently available?",
-    a: "All payments are currently paused across the site, and there are no available tickets for the CeeDee Lamb Public Meet & Greet currently. If you already completed a purchase, you can still access your pass using Download Pass or reach out to our concierge desk."
+    q: "How do I purchase a ticket?",
+    a: "Click any ticket option, fill in your Gmail address and the number of tickets you want to buy, and you will be redirected directly to our official WhatsApp concierge to complete your booking. Existing buyers can also download confirmed passes anytime using Download Pass."
   },
   {
     q: "Does my ticket include a game?",

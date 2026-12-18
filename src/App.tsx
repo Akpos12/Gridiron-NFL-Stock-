@@ -121,9 +121,6 @@ import { PaymentsUnavailableNotice } from "./components/common/PaymentsUnavailab
 import { ApprovedPassWelcomeModal } from "./components/ApprovedPassWelcomeModal";
 import {
   CHECKOUT_PAUSED,
-  CEEDEE_JERSEY_CHECKOUT_URL,
-  isCeeDeeJerseyItem,
-  PAYMENTS_UNAVAILABLE_NOTICE,
   getSavedGuestSessions,
   subscribeToAwaitingPaymentSessions,
   playGuestNotificationChime,
@@ -1629,17 +1626,6 @@ const ArenaShop = ({ SHOP_ITEMS, selectedTeam, handleStorePurchase, setShowFanCa
                 </div>
               ) : (
                 <>
-                  {isCeeDeeJerseyItem(selectedProduct?.name) && CEEDEE_JERSEY_CHECKOUT_URL && (
-                    <a
-                      href={CEEDEE_JERSEY_CHECKOUT_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-3.5 min-h-[46px] bg-emerald-500 hover:bg-emerald-400 transition-all text-black font-bold text-xs uppercase tracking-wider rounded-xl shadow-xl shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <ShoppingBag className="w-4 h-4" />
-                      Buy CeeDee Lamb Jersey Now — ${Number(selectedProduct.price).toFixed(2)}
-                    </a>
-                  )}
                   <button
                     type="button"
                     onClick={() => {

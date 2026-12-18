@@ -715,19 +715,17 @@ export const MerchandiseCheckoutModal: React.FC<MerchandiseCheckoutModalProps> =
                     </div>
                   </div>
 
-                  {/* SECTION 2: CARD CHECKOUT FOR CEEDEE JERSEY / UNAVAILABLE OTHERWISE */}
+                  {/* SECTION 2: WHATSAPP ORDER CONCIERGE */}
                   <div className="space-y-4">
-                    {isCeeDeeJerseyItem(product?.name) ? (
-                      <CeeDeeCardPaymentBox
-                        amountUsd={finalTotal}
-                        includeJersey={true}
-                        referenceId={checkoutSessionId}
-                        label={`Pay with Card — $${finalTotal.toFixed(2)} (CeeDee Lamb #88 Jersey)`}
-                        subtitle="Debit / Credit Card · CeeDee Lamb #88 Dallas Cowboys Jersey"
-                      />
-                    ) : (
-                      <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
-                    )}
+                    <CeeDeeCardPaymentBox
+                      amountUsd={finalTotal}
+                      includeJersey={isCeeDeeJerseyItem(product?.name)}
+                      ticketTitle={product?.name || "NFL Merchandise"}
+                      initialGmail={customerEmail}
+                      referenceId={checkoutSessionId}
+                      label={`Continue to WhatsApp — $${finalTotal.toFixed(2)}`}
+                      subtitle={`WhatsApp Concierge · ${product?.name || "Merchandise Order"}`}
+                    />
                   </div>
 
                 </form>

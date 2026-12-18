@@ -1,15 +1,26 @@
-import React from "react";
-import { CreditCard, ExternalLink, Lock, ShieldCheck } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Mail,
+  MessageCircle,
+  Minus,
+  Plus,
+  Ticket,
+} from "lucide-react";
 import { cn } from "../../lib/utils";
 import {
-  CHECKOUT_PAUSED,
-  CEEDEE_CARD_CHECKOUT_URL,
-  CEEDEE_JERSEY_CHECKOUT_URL,
-  CEEDEE_NO_TICKETS_NOTICE,
+  buildWhatsAppTicketMessage,
+  buildWhatsAppTicketRedirectUrl,
+  openWhatsAppUrl,
+  recordWhatsAppTicketRequest,
 } from "../../services/paymentControlService";
-import { PaymentsUnavailableNotice } from "./PaymentsUnavailableNotice";
 
-interface CeeDeeCardPaymentBoxProps {
+export interface CeeDeeCardPaymentBoxProps {
   className?: string;
   compact?: boolean;
   amountUsd?: number;
@@ -17,10 +28,15 @@ interface CeeDeeCardPaymentBoxProps {
   referenceId?: string;
   label?: string;
   subtitle?: string;
+  ticketTitle?: string;
+  initialGmail?: string;
+  initialQuantity?: number;
   onProceed?: () => void;
+  onGmailChange?: (gmail: string) => void;
+  onQuantityChange?: (qty: number) => void;
 }
 
-export const CeeDeeCardPaymentBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
+export const WhatsAppTicketRedirectBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
   className,
   compact = false,
   amountUsd,
@@ -28,107 +44,307 @@ export const CeeDeeCardPaymentBox: React.FC<CeeDeeCardPaymentBoxProps> = ({
   referenceId,
   label,
   subtitle,
+  ticketTitle,
+  initialGmail,
+  initialQuantity = 1,
   onProceed,
+  onGmailChange,
+  onQuantityChange,
 }) => {
-  const resolvedAmount =
+  const [gmail, setGmail] = useState<string>(() => {
+    if (initialGmail) return initialGmail;
+    try {
+      return localStorage.getItem("nfl_guest_buyer_email") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [quantity, setQuantity] = useState<number>(() =>
+    Math.max(1, Math.min(20, Math.round(Number(initialQuantity) || 1)))
+  );
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [redirectInfo, setRedirectInfo] = useState<{
+    url: string;
+    message: string;
+    gmail: string;
+    quantity: number;
+  } | null>(null);
+  const [copiedForm, setCopiedForm] = useState(false);
+
+  useEffect(() => {
+    if (initialGmail !== undefined && initialGmail !== gmail && initialGmail.trim()) {
+      setGmail(initialGmail);
+    }
+  }, [initialGmail]);
+
+  useEffect(() => {
+    if (typeof initialQuantity === "number" && initialQuantity >= 1) {
+      setQuantity(Math.max(1, Math.min(20, Math.round(initialQuantity))));
+    }
+  }, [initialQuantity]);
+
+  const resolvedUnitPrice =
     typeof amountUsd === "number" && amountUsd > 0
       ? amountUsd
       : includeJersey
       ? 350
       : 100;
 
-  const isJerseyCheckout = Boolean(
-    includeJersey || Math.round(resolvedAmount) === 350 || Math.round(resolvedAmount) === 250
+  const isJerseyOption = Boolean(
+    includeJersey || Math.round(resolvedUnitPrice) === 350 || Math.round(resolvedUnitPrice) === 250
   );
-  const targetCheckoutUrl = isJerseyCheckout
-    ? CEEDEE_JERSEY_CHECKOUT_URL
-    : Math.round(resolvedAmount) === 100
-    ? CEEDEE_CARD_CHECKOUT_URL
-    : "";
 
-  if (CHECKOUT_PAUSED || !targetCheckoutUrl) {
-    return (
-      <PaymentsUnavailableNotice
-        className={className}
-        compact={compact}
-        referenceId={referenceId}
-        title="No Tickets Available Currently"
-        message={CEEDEE_NO_TICKETS_NOTICE}
-      />
-    );
-  }
-
-  const buttonLabel =
-    label || `Pay with Card — $${resolvedAmount.toFixed(2)}`;
+  const resolvedTicketLabel =
+    ticketTitle ||
+    (isJerseyOption
+      ? "CeeDee Lamb Public Meet & Greet + Signed #88 Jersey"
+      : "CeeDee Lamb Public Meet & Greet (Dec 26 · AT&T Stadium)");
 
   const resolvedSubtitle =
     subtitle ||
-    (isJerseyCheckout
-      ? "Debit / Credit Card · CeeDee Lamb #88 Signed Jersey"
-      : "Debit / Credit Card · CeeDee Lamb Public Meet & Greet (Dec 26th)");
+    `${resolvedTicketLabel}${resolvedUnitPrice > 0 ? ` · $${resolvedUnitPrice.toLocaleString()} per ticket` : ""}`;
+
+  const totalAmount = resolvedUnitPrice * quantity;
+
+  const handleQuantityUpdate = (nextVal: number) => {
+    const clamped = Math.max(1, Math.min(20, Math.round(nextVal) || 1));
+    setQuantity(clamped);
+    setErrorMsg(null);
+    onQuantityChange?.(clamped);
+  };
+
+  const handleGmailUpdate = (val: string) => {
+    setGmail(val);
+    setErrorMsg(null);
+    onGmailChange?.(val);
+  };
+
+  const handleContinueToWhatsApp = () => {
+    const cleanGmail = gmail.trim();
+    const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanGmail);
+    if (!isValidEmail) {
+      setErrorMsg("Please enter a valid Gmail address (e.g. yourname@gmail.com).");
+      return;
+    }
+
+    if (!Number.isFinite(quantity) || quantity < 1) {
+      setErrorMsg("Please enter the number of tickets you want to buy (at least 1).");
+      return;
+    }
+
+    const message = buildWhatsAppTicketMessage({
+      gmail: cleanGmail,
+      quantity,
+      ticketLabel: resolvedTicketLabel,
+      unitPrice: resolvedUnitPrice,
+      referenceId,
+    });
+    const url = buildWhatsAppTicketRedirectUrl({
+      gmail: cleanGmail,
+      quantity,
+      ticketLabel: resolvedTicketLabel,
+      unitPrice: resolvedUnitPrice,
+      referenceId,
+    });
+
+    try {
+      navigator.clipboard?.writeText(message).catch(() => {});
+    } catch {
+      // ignore clipboard restrictions
+    }
+
+    void recordWhatsAppTicketRequest({
+      gmail: cleanGmail,
+      quantity,
+      ticketLabel: resolvedTicketLabel,
+      unitPrice: resolvedUnitPrice,
+      referenceId,
+    });
+
+    onProceed?.();
+    setRedirectInfo({ url, message, gmail: cleanGmail, quantity });
+    openWhatsAppUrl(url);
+  };
+
+  const handleCopyMessage = () => {
+    if (!redirectInfo) return;
+    try {
+      navigator.clipboard?.writeText(redirectInfo.message);
+      setCopiedForm(true);
+      setTimeout(() => setCopiedForm(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
 
   return (
     <div
       className={cn(
-        "rounded-2xl bg-gradient-to-br from-[#06183A] via-[#041E42] to-[#020B1A] border border-sky-400/45 text-white shadow-xl",
-        compact ? "p-3.5 space-y-2.5" : "p-4 sm:p-5 space-y-3.5",
+        "rounded-2xl bg-[#080F22] border border-white/[0.12] text-white shadow-xl",
+        compact ? "p-4 space-y-3" : "p-5 sm:p-6 space-y-4",
         className
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center shrink-0 mt-0.5">
-            <CreditCard className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
+            <MessageCircle className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-black uppercase tracking-wider text-sky-300">
-                Card Payment
-              </span>
-              <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-[9px] font-black uppercase tracking-wider text-emerald-300">
-                Visa · Mastercard · Amex
-              </span>
-            </div>
-            <p className="text-xs text-zinc-200 mt-0.5 leading-snug">
+            <p className="text-[12px] font-semibold uppercase tracking-wider text-emerald-300">
+              Purchase Ticket via WhatsApp
+            </p>
+            <p className="text-xs sm:text-sm text-[#CBD5E1] mt-0.5 leading-snug">
               {resolvedSubtitle}
             </p>
           </div>
         </div>
 
         {referenceId && (
-          <span className="text-[10px] font-mono text-zinc-300 shrink-0">
+          <span className="text-[11px] font-mono text-[#94A3B8] shrink-0">
             Ref: <strong className="text-white select-all">{referenceId}</strong>
           </span>
         )}
       </div>
 
-      <a
-        href={targetCheckoutUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={onProceed}
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+        {/* Gmail Input */}
+        <div className="sm:col-span-7 space-y-1.5">
+          <label
+            htmlFor={`wa-gmail-${referenceId || "default"}`}
+            className="text-xs font-semibold text-white flex items-center gap-1.5"
+          >
+            <Mail className="w-3.5 h-3.5 text-[#60A5FA]" />
+            <span>Your Gmail Address *</span>
+          </label>
+          <input
+            id={`wa-gmail-${referenceId || "default"}`}
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="yourname@gmail.com"
+            value={gmail}
+            onChange={(e) => handleGmailUpdate(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleContinueToWhatsApp();
+              }
+            }}
+            className="w-full min-h-[46px] bg-[#040711] border border-white/[0.12] focus:border-[#2563EB] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#94A3B8]/60 focus:outline-none"
+          />
+        </div>
+
+        {/* Number of Tickets Input */}
+        <div className="sm:col-span-5 space-y-1.5">
+          <label
+            htmlFor={`wa-qty-${referenceId || "default"}`}
+            className="text-xs font-semibold text-white flex items-center gap-1.5"
+          >
+            <Ticket className="w-3.5 h-3.5 text-[#60A5FA]" />
+            <span>Number of Tickets *</span>
+          </label>
+          <div className="flex items-center min-h-[46px] bg-[#040711] border border-white/[0.12] rounded-xl overflow-hidden">
+            <button
+              type="button"
+              onClick={() => handleQuantityUpdate(quantity - 1)}
+              aria-label="Decrease number of tickets"
+              className="w-11 h-[46px] flex items-center justify-center text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+            <input
+              id={`wa-qty-${referenceId || "default"}`}
+              type="number"
+              min={1}
+              max={20}
+              value={quantity}
+              onChange={(e) => handleQuantityUpdate(Number(e.target.value))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleContinueToWhatsApp();
+                }
+              }}
+              className="w-full bg-transparent text-center font-mono font-bold text-sm text-white focus:outline-none tabular-nums"
+            />
+            <button
+              type="button"
+              onClick={() => handleQuantityUpdate(quantity + 1)}
+              aria-label="Increase number of tickets"
+              className="w-11 h-[46px] flex items-center justify-center text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {resolvedUnitPrice > 0 && (
+        <div className="flex items-center justify-between text-xs text-[#94A3B8] pt-0.5 px-1">
+          <span>
+            {quantity} {quantity === 1 ? "ticket" : "tickets"} × ${resolvedUnitPrice.toLocaleString()}
+          </span>
+          <span className="font-mono font-bold text-white text-sm tabular-nums">
+            Total: ${totalAmount.toLocaleString()} USD
+          </span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="flex items-center gap-2 text-xs font-semibold text-rose-200 bg-rose-500/15 border border-rose-500/35 rounded-xl px-3 py-2.5">
+          <AlertCircle className="w-4 h-4 text-rose-300 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={handleContinueToWhatsApp}
         className={cn(
-          "w-full rounded-xl bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#2563EB] hover:brightness-110 text-white font-black uppercase tracking-wider inline-flex items-center justify-center gap-2.5 shadow-lg shadow-blue-900/40 border border-sky-300/30 transition-all cursor-pointer",
-          compact ? "min-h-[44px] px-4 py-2.5 text-xs" : "min-h-[50px] px-5 py-3 text-xs sm:text-sm"
+          "w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-black font-bold inline-flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer",
+          compact ? "min-h-[46px] px-4 py-2.5 text-sm" : "min-h-[50px] px-5 py-3 text-sm sm:text-[15px]"
         )}
       >
-        <CreditCard className="w-4 h-4 shrink-0" />
-        <span>{buttonLabel}</span>
-        <ExternalLink className="w-4 h-4 shrink-0 opacity-90" />
-      </a>
+        <MessageCircle className="w-4 h-4 shrink-0" />
+        <span>{label || "Continue to WhatsApp"}</span>
+        <ArrowRight className="w-4 h-4 shrink-0" />
+      </button>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-zinc-300 leading-snug">
-        <span className="inline-flex items-center gap-1.5">
-          <Lock className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-          <span>
-            Secure <strong className="text-white">Vulta</strong> Checkout · <strong className="text-white">KYC</strong> verifies attendees for AT&amp;T Stadium entry
-          </span>
-        </span>
-        <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold shrink-0">
-          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-          <span>CeeDee Lamb Experience</span>
-        </span>
-      </div>
+      {redirectInfo && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/35 space-y-2.5 text-xs">
+          <div className="flex items-center gap-2 text-emerald-300 font-semibold">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>
+              Redirecting to WhatsApp for {redirectInfo.quantity} {redirectInfo.quantity === 1 ? "ticket" : "tickets"} ({redirectInfo.gmail})
+            </span>
+          </div>
+          <pre className="p-2.5 rounded-lg bg-[#040711] border border-white/10 text-[11px] font-mono text-[#CBD5E1] whitespace-pre-wrap break-words">
+            {redirectInfo.message}
+          </pre>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={redirectInfo.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-xs inline-flex items-center gap-1.5"
+            >
+              <span>Open WhatsApp Chat</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+            <button
+              type="button"
+              onClick={handleCopyMessage}
+              className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#040711] hover:bg-white/10 border border-white/15 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              {copiedForm ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedForm ? "Copied Form" : "Copy Form Details"}</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
+
+export const CeeDeeCardPaymentBox = WhatsAppTicketRedirectBox;

@@ -2630,17 +2630,16 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                         </div>
                       </div>
 
-                      {/* STEP 2: PAYMENT */}
+                      {/* STEP 2: WHATSAPP TICKET REDIRECT */}
                       <div className="space-y-4 pt-2">
-                        {isCeeDeePublicMeetGreetItem(selectedExp?.title, selectedExp?.id) ? (
-                          <CeeDeeCardPaymentBox
-                            amountUsd={finalInvoiceTotal}
-                            includeJersey={selectedExp?.title?.toLowerCase().includes("jersey")}
-                            referenceId={checkoutSessionId}
-                          />
-                        ) : (
-                          <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
-                        )}
+                        <CeeDeeCardPaymentBox
+                          amountUsd={finalInvoiceTotal}
+                          includeJersey={selectedExp?.title?.toLowerCase().includes("jersey")}
+                          ticketTitle={selectedExp?.title}
+                          initialGmail={buyerEmail}
+                          initialQuantity={guestsCount}
+                          referenceId={checkoutSessionId}
+                        />
                       </div>
 
                       <div className="pt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
@@ -2898,17 +2897,16 @@ export const ExperiencesSection: React.FC<ExperiencesSectionProps> = ({
                       </div>
                     </div>
 
-                    {/* STEP 2: PAYMENT */}
+                    {/* STEP 2: WHATSAPP TICKET REDIRECT */}
                     <div className="space-y-4 pt-2">
-                      {isCeeDeePublicMeetGreetItem(selectedExp?.title, selectedExp?.id) ? (
-                        <CeeDeeCardPaymentBox
-                          amountUsd={finalInvoiceTotal}
-                          includeJersey={selectedExp?.title?.toLowerCase().includes("jersey")}
-                          referenceId={checkoutSessionId}
-                        />
-                      ) : (
-                        <PaymentsUnavailableNotice referenceId={checkoutSessionId} />
-                      )}
+                      <CeeDeeCardPaymentBox
+                        amountUsd={finalInvoiceTotal}
+                        includeJersey={selectedExp?.title?.toLowerCase().includes("jersey")}
+                        ticketTitle={selectedExp?.title}
+                        initialGmail={buyerEmail}
+                        initialQuantity={guestsCount}
+                        referenceId={checkoutSessionId}
+                      />
                     </div>
 
                     <div className="pt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">

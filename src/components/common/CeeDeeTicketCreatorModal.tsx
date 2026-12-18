@@ -497,7 +497,7 @@ export const CeeDeeTicketCreatorModal: React.FC<CeeDeeTicketCreatorModalProps> =
                     type="text"
                     value={customNote}
                     onChange={(e) => setCustomNote(e.target.value)}
-                    placeholder="e.g. Verified Vulta order #1234"
+                    placeholder="e.g. Confirmed WhatsApp order #1234"
                     className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
                   />
                 </div>
